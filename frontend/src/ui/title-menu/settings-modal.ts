@@ -1,0 +1,378 @@
+import '../../styles/title-settings-modal.css';
+import { AudioSettingsStore } from '../../core/services/audio-settings';
+import {
+  CameraSettingsStore,
+  MAX_CAMERA_SPEED,
+  MIN_CAMERA_SPEED,
+} from '../../core/services/camera-settings';
+import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
+import {
+  isFullscreenActive,
+  isFullscreenSupported,
+  onFullscreenChange,
+  toggleFullscreen,
+} from '../../platform/fullscreen';
+
+export interface TitleSettingsModalOptions {
+  /**
+   * Callback inyectado EXCLUSIVAMENTE bajo `import.meta.env.DEV` en `src/main.ts`.
+   * En compilaciones de Producción llega `undefined` y la sección Desarrollador
+   * nunca se renderiza ni importa ningún módulo dev (`T-036`).
+   */
+  onOpenDevMode?: () => void;
+  onNotify?: (message: string) => void;
+}
+
+/**
+ * Panel de Ajustes de la pantalla inicial (`⚙ Ajustes`):
+ * centraliza audio, cámara, preferencias visuales y, únicamente en entorno local
+ * de desarrollo, el acceso al Centro de Desarrollador (`T-036`).
+ */
+export class TitleSettingsModal {
+  private readonly onOpenDevMode?: () => void;
+  private readonly onNotify?: (message: string) => void;
+  private readonly audioStore = new AudioSettingsStore();
+  private readonly cameraStore = new CameraSettingsStore();
+  private readonly worldUiStore = new WorldUiSettingsStore();
+
+  private backdropEl: HTMLDivElement | null = null;
+  private unsubscribeFullscreen: (() => void) | null = null;
+  private opened = false;
+
+  constructor(options: TitleSettingsModalOptions = {}) {
+    this.onOpenDevMode = options.onOpenDevMode;
+    this.onNotify = options.onNotify;
+  }
+
+  public isOpen(): boolean {
+    return this.opened;
+  }
+
+  public open(): void {
+    if (this.opened) return;
+    this.opened = true;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'kymos-settings-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', 'Ajustes de Kymos');
+
+    const audio = this.audioStore.getSettings();
+    const camera = this.cameraStore.getSettings();
+    const worldUi = this.worldUiStore.getSettings();
+    const fsSupported = isFullscreenSupported();
+    const fsActive = isFullscreenActive();
+
+    const devSectionHtml =
+      import.meta.env.DEV && this.onOpenDevMode
+        ? `
+        <section class="kymos-settings-section kymos-settings-dev-box">
+          <div class="kymos-settings-section-head">
+            <h3>🛠 Modo Desarrollador</h3>
+            <span class="kymos-settings-dev-badge">Solo local DEV</span>
+          </div>
+          <p class="kymos-settings-note">
+            Herramientas internas para editar Mapas, Personajes, Test del Viajero y el Atlas del Mundo.
+            Excluido automáticamente de <code>develop</code>, <code>main</code> y compilaciones de Producción.
+          </p>
+          <button
+            type="button"
+            class="kymos-settings-btn kymos-settings-btn-dev"
+            data-settings-action="open-dev-mode"
+          >
+            <span>🛠</span>
+            <span>Abrir Centro de Desarrollador</span>
+          </button>
+        </section>
+      `
+      : '';
+
+    backdrop.innerHTML = `
+      <div class="kymos-settings-card">
+        <span class="kymos-settings-corner corner-tl" aria-hidden="true"></span>
+        <span class="kymos-settings-corner corner-tr" aria-hidden="true"></span>
+        <span class="kymos-settings-corner corner-bl" aria-hidden="true"></span>
+        <span class="kymos-settings-corner corner-br" aria-hidden="true"></span>
+
+        <header class="kymos-settings-header">
+          <div>
+            <span class="kymos-settings-eyebrow">KYMOS · PREFERENCIAS</span>
+            <h2 class="kymos-settings-title">⚙ Ajustes</h2>
+          </div>
+          <button
+            type="button"
+            class="kymos-settings-close"
+            data-settings-action="close"
+            title="Cerrar Ajustes (Esc)"
+            aria-label="Cerrar Ajustes"
+          >✕</button>
+        </header>
+
+        <div class="kymos-settings-body">
+          <section class="kymos-settings-section">
+            <div class="kymos-settings-section-head">
+              <h3>🔊 Audio</h3>
+              <button type="button" class="kymos-settings-mini-btn" data-settings-action="reset-audio">
+                Restaurar
+              </button>
+            </div>
+
+            <label class="kymos-settings-slider-row">
+              <div class="kymos-settings-slider-top">
+                <span>Volumen de música</span>
+                <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="${Math.round(audio.musicVolume * 100)}"
+                data-settings-audio="music"
+              />
+            </label>
+
+            <label class="kymos-settings-slider-row">
+              <div class="kymos-settings-slider-top">
+                <span>Volumen de efectos (SFX)</span>
+                <strong data-settings-audio-value="sfx">${Math.round(audio.sfxVolume * 100)}%</strong>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="${Math.round(audio.sfxVolume * 100)}"
+                data-settings-audio="sfx"
+              />
+            </label>
+          </section>
+
+          <section class="kymos-settings-section">
+            <div class="kymos-settings-section-head">
+              <h3>🎥 Cámara y HUD</h3>
+              <button type="button" class="kymos-settings-mini-btn" data-settings-action="reset-camera">
+                Restaurar
+              </button>
+            </div>
+
+            <label class="kymos-settings-slider-row">
+              <div class="kymos-settings-slider-top">
+                <span>Velocidad de rotación (Q/E y rueda)</span>
+                <strong data-settings-cam-value="rotation">${camera.rotationSpeed.toFixed(1)}×</strong>
+              </div>
+              <input
+                type="range"
+                min="${MIN_CAMERA_SPEED}"
+                max="${MAX_CAMERA_SPEED}"
+                step="0.1"
+                value="${camera.rotationSpeed.toFixed(1)}"
+                data-settings-cam="rotation"
+              />
+            </label>
+
+            <label class="kymos-settings-slider-row">
+              <div class="kymos-settings-slider-top">
+                <span>Movimiento de cámara (clic derecho)</span>
+                <strong data-settings-cam-value="pan">${camera.panSpeed.toFixed(1)}×</strong>
+              </div>
+              <input
+                type="range"
+                min="${MIN_CAMERA_SPEED}"
+                max="${MAX_CAMERA_SPEED}"
+                step="0.1"
+                value="${camera.panSpeed.toFixed(1)}"
+                data-settings-cam="pan"
+              />
+            </label>
+
+            <label class="kymos-settings-slider-row">
+              <div class="kymos-settings-slider-top">
+                <span>Velocidad de zoom</span>
+                <strong data-settings-cam-value="zoom">${camera.zoomSpeed.toFixed(1)}×</strong>
+              </div>
+              <input
+                type="range"
+                min="${MIN_CAMERA_SPEED}"
+                max="${MAX_CAMERA_SPEED}"
+                step="0.1"
+                value="${camera.zoomSpeed.toFixed(1)}"
+                data-settings-cam="zoom"
+              />
+            </label>
+
+            <label class="kymos-settings-toggle">
+              <input
+                type="checkbox"
+                data-settings-nameplate
+                ${worldUi.showPlayerNameplate ? 'checked' : ''}
+              />
+              <span>Mostrar etiqueta de nombre sobre el personaje</span>
+            </label>
+          </section>
+
+          ${
+            fsSupported
+              ? `
+            <section class="kymos-settings-section">
+              <div class="kymos-settings-section-head">
+                <h3>🖥 Pantalla</h3>
+                <span class="kymos-settings-hint">Atajo: <kbd>F</kbd></span>
+              </div>
+              <button
+                type="button"
+                class="kymos-settings-btn"
+                data-settings-action="toggle-fullscreen"
+              >
+                <span aria-hidden="true">⛶</span>
+                <span data-settings-fs-label>${
+                  fsActive ? 'Salir de pantalla completa' : 'Activar pantalla completa'
+                }</span>
+              </button>
+            </section>
+          `
+              : ''
+          }
+
+          ${devSectionHtml}
+        </div>
+
+        <footer class="kymos-settings-footer">
+          <button
+            type="button"
+            class="kymos-settings-btn kymos-settings-btn-primary"
+            data-settings-action="close"
+          >
+            ✦ Listo
+          </button>
+        </footer>
+      </div>
+    `;
+
+    backdrop.addEventListener('click', (event) => {
+      if (event.target === backdrop) {
+        this.close();
+        return;
+      }
+      const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+        '[data-settings-action]'
+      );
+      if (!btn) return;
+      const action = btn.dataset.settingsAction;
+      if (action === 'close') {
+        this.close();
+      } else if (action === 'toggle-fullscreen') {
+        void toggleFullscreen(document.documentElement, document, false);
+      } else if (action === 'reset-audio') {
+        const defaults = this.audioStore.resetDefaults();
+        this.syncAudioInputs(backdrop, defaults.musicVolume, defaults.sfxVolume);
+        this.onNotify?.('Audio restaurado a los valores iniciales');
+      } else if (action === 'reset-camera') {
+        const defaults = this.cameraStore.resetDefaults();
+        this.syncCameraInputs(backdrop, defaults.rotationSpeed, defaults.panSpeed, defaults.zoomSpeed);
+        this.onNotify?.('Velocidades de cámara restauradas');
+      } else if (action === 'open-dev-mode' && this.onOpenDevMode) {
+        const openDev = this.onOpenDevMode;
+        this.close();
+        openDev();
+      }
+    });
+
+    backdrop.addEventListener('input', (event) => {
+      const target = event.target as HTMLInputElement | null;
+      if (!target) return;
+
+      const audioKey = target.dataset.settingsAudio;
+      if (audioKey === 'music' || audioKey === 'sfx') {
+        const val = Number(target.value) / 100;
+        const updated =
+          audioKey === 'music'
+            ? this.audioStore.setMusicVolume(val)
+            : this.audioStore.setSfxVolume(val);
+        this.syncAudioInputs(backdrop, updated.musicVolume, updated.sfxVolume);
+        return;
+      }
+
+      const camKey = target.dataset.settingsCam;
+      if (camKey === 'rotation' || camKey === 'pan' || camKey === 'zoom') {
+        const rotEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="rotation"]');
+        const panEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="pan"]');
+        const zoomEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="zoom"]');
+        const updated = this.cameraStore.update({
+          rotationSpeed: Number(rotEl?.value ?? 1),
+          panSpeed: Number(panEl?.value ?? 1),
+          zoomSpeed: Number(zoomEl?.value ?? 1),
+        });
+        this.syncCameraInputs(backdrop, updated.rotationSpeed, updated.panSpeed, updated.zoomSpeed);
+      }
+    });
+
+    backdrop.addEventListener('change', (event) => {
+      const target = event.target as HTMLInputElement | null;
+      if (target?.hasAttribute('data-settings-nameplate')) {
+        this.worldUiStore.setShowPlayerNameplate(target.checked);
+      }
+    });
+
+    this.unsubscribeFullscreen = onFullscreenChange((active) => {
+      const label = backdrop.querySelector<HTMLElement>('[data-settings-fs-label]');
+      if (label) {
+        label.textContent = active ? 'Salir de pantalla completa' : 'Activar pantalla completa';
+      }
+    });
+
+    this.backdropEl = backdrop;
+    document.body.appendChild(backdrop);
+    window.addEventListener('keydown', this.handleKeyDown);
+  }
+
+  public close(): void {
+    if (!this.opened) return;
+    this.opened = false;
+    window.removeEventListener('keydown', this.handleKeyDown);
+    this.unsubscribeFullscreen?.();
+    this.unsubscribeFullscreen = null;
+    this.backdropEl?.remove();
+    this.backdropEl = null;
+  }
+
+  public dispose(): void {
+    this.close();
+  }
+
+  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.close();
+    }
+  };
+
+  private syncAudioInputs(root: HTMLElement, musicVolume: number, sfxVolume: number): void {
+    const musicInput = root.querySelector<HTMLInputElement>('[data-settings-audio="music"]');
+    const sfxInput = root.querySelector<HTMLInputElement>('[data-settings-audio="sfx"]');
+    const musicVal = root.querySelector<HTMLElement>('[data-settings-audio-value="music"]');
+    const sfxVal = root.querySelector<HTMLElement>('[data-settings-audio-value="sfx"]');
+    if (musicInput) musicInput.value = String(Math.round(musicVolume * 100));
+    if (sfxInput) sfxInput.value = String(Math.round(sfxVolume * 100));
+    if (musicVal) musicVal.textContent = `${Math.round(musicVolume * 100)}%`;
+    if (sfxVal) sfxVal.textContent = `${Math.round(sfxVolume * 100)}%`;
+  }
+
+  private syncCameraInputs(
+    root: HTMLElement,
+    rotationSpeed: number,
+    panSpeed: number,
+    zoomSpeed: number
+  ): void {
+    const setPair = (key: string, val: number): void => {
+      const input = root.querySelector<HTMLInputElement>(`[data-settings-cam="${key}"]`);
+      const readout = root.querySelector<HTMLElement>(`[data-settings-cam-value="${key}"]`);
+      if (input) input.value = val.toFixed(1);
+      if (readout) readout.textContent = `${val.toFixed(1)}×`;
+    };
+    setPair('rotation', rotationSpeed);
+    setPair('pan', panSpeed);
+    setPair('zoom', zoomSpeed);
+  }
+}

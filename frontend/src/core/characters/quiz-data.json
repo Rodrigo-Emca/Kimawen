@@ -1,0 +1,194 @@
+{
+  "recommendationCount": 5,
+  "profiles": {
+    "fuerza": {
+      "title": "Guardián del Valle",
+      "subtitle": "Firme, protector y capaz de abrir camino donde otros se detienen."
+    },
+    "agilidad": {
+      "title": "Espíritu Explorador",
+      "subtitle": "De paso ligero, reflejos vivos y siempre listo para cruzar la próxima colina."
+    },
+    "inteligencia": {
+      "title": "Mente Arcana",
+      "subtitle": "Observador, curioso y fascinado por las runas, mapas y secretos antiguos."
+    },
+    "resistencia": {
+      "title": "Raíz Firme",
+      "subtitle": "Sereno ante cualquier clima, constante y pilar en las jornadas largas."
+    },
+    "destreza": {
+      "title": "Manos Artesanas",
+      "subtitle": "Preciso en la huerta, en el taller y en cada pequeño detalle del oficio."
+    },
+    "carisma": {
+      "title": "Corazón de la Aldea",
+      "subtitle": "Cercano, persuasivo y capaz de volver hogar cualquier encuentro."
+    },
+    "suerte": {
+      "title": "Buscador de Fortuna",
+      "subtitle": "Intuitivo y afortunado, siempre en el lugar exacto cuando algo brilla."
+    },
+    "energia": {
+      "title": "Caminante Incansable",
+      "subtitle": "Vital, entusiasta y con aliento de sobra desde el alba hasta el ocaso."
+    }
+  },
+  "questions": [
+    {
+      "id": "dawn",
+      "chapter": "Al amanecer en el valle",
+      "prompt": "Despiertas en tu nueva cabaña junto al lago. ¿Qué es lo primero que te nace hacer?",
+      "options": [
+        {
+          "id": "dawn-run",
+          "label": "Recorrer el sendero antes de que levante la niebla",
+          "hint": "Paso ligero y ganas de explorar lo desconocido.",
+          "weights": { "agilidad": 3, "energia": 2, "suerte": 1 }
+        },
+        {
+          "id": "dawn-garden",
+          "label": "Revisar la huerta y preparar las herramientas del día",
+          "hint": "Cuidado minucioso y constancia en el trabajo.",
+          "weights": { "destreza": 3, "resistencia": 2, "fuerza": 1 }
+        },
+        {
+          "id": "dawn-journal",
+          "label": "Abrir un viejo cuaderno de mapas y anotar tus hallazgos",
+          "hint": "Curiosidad silenciosa y amor por el saber.",
+          "weights": { "inteligencia": 3, "suerte": 2, "destreza": 1 }
+        },
+        {
+          "id": "dawn-bridge",
+          "label": "Cruzar el puente para saludar a los vecinos con un té",
+          "hint": "Calidez cercana y lazos con la comunidad.",
+          "weights": { "carisma": 3, "energia": 2, "resistencia": 1 }
+        }
+      ]
+    },
+    {
+      "id": "fallen-log",
+      "chapter": "Un obstáculo en el camino",
+      "prompt": "Un tronco caído bloquea el paso hacia un claro que nunca habías visto. ¿Cómo lo resuelves?",
+      "options": [
+        {
+          "id": "log-push",
+          "label": "Lo aparto a pura fuerza para dejar el camino libre a todos",
+          "hint": "Empuje firme y determinación física.",
+          "weights": { "fuerza": 3, "resistencia": 2, "energia": 1 }
+        },
+        {
+          "id": "log-leap",
+          "label": "Salto por las piedras buscando un atajo ágil entre las ramas",
+          "hint": "Reflejos rápidos e instinto viajero.",
+          "weights": { "agilidad": 3, "suerte": 2, "destreza": 1 }
+        },
+        {
+          "id": "log-lever",
+          "label": "Improviso una palanca y un apoyo firme con maderas cercanas",
+          "hint": "Ingenio práctico y precisión manual.",
+          "weights": { "destreza": 3, "inteligencia": 2, "fuerza": 1 }
+        },
+        {
+          "id": "log-help",
+          "label": "Pido una mano en la aldea: entre varios será más rápido y alegre",
+          "hint": "Trabajo en equipo y buena charla.",
+          "weights": { "carisma": 3, "fuerza": 2, "resistencia": 1 }
+        }
+      ]
+    },
+    {
+      "id": "river-find",
+      "chapter": "Brillo en la orilla",
+      "prompt": "Encuentras un objeto reluciente semienterrado junto al río. ¿Qué es lo primero que piensas?",
+      "options": [
+        {
+          "id": "river-runes",
+          "label": "«Tiene marcas antiguas… quiero estudiarlo con calma»",
+          "hint": "Atracción por la magia y los misterios.",
+          "weights": { "inteligencia": 3, "destreza": 2, "energia": 1 }
+        },
+        {
+          "id": "river-luck",
+          "label": "«¡Qué golpe de fortuna! Hoy el valle está de mi lado»",
+          "hint": "Olfato para los tesoros y lo inesperado.",
+          "weights": { "suerte": 3, "agilidad": 2, "carisma": 1 }
+        },
+        {
+          "id": "river-market",
+          "label": "«Seguro alguien en el mercado conoce su historia o quiere trocarlo»",
+          "hint": "Trato hábil y curiosidad por las personas.",
+          "weights": { "carisma": 3, "suerte": 2, "inteligencia": 1 }
+        },
+        {
+          "id": "river-craft",
+          "label": "«Servirá para reforzar la cabaña o forjar una buena herramienta»",
+          "hint": "Visión útil y manos firmes.",
+          "weights": { "fuerza": 3, "destreza": 2, "resistencia": 1 }
+        }
+      ]
+    },
+    {
+      "id": "evening-rain",
+      "chapter": "Lluvia al atardecer",
+      "prompt": "Una llovizna tibia cae de golpe sobre el valle. ¿Dónde es más probable que te encuentren?",
+      "options": [
+        {
+          "id": "rain-endure",
+          "label": "Bajo el alero, terminando igual la jornada sin perder el ritmo",
+          "hint": "Aguante sereno y energía constante.",
+          "weights": { "resistencia": 3, "energia": 2, "fuerza": 1 }
+        },
+        {
+          "id": "rain-workshop",
+          "label": "En el taller, afinando una receta o una pieza delicada",
+          "hint": "Paciencia artesanal y mente enfocada.",
+          "weights": { "destreza": 3, "inteligencia": 2, "energia": 1 }
+        },
+        {
+          "id": "rain-hearth",
+          "label": "Junto al fuego, compartiendo anécdotas con otros viajeros",
+          "hint": "Refugio amable y corazón hospitalario.",
+          "weights": { "carisma": 3, "resistencia": 2, "suerte": 1 }
+        },
+        {
+          "id": "rain-woods",
+          "label": "Caminando igual entre los pinos: la lluvia nunca me detuvo",
+          "hint": "Espíritu indómito y movimiento libre.",
+          "weights": { "agilidad": 3, "fuerza": 2, "energia": 1 }
+        }
+      ]
+    },
+    {
+      "id": "valley-legacy",
+      "chapter": "Tu huella en Kymos",
+      "prompt": "Si los habitantes del valle te recordaran por una sola virtud, ¿cuál elegirías?",
+      "options": [
+        {
+          "id": "legacy-wonder",
+          "label": "La curiosidad que descubre secretos donde nadie miraba",
+          "hint": "Sabiduría, intuición y asombro.",
+          "weights": { "inteligencia": 3, "suerte": 2, "agilidad": 1 }
+        },
+        {
+          "id": "legacy-steadfast",
+          "label": "La constancia que levanta un hogar firme y duradero",
+          "hint": "Fuerza serena, oficio y resistencia.",
+          "weights": { "resistencia": 3, "fuerza": 2, "destreza": 2 }
+        },
+        {
+          "id": "legacy-swift",
+          "label": "La ligereza de quien llega lejos sin perder el aliento",
+          "hint": "Velocidad, vitalidad y aventura.",
+          "weights": { "agilidad": 3, "energia": 3, "suerte": 1 }
+        },
+        {
+          "id": "legacy-warmth",
+          "label": "La calidez que reúne a todos alrededor de una misma mesa",
+          "hint": "Afecto, empatía y armonía.",
+          "weights": { "carisma": 3, "energia": 2, "destreza": 1 }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+import { APP_VERSION } from './app-version';
+
+export type ReleaseKind = 'MAJOR' | 'MINOR' | 'PATCH';
+
+export interface ReleaseNoteEntry {
+  readonly version: string;
+  readonly date: string;
+  readonly kind: ReleaseKind;
+  readonly title: string;
+  readonly summary: string;
+  readonly highlights: readonly string[];
+}
+
+export interface ScheduledMaintenanceWindow {
+  readonly id: string;
+  readonly targetVersion?: string;
+  /** Inicio en formato ISO-8601 con huso Argentina (-03:00), ej: "2026-12-15T22:00:00-03:00" */
+  readonly startsAt: string;
+  /** Fin estimado en formato ISO-8601 con huso Argentina (-03:00), ej: "2026-12-15T22:45:00-03:00" */
+  readonly endsAt: string;
+  /** Texto informativo adicional para el aviso previo o durante la actualización */
+  readonly notice?: string;
+  /** Mensaje al intentar iniciar o continuar partida durante la ventana activa */
+  readonly blockMessage?: string;
+}
+
+export interface ReleaseStatusManifest {
+  readonly currentVersion: string;
+  readonly scheduledMaintenance: ScheduledMaintenanceWindow | null;
+  readonly notes: readonly ReleaseNoteEntry[];
+}
+
+/**
+ * Historial oficial de Notas de la Versión orientadas a jugadores.
+ * Sincronizado con `CHANGELOG.md` y la versión de `package.json`.
+ */
+export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
+  {
+    version: '0.2.1',
+    date: '2026-12-12',
+    kind: 'PATCH',
+    title: 'Menú Inteligente, Notas de Versión y Mejoras en la Guía del Viajero',
+    summary:
+      'Correcciones post-lanzamiento de v0.2.0 y mejoras de usabilidad en la pantalla inicial y el libro in-game.',
+    highlights: [
+      'Versión visible del menú principal sincronizada automáticamente y nuevo panel de Notas de la Versión con avisos de mantenimiento programado (hora Argentina).',
+      'Menú principal inteligente: «Continuar viaje» pasa al primer lugar cuando ya tenés partida (y se deshabilita si aún no creaste una), con alerta de confirmación antes de reiniciar (1 partida por jugador).',
+      'Nuevo acceso rápido «Salir de la partida» directamente en la pantalla general del libro (Esc) junto a los botones de cierre y pantalla completa.',
+      'Botón ✕ del libro igualado al tamaño de Pantalla Completa, portada del libro escalada a pantallas grandes y corrección de cabecera en dispositivos móviles.',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-11',
+    kind: 'MINOR',
+    title: 'Guía del Viajero, Atlas Integrado y Valle HD-2D',
+    summary:
+      '¡Bienvenido a la gran actualización 0.2.0! Estrenamos el Valle de Kymos jugable en HD-2D, el Test del Viajero y el libro «Guía del Viajero» con el mapa completo del mundo.',
+    highlights: [
+      'Atlas del Mundo integrado dentro del libro «Guía del Viajero» con paneo fluido a 60 FPS, filtros y hasta 25 marcadores personales.',
+      'Libro antiguo renovado con lengüetas laterales por icono, efecto 3D de paso de página y Diario de Misiones en 6 capítulos continentales.',
+      'Test del Viajero con 5 cartas ilustradas, sistema de especies híbridas Soft Pixel Art y panel de Equipo / Inventario.',
+      'Botón global de Pantalla Completa (⛶ / F) y nuevo panel de Ajustes desde la pantalla inicial.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-03',
+    kind: 'MINOR',
+    title: 'Inicio de Kymos y Pantalla Inicial 16-bit',
+    summary:
+      'Primera versión fundacional del cliente multiplataforma de Kymos (Web, Móvil y PC Windows).',
+    highlights: [
+      'Paisaje animado del Valle al Atardecer y menú principal navegable con mouse, toque y teclado.',
+      'Base técnica multiplataforma con soporte táctil, pantalla completa y empaquetado de escritorio.',
+    ],
+  },
+];
+
+export const DEFAULT_RELEASE_STATUS_MANIFEST: ReleaseStatusManifest = {
+  currentVersion: APP_VERSION,
+  scheduledMaintenance: null,
+  notes: RELEASE_NOTES_CATALOG,
+};

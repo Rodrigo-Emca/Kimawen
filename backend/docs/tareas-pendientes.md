@@ -1,0 +1,98 @@
+# Tareas Pendientes — Kymos Backend
+
+Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**. Cada tarea lleva ID correlativo (`T-001`, `T-002`...), prioridad, rama asociada (`#NNN`) y criterio claro de cierre.
+
+## Resumen rápido
+
+| ID | Tarea | Prioridad | Rama | Estado |
+| :-: | :--- | :---: | :---: | :--- |
+| T-001 | Definir arquitectura modular por capas y sistema de seguimiento en `docs/` | Alta | `#002` | Completada (03/12/2026) |
+| T-002 | Crear módulo `src/db/` con pool PostgreSQL (`pg`) y soporte de `DB_SCHEMA` | Alta | `#008` | Completada (08/12/2026) |
+| T-003 | Definir migraciones SQL iniciales (`players` y `saves`) en `supabase/migrations/` | Alta | Pendiente | Pendiente |
+| T-004 | Implementar middleware de verificación de JWT de Supabase Auth (`src/modules/auth/`) | Alta | Pendiente | Pendiente |
+| T-005 | Implementar endpoints de guardado y sincronización (`GET/PUT /api/saves`) con `saveVersion` | Alta | Pendiente | Pendiente |
+| T-006 | Preparar módulo inicial de misiones y progreso del Libro de Tareas (`src/modules/quests/`) | Media | Pendiente | Pendiente |
+| T-007 | Implementar unicidad global de nombres de personaje (`GET /api/characters/check-name` + índice `UNIQUE (lower(name))`) | Alta | `#006` | Pendiente *(depende de T-003)* |
+| T-008 | Esquema Supabase del Mundo (`world_*`, `player_world_discovery`), seeder idempotente `dev`, API `/api/world` y motor Dijkstra de viajes | Alta | `#008` | Completada (08/12/2026) |
+| T-009 | Extender `player_world_discovery` y `/api/world/discovery/:playerId` para persistir marcadores personales del jugador (`≤25` marcadores, título `≤25` chars) | Alta | `#008` | Completada (09/12/2026) |
+
+---
+
+### T-001 - Definir arquitectura modular por capas y sistema de seguimiento en `docs/`
+- **Prioridad:** Alta
+- **Rama:** `002-refactor-arquitectura-modular-y-documentacion`
+- **Estado:** Completada el 03/12/2026
+- **Descripción:** Dividir `src/` en `config/`, `http/`, `modules/health/` y `app.js`, y crear tableros de tareas, bugs y arquitectura.
+- **Criterio de cierre:** Todos los archivos en `src/` pequeños y con una sola responsabilidad, `npm run check` y `npm test` en verde.
+
+---
+
+### T-002 - Crear módulo `src/db/` con pool PostgreSQL (`pg`) y soporte de `DB_SCHEMA`
+- **Prioridad:** Alta
+- **Rama:** `008-feature-editor-y-mapa-del-mundo`
+- **Estado:** Completada el 08/12/2026
+- **Descripción:** Instalado `pg`, creado `src/db/pool.js` con conexión TLS contra el Session Pooler de Supabase y validación estricta de `DB_SCHEMA` (`dev`, `develop`, `public`).
+- **Criterio de cierre:** Migración y consultas autenticadas ejecutadas contra `DB_SCHEMA=dev` + tests en verde.
+
+---
+
+### T-003 - Definir migraciones SQL iniciales (`players` y `saves`) en `supabase/migrations/`
+- **Prioridad:** Alta
+- **Rama:** Por asignar
+- **Estado:** Pendiente
+- **Descripción:** Escribir migraciones SQL idempotentes con RLS habilitado para perfiles de jugador y partidas guardadas (`save_version`, `updated_at`, `payload jsonb`).
+- **Criterio de cierre:** Migración aplicada y validada primero en schema `dev` sin afectar `public`.
+
+---
+
+### T-004 - Implementar middleware de verificación de JWT de Supabase Auth (`src/modules/auth/`)
+- **Prioridad:** Alta
+- **Rama:** Por asignar
+- **Estado:** Pendiente
+- **Descripción:** Validar tokens Bearer emitidos por Supabase Auth (Google / Email) antes de acceder a rutas privadas de jugador o guardado.
+- **Criterio de cierre:** Tests unitarios cubriendo token válido, ausente, malformado y expirado (`401 Unauthorized`).
+
+---
+
+### T-005 - Implementar endpoints de guardado y sincronización (`GET/PUT /api/saves`) con `saveVersion`
+- **Prioridad:** Alta
+- **Rama:** Por asignar
+- **Estado:** Pendiente
+- **Descripción:** Crear `src/modules/saves/` (`routes`, `service`, `repository`) con control optimista de conflictos (`409 Conflict` cuando la versión local está desactualizada respecto a la nube).
+- **Criterio de cierre:** Tests del servicio de sincronización + pruebas HTTP pasando bajo `npm test`.
+
+---
+
+### T-006 - Preparar módulo inicial de misiones y progreso del Libro de Tareas (`src/modules/quests/`)
+- **Prioridad:** Media
+- **Rama:** Por asignar
+- **Estado:** Pendiente
+- **Descripción:** Modelar misiones principales y literarias secundarias con estados (`available`, `active`, `completed`) validados por el servidor.
+- **Criterio de cierre:** Tests unitarios del motor de estados de misiones en `tests/`.
+
+---
+
+### T-007 - Implementar unicidad global de nombres de personaje (`src/modules/characters/`)
+- **Prioridad:** Alta
+- **Rama:** `006-feature-seleccion-y-creacion-de-personajes`
+- **Estado:** Pendiente *(requiere T-002 pool PostgreSQL y T-003 tabla inicial para persistencia global real)*
+- **Descripción:** Exponer validación y reserva atómica de nombres únicos de personaje (`GET /api/characters/check-name?name=...` y `POST /api/characters`) garantizando unicidad global insensible a mayúsculas/minúsculas (`UNIQUE (lower(name))`) en PostgreSQL (`DB_SCHEMA=dev`/`develop`/`public`) para que ningún jugador repita el nombre de otro.
+- **Criterio de cierre:** Tests HTTP y de servicio validando nombre disponible (`200`), nombre repetido con distinta capitalización (`409 Conflict`) y nombre inválido (`400 Bad Request`).
+
+---
+
+### T-008 - Esquema Supabase del Mundo, Seeder `dev`, API `/api/world` y Motor de Viajes
+- **Prioridad:** Alta
+- **Rama:** `008-feature-editor-y-mapa-del-mundo`
+- **Estado:** Completada el 08/12/2026
+- **Descripción:** Migración `sql/001_world_atlas.sql` con RLS habilitado (`world_config`, `world_continents`, `world_regions`, `world_settlements`, `world_routes`, `world_settlement_plans`, `player_world_discovery`), seeder idempotente `scripts/seed-world.js` aplicado en `DB_SCHEMA=dev`, y módulo `src/modules/world/` con motor Dijkstra de distancias en km.
+- **Criterio de cierre:** `10/10` tests en memoria en verde + smoke test real contra Supabase `dev` verificado.
+
+---
+
+### T-009 - Persistencia de Marcadores Personales del Jugador en `player_world_discovery`
+- **Prioridad:** Alta *(etapa `#008`)*
+- **Rama:** `008-feature-editor-y-mapa-del-mundo`
+- **Estado:** Completada el 09/12/2026 — Migración aplicada en `DB_SCHEMA=dev`, validación `≤ 25` marcadores / `≤ 25` chars activa en `world.service.js` y `10/10` tests en verde.
+- **Descripción:** Agregar columna `custom_markers jsonb not null default '[]'::jsonb` a `player_world_discovery` (migración idempotente en `sql/001_world_atlas.sql`) y validar en `world.service.js` un máximo de `25` marcadores por jugador, título `≤ 25` caracteres, coordenadas normalizadas `[0..1]` y categoría permitida (`~2–3 KB` por jugador).
+- **Criterio de cierre:** Tests unitarios en `tests/world.test.js` validando límites (`>25` marcadores y títulos largos) + migración aplicada en `DB_SCHEMA=dev`.

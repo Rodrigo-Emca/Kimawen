@@ -1,0 +1,66 @@
+import { createServer } from 'node:http';
+import { loadConfig } from './config/index.js';
+import { getSharedDbPool } from './db/pool.js';
+import { sendPreflight } from './http/cors.js';
+import { sendError } from './http/responses.js';
+import { Router } from './http/router.js';
+import { registerHealthRoutes } from './modules/health/health.routes.js';
+import { MemoryWorldRepository, PostgresWorldRepository } from './modules/world/world.repository.js';
+import { registerWorldRoutes } from './modules/world/world.routes.js';
+import { WorldService } from './modules/world/world.service.js';
+
+function createDefaultWorldRepository(config) {
+  const pool = getSharedDbPool(config);
+  if (pool) {
+    return new PostgresWorldRepository(pool, config.database.schema);
+  }
+  return new MemoryWorldRepository(null);
+}
+
+export function buildRouter(config, { worldRepository } = {}) {
+  const router = new Router();
+  registerHealthRoutes(router, config);
+
+  const repo = worldRepository ?? createDefaultWorldRepository(config);
+  const worldService = new WorldService(repo);
+  registerWorldRoutes(router, worldService, config);
+
+  return router;
+}
+
+export function createRequestHandler({
+  config = loadConfig(),
+  worldRepository,
+  router = buildRouter(config, { worldRepository }),
+} = {}) {
+  return async (req, res) => {
+    const method = req.method ?? 'GET';
+    const url = new URL(req.url ?? '/', `http://${req.headers?.host ?? 'localhost'}`);
+
+    if (method === 'OPTIONS') {
+      sendPreflight(res, config.corsOrigin);
+      return;
+    }
+
+    const match = router.match(method, url.pathname);
+    if (!match) {
+      sendError(res, 404, 'Ruta no encontrada.', config.corsOrigin, { path: url.pathname });
+      return;
+    }
+
+    try {
+      await match.handler(req, res, { url, config, params: match.params ?? {} });
+    } catch (error) {
+      const statusCode = typeof error?.statusCode === 'number' ? error.statusCode : 500;
+      sendError(res, statusCode, error?.message ?? 'Error interno del servidor.', config.corsOrigin);
+    }
+  };
+}
+
+export function createAppServer({
+  config = loadConfig(),
+  worldRepository,
+  router = buildRouter(config, { worldRepository }),
+} = {}) {
+  return createServer(createRequestHandler({ config, router }));
+}

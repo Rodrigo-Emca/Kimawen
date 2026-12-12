@@ -1,0 +1,33 @@
+{
+  "appId": "com.kymos.game",
+  "productName": "Kymos",
+  "directories": {
+    "output": ".pc-installer-tmp"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "signAndEditExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Kymos",
+    "installerLanguages": ["es_ES"],
+    "language": "1034",
+    "artifactName": "Kymos Setup ${version}.${ext}"
+  }
+}

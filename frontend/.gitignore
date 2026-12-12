@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-ssr
+pc-build
+PC-PORTABLE
+PC-INSTALADOR
+.pc-build-tmp
+.pc-portable-tmp
+.pc-installer-tmp
+*.local
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

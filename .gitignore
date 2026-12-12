@@ -1,0 +1,35 @@
+# Dependencias y builds
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.log
+
+# Ejecutables de escritorio PC (Electron)
+pc-build/
+PC-PORTABLE/
+PC-INSTALADOR/
+.pc-build-tmp/
+.pc-portable-tmp/
+.pc-installer-tmp/
+
+# Variables de entorno y secretos (NUNCA subir a Git)
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# AWS Amplify (archivos locales temporales / sandbox)
+.amplify/
+amplify_outputs.json
+
+# Referencias pesadas / backups locales fuera de Git
+referencias/
+
+# IDE y sistema operativo
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

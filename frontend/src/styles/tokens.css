@@ -1,0 +1,28 @@
+:root {
+  /* Atmósfera */
+  --sky-dusk: #2b243b;
+  --sky-lavender: #5b4568;
+  --sky-peach: #da8d6b;
+  --sky-amber: #f3c784;
+
+  /* Pergamino, madera y acentos cálidos */
+  --parchment: #faf1df;
+  --linen: #efe0c2;
+  --ink-sepia: #352620;
+  --wood-dark: #4d352b;
+  --wood-warm: #7d5540;
+  --honey-gold: #e8a85a;
+  --lantern-warm: #ffd88a;
+  --clay-accent: #c86d51;
+  --meadow-light: #88a96b;
+
+  /* Superficies UI */
+  --panel-bg: rgba(42, 31, 34, 0.72);
+  --panel-border: rgba(243, 199, 132, 0.42);
+  --panel-inner-line: rgba(250, 241, 223, 0.14);
+
+  /* Tipografías */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-pixel-soft: 'Pixelify Sans', 'Trebuchet MS', sans-serif;
+  --font-ui: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}

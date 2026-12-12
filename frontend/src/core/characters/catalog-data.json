@@ -1,0 +1,828 @@
+[
+  {
+    "id": "vulpes-cervus",
+    "latinName": "Vulpes-Cervus",
+    "commonName": "Zorro-Ciervo",
+    "parentSpecies": ["Vulpes", "Cervus"],
+    "archetype": "Mago Silvestre · Mensajero Veloz",
+    "description": "Ágil, intuitivo y de paso ligero. Sus astas rúnicas canalizan con naturalidad la magia del bosque mientras recorre el valle sin esfuerzo.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/vulpes-cervus/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes-cervus/portrait.png",
+    "accentColor": "#d97b3e",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 5,
+      "inteligencia": 5,
+      "resistencia": 2,
+      "destreza": 3,
+      "carisma": 2,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 83,
+        "eyeRightX": 109,
+        "eyeY": 73,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 96,
+        "mouthY": 87
+      },
+      "side": {
+        "eyeX": 114,
+        "eyeY": 72,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 124,
+        "mouthY": 86
+      }
+    }
+  },
+  {
+    "id": "procyon-bubo",
+    "latinName": "Procyon-Bubo",
+    "commonName": "Mapache-Búho",
+    "parentSpecies": ["Procyon", "Bubo"],
+    "archetype": "Cartógrafo Nocturno · Erudito Viajero",
+    "description": "Observador incansable de mirada dorada y manos minuciosas. Combina sabiduría arcana con instinto artesanal para descubrir secretos y tesoros.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/procyon-bubo/spritesheet.png",
+    "portraitUrl": "./assets/characters/procyon-bubo/portrait.png",
+    "accentColor": "#c98e42",
+    "baseStats": {
+      "fuerza": 1,
+      "agilidad": 3,
+      "inteligencia": 5,
+      "resistencia": 2,
+      "destreza": 4,
+      "carisma": 3,
+      "suerte": 4,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 111,
+        "eyeY": 74,
+        "eyeWidth": 16,
+        "eyeHeight": 14,
+        "mouthX": 96,
+        "mouthY": 85,
+        "isBeak": true
+      },
+      "side": {
+        "eyeX": 116,
+        "eyeY": 73,
+        "eyeWidth": 16,
+        "eyeHeight": 14,
+        "mouthX": 131,
+        "mouthY": 81,
+        "isBeak": true
+      }
+    }
+  },
+  {
+    "id": "procyon-hydrochoerus",
+    "latinName": "Procyon-Hydrochoerus",
+    "commonName": "Mapache-Carpincho",
+    "parentSpecies": ["Procyon", "Hydrochoerus"],
+    "archetype": "Horticultor Amigable · Granja y Comercio",
+    "description": "De trato sereno y temple resistente. Sobresale cultivando la tierra, negociando con los aldeanos y sosteniendo jornadas largas con una sonrisa.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/procyon-hydrochoerus/spritesheet.png",
+    "portraitUrl": "./assets/characters/procyon-hydrochoerus/portrait.png",
+    "accentColor": "#9c6644",
+    "baseStats": {
+      "fuerza": 3,
+      "agilidad": 2,
+      "inteligencia": 2,
+      "resistencia": 4,
+      "destreza": 4,
+      "carisma": 5,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 80,
+        "eyeRightX": 112,
+        "eyeY": 69,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 96,
+        "mouthY": 85
+      },
+      "side": {
+        "eyeX": 112,
+        "eyeY": 69,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 127,
+        "mouthY": 82
+      }
+    }
+  },
+  {
+    "id": "ursus-procyon",
+    "latinName": "Ursus-Procyon",
+    "commonName": "Oso-Mapache",
+    "parentSpecies": ["Ursus", "Procyon"],
+    "archetype": "Caravanero Guardián · Mercader Robusto",
+    "description": "De complexión ancha, temple protector y manos incansables. Carga suministros con facilidad, defiende la caravana y cierra tratos con serenidad.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/ursus-procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/ursus-procyon/portrait.png",
+    "accentColor": "#8c7563",
+    "baseStats": {
+      "fuerza": 5,
+      "agilidad": 2,
+      "inteligencia": 2,
+      "resistencia": 5,
+      "destreza": 3,
+      "carisma": 3,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 108,
+        "eyeY": 69,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 94,
+        "mouthY": 88
+      },
+      "side": {
+        "eyeX": 116,
+        "eyeY": 65,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 132,
+        "mouthY": 83
+      }
+    }
+  },
+  {
+    "id": "meles-procyon",
+    "latinName": "Meles-Procyon",
+    "commonName": "Tejón-Mapache",
+    "parentSpecies": ["Meles", "Procyon"],
+    "archetype": "Prospector · Buscador de Tesoros y Minerales",
+    "description": "Tenaz, minucioso y amante de las galerías profundas. Combina el aguante del tejón con el ingenio manual del mapache para extraer vetas y reliquias.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/meles-procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/meles-procyon/portrait.png",
+    "accentColor": "#5c5452",
+    "baseStats": {
+      "fuerza": 4,
+      "agilidad": 2,
+      "inteligencia": 2,
+      "resistencia": 4,
+      "destreza": 5,
+      "carisma": 2,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 78,
+        "eyeRightX": 109,
+        "eyeY": 69,
+        "eyeWidth": 10,
+        "eyeHeight": 11,
+        "mouthX": 93,
+        "mouthY": 87
+      },
+      "side": {
+        "eyeX": 124,
+        "eyeY": 65,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 133,
+        "mouthY": 81
+      }
+    }
+  },
+  {
+    "id": "castor-procyon",
+    "latinName": "Castor-Procyon",
+    "commonName": "Castor-Mapache",
+    "parentSpecies": ["Castor", "Procyon"],
+    "archetype": "Maestro Inventor · Constructor Comerciante",
+    "description": "Ingenioso, práctico y siempre listo para construir o reparar. Reúne la destreza carpintera del castor con el talento comercial del mapache.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/castor-procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/castor-procyon/portrait.png",
+    "accentColor": "#8e6e58",
+    "baseStats": {
+      "fuerza": 3,
+      "agilidad": 2,
+      "inteligencia": 3,
+      "resistencia": 3,
+      "destreza": 5,
+      "carisma": 4,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 82,
+        "eyeRightX": 109,
+        "eyeY": 73,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 95,
+        "mouthY": 92
+      },
+      "side": {
+        "eyeX": 116,
+        "eyeY": 68,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 132,
+        "mouthY": 87
+      }
+    }
+  },
+  {
+    "id": "cervus-procyon",
+    "latinName": "Cervus-Procyon",
+    "commonName": "Ciervo-Mapache",
+    "parentSpecies": ["Cervus", "Procyon"],
+    "archetype": "Herbolario · Botánico Arcano",
+    "description": "Ligero, curioso y en armonía con el bosque. Sus astas perciben brotes raros mientras sus manos hábiles preparan infusiones y remedios.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/cervus-procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/cervus-procyon/portrait.png",
+    "accentColor": "#997c65",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 4,
+      "inteligencia": 4,
+      "resistencia": 2,
+      "destreza": 4,
+      "carisma": 3,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 83,
+        "eyeRightX": 108,
+        "eyeY": 74,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 95,
+        "mouthY": 91
+      },
+      "side": {
+        "eyeX": 123,
+        "eyeY": 66,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 133,
+        "mouthY": 82
+      }
+    }
+  },
+  {
+    "id": "vulpes-felis",
+    "latinName": "Vulpes-Felis",
+    "commonName": "Zorro-Gato",
+    "parentSpecies": ["Vulpes", "Felis"],
+    "archetype": "Explorador de Sigilo · Acechador Ágil",
+    "description": "Sigiloso, felino y veloz como una chispa. Combina los reflejos precisos del gato con la astucia del zorro para recorrer senderos sin ser oído.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/vulpes-felis/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes-felis/portrait.png",
+    "accentColor": "#d67a3c",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 6,
+      "inteligencia": 2,
+      "resistencia": 2,
+      "destreza": 5,
+      "carisma": 2,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 109,
+        "eyeY": 70,
+        "eyeWidth": 16,
+        "eyeHeight": 12,
+        "mouthX": 95,
+        "mouthY": 86
+      },
+      "side": {
+        "eyeX": 118,
+        "eyeY": 70,
+        "eyeWidth": 11,
+        "eyeHeight": 12,
+        "mouthX": 128,
+        "mouthY": 84
+      }
+    }
+  },
+  {
+    "id": "vulpes-procyon",
+    "latinName": "Vulpes-Procyon",
+    "commonName": "Zorro-Mapache",
+    "parentSpecies": ["Vulpes", "Procyon"],
+    "archetype": "Mercader Ambulante · Saqueador Astuto",
+    "description": "Rápido de mente y habilidoso de manos. Su olfato fino y trato desenvuelto lo convierten en un viajero nato para hallar tesoros y cerrar tratos.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/vulpes-procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes-procyon/portrait.png",
+    "accentColor": "#c9622e",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 4,
+      "inteligencia": 3,
+      "resistencia": 2,
+      "destreza": 4,
+      "carisma": 4,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 82,
+        "eyeRightX": 108,
+        "eyeY": 68,
+        "eyeWidth": 14,
+        "eyeHeight": 12,
+        "mouthX": 95,
+        "mouthY": 85
+      },
+      "side": {
+        "eyeX": 117,
+        "eyeY": 68,
+        "eyeWidth": 14,
+        "eyeHeight": 12,
+        "mouthX": 128,
+        "mouthY": 82
+      }
+    }
+  },
+  {
+    "id": "vulpes-bubo",
+    "latinName": "Vulpes-Bubo",
+    "commonName": "Zorro-Búho",
+    "parentSpecies": ["Vulpes", "Bubo"],
+    "archetype": "Vigía Nocturno · Explorador Arcano",
+    "description": "De mirada dorada y pasos silenciosos. Fusiona la agilidad terrestre del zorro con las alas plegadas y sabiduría arcana del búho.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/vulpes-bubo/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes-bubo/portrait.png",
+    "accentColor": "#d98834",
+    "baseStats": {
+      "fuerza": 1,
+      "agilidad": 4,
+      "inteligencia": 5,
+      "resistencia": 2,
+      "destreza": 3,
+      "carisma": 2,
+      "suerte": 4,
+      "energia": 4
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 109,
+        "eyeY": 68,
+        "eyeWidth": 18,
+        "eyeHeight": 16,
+        "mouthX": 95,
+        "mouthY": 82,
+        "isBeak": true
+      },
+      "side": {
+        "eyeX": 118,
+        "eyeY": 70,
+        "eyeWidth": 16,
+        "eyeHeight": 15,
+        "mouthX": 135,
+        "mouthY": 78,
+        "isBeak": true
+      }
+    }
+  },
+  {
+    "id": "vulpes-hydrochoerus",
+    "latinName": "Vulpes-Hydrochoerus",
+    "commonName": "Zorro-Carpincho",
+    "parentSpecies": ["Vulpes", "Hydrochoerus"],
+    "archetype": "Agricultor Diplomático · Recolector Anfibio",
+    "description": "Sereno, amigable y ágil cerca del agua. Une la calma hospitalaria del carpincho con los reflejos vivos y la cola esponjosa del zorro.",
+    "playable": true,
+    "spriteSheetUrl": "./assets/characters/vulpes-hydrochoerus/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes-hydrochoerus/portrait.png",
+    "accentColor": "#c46c38",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 4,
+      "inteligencia": 2,
+      "resistencia": 4,
+      "destreza": 4,
+      "carisma": 4,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 78,
+        "eyeRightX": 111,
+        "eyeY": 68,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 95,
+        "mouthY": 92
+      },
+      "side": {
+        "eyeX": 110,
+        "eyeY": 67,
+        "eyeWidth": 11,
+        "eyeHeight": 10,
+        "mouthX": 128,
+        "mouthY": 88
+      }
+    }
+  },
+  {
+    "id": "vulpes",
+    "latinName": "Vulpes",
+    "commonName": "Zorro",
+    "parentSpecies": ["Vulpes"],
+    "archetype": "Explorador Astuto (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Ágil, perceptivo y de paso ligero; aporta orejas erguidas, pelaje rojizo y cola sensorial a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/vulpes/spritesheet.png",
+    "portraitUrl": "./assets/characters/vulpes/portrait.png",
+    "accentColor": "#d46a34",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 5,
+      "inteligencia": 3,
+      "resistencia": 2,
+      "destreza": 4,
+      "carisma": 3,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 84,
+        "eyeRightX": 108,
+        "eyeY": 78,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 96,
+        "mouthY": 92
+      },
+      "side": {
+        "eyeX": 122,
+        "eyeY": 74,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 132,
+        "mouthY": 87
+      }
+    }
+  },
+  {
+    "id": "felis",
+    "latinName": "Felis",
+    "commonName": "Gato",
+    "parentSpecies": ["Felis"],
+    "archetype": "Combatiente Ágil · Sigilo (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. De reflejos veloces, trazo felino y gran destreza manual; aporta agilidad y cola flexible a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/felis/spritesheet.png",
+    "portraitUrl": "./assets/characters/felis/portrait.png",
+    "accentColor": "#d89a52",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 6,
+      "inteligencia": 2,
+      "resistencia": 2,
+      "destreza": 5,
+      "carisma": 2,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 78,
+        "eyeRightX": 111,
+        "eyeY": 76,
+        "eyeWidth": 14,
+        "eyeHeight": 12,
+        "mouthX": 95,
+        "mouthY": 90
+      },
+      "side": {
+        "eyeX": 118,
+        "eyeY": 74,
+        "eyeWidth": 14,
+        "eyeHeight": 12,
+        "mouthX": 131,
+        "mouthY": 88
+      }
+    }
+  },
+  {
+    "id": "procyon",
+    "latinName": "Procyon",
+    "commonName": "Mapache",
+    "parentSpecies": ["Procyon"],
+    "archetype": "Comerciante y Artesano (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Ingenioso, habilidoso con las manos y carismático; aporta antifaz oscuro y cola anillada a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/procyon/spritesheet.png",
+    "portraitUrl": "./assets/characters/procyon/portrait.png",
+    "accentColor": "#8c7a6b",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 3,
+      "inteligencia": 3,
+      "resistencia": 2,
+      "destreza": 5,
+      "carisma": 4,
+      "suerte": 3,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 110,
+        "eyeY": 75,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 96,
+        "mouthY": 91
+      },
+      "side": {
+        "eyeX": 115,
+        "eyeY": 72,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 132,
+        "mouthY": 88
+      }
+    }
+  },
+  {
+    "id": "bubo",
+    "latinName": "Bubo",
+    "commonName": "Búho",
+    "parentSpecies": ["Bubo"],
+    "archetype": "Mago y Vigía Aéreo (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Erudito nocturno de mirada dorada y alas plegadas; aporta plumaje, pico y afinidad arcana a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/bubo/spritesheet.png",
+    "portraitUrl": "./assets/characters/bubo/portrait.png",
+    "accentColor": "#c98e42",
+    "baseStats": {
+      "fuerza": 1,
+      "agilidad": 3,
+      "inteligencia": 6,
+      "resistencia": 2,
+      "destreza": 3,
+      "carisma": 2,
+      "suerte": 4,
+      "energia": 4
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 80,
+        "eyeRightX": 112,
+        "eyeY": 77,
+        "eyeWidth": 18,
+        "eyeHeight": 15,
+        "mouthX": 96,
+        "mouthY": 87,
+        "isBeak": true
+      },
+      "side": {
+        "eyeX": 122,
+        "eyeY": 74,
+        "eyeWidth": 16,
+        "eyeHeight": 15,
+        "mouthX": 137,
+        "mouthY": 81,
+        "isBeak": true
+      }
+    }
+  },
+  {
+    "id": "hydrochoerus",
+    "latinName": "Hydrochoerus",
+    "commonName": "Carpincho",
+    "parentSpecies": ["Hydrochoerus"],
+    "archetype": "Agricultor y Diplomático (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. De aura serena, porte firme y trato cercano; aporta hocico amigable, calma y gran resistencia a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/hydrochoerus/spritesheet.png",
+    "portraitUrl": "./assets/characters/hydrochoerus/portrait.png",
+    "accentColor": "#a6633c",
+    "baseStats": {
+      "fuerza": 3,
+      "agilidad": 2,
+      "inteligencia": 2,
+      "resistencia": 5,
+      "destreza": 3,
+      "carisma": 5,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 79,
+        "eyeRightX": 113,
+        "eyeY": 65,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 96,
+        "mouthY": 92
+      },
+      "side": {
+        "eyeX": 94,
+        "eyeY": 62,
+        "eyeWidth": 12,
+        "eyeHeight": 12,
+        "mouthX": 122,
+        "mouthY": 86
+      }
+    }
+  },
+  {
+    "id": "ursus",
+    "latinName": "Ursus",
+    "commonName": "Oso",
+    "parentSpecies": ["Ursus"],
+    "archetype": "Guardián Robusto (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. De hombros anchos, temple protector y fuerza monumental; aporta vigor físico y presencia sólida a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/ursus/spritesheet.png",
+    "portraitUrl": "./assets/characters/ursus/portrait.png",
+    "accentColor": "#7c4e32",
+    "baseStats": {
+      "fuerza": 6,
+      "agilidad": 1,
+      "inteligencia": 1,
+      "resistencia": 6,
+      "destreza": 2,
+      "carisma": 2,
+      "suerte": 2,
+      "energia": 5
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 109,
+        "eyeY": 66,
+        "eyeWidth": 11,
+        "eyeHeight": 11,
+        "mouthX": 95,
+        "mouthY": 86
+      },
+      "side": {
+        "eyeX": 105,
+        "eyeY": 62,
+        "eyeWidth": 11,
+        "eyeHeight": 11,
+        "mouthX": 124,
+        "mouthY": 80
+      }
+    }
+  },
+  {
+    "id": "meles",
+    "latinName": "Meles",
+    "commonName": "Tejón",
+    "parentSpecies": ["Meles"],
+    "archetype": "Excavador Resistente (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Tenaz, de garras excavadoras y temple inquebrantable; aporta franjas faciales contrastadas y gran aguante físico a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/meles/spritesheet.png",
+    "portraitUrl": "./assets/characters/meles/portrait.png",
+    "accentColor": "#5a5656",
+    "baseStats": {
+      "fuerza": 5,
+      "agilidad": 2,
+      "inteligencia": 1,
+      "resistencia": 5,
+      "destreza": 4,
+      "carisma": 2,
+      "suerte": 2,
+      "energia": 4
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 83,
+        "eyeRightX": 114,
+        "eyeY": 70,
+        "eyeWidth": 10,
+        "eyeHeight": 11,
+        "mouthX": 98,
+        "mouthY": 88
+      },
+      "side": {
+        "eyeX": 121,
+        "eyeY": 66,
+        "eyeWidth": 10,
+        "eyeHeight": 10,
+        "mouthX": 132,
+        "mouthY": 83
+      }
+    }
+  },
+  {
+    "id": "castor",
+    "latinName": "Castor",
+    "commonName": "Castor",
+    "parentSpecies": ["Castor"],
+    "archetype": "Constructor Fluvial (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Ingenioso, metódico y hábil con la madera; aporta incisivos firmes, destreza artesanal y cola plana de timón a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/castor/spritesheet.png",
+    "portraitUrl": "./assets/characters/castor/portrait.png",
+    "accentColor": "#8b5536",
+    "baseStats": {
+      "fuerza": 4,
+      "agilidad": 2,
+      "inteligencia": 3,
+      "resistencia": 4,
+      "destreza": 5,
+      "carisma": 2,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 81,
+        "eyeRightX": 108,
+        "eyeY": 68,
+        "eyeWidth": 10,
+        "eyeHeight": 11,
+        "mouthX": 95,
+        "mouthY": 92
+      },
+      "side": {
+        "eyeX": 108,
+        "eyeY": 63,
+        "eyeWidth": 10,
+        "eyeHeight": 11,
+        "mouthX": 128,
+        "mouthY": 85
+      }
+    }
+  },
+  {
+    "id": "cervus",
+    "latinName": "Cervus",
+    "commonName": "Ciervo",
+    "parentSpecies": ["Cervus"],
+    "archetype": "Mago Natural Veloz (Referencia Pura)",
+    "description": "Especie base pura de referencia visual y mecánica. Noble, ligero y afinado con la magia del bosque; aporta astas ramificadas, motas claras y zancada ágil a sus híbridos.",
+    "playable": false,
+    "spriteSheetUrl": "./assets/characters/cervus/spritesheet.png",
+    "portraitUrl": "./assets/characters/cervus/portrait.png",
+    "accentColor": "#c7884e",
+    "baseStats": {
+      "fuerza": 2,
+      "agilidad": 5,
+      "inteligencia": 5,
+      "resistencia": 2,
+      "destreza": 3,
+      "carisma": 3,
+      "suerte": 2,
+      "energia": 3
+    },
+    "faceRig": {
+      "front": {
+        "eyeLeftX": 83,
+        "eyeRightX": 106,
+        "eyeY": 76,
+        "eyeWidth": 11,
+        "eyeHeight": 10,
+        "mouthX": 95,
+        "mouthY": 91
+      },
+      "side": {
+        "eyeX": 116,
+        "eyeY": 70,
+        "eyeWidth": 12,
+        "eyeHeight": 10,
+        "mouthX": 128,
+        "mouthY": 85
+      }
+    }
+  }
+]

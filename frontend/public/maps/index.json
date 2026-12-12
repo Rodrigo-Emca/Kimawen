@@ -1,0 +1,16 @@
+{
+  "formatVersion": "kymos-maps-index-v1",
+  "updatedAt": "2026-12-09T22:56:37.988Z",
+  "maps": [
+    {
+      "id": "map-mxb701a0-75leec",
+      "name": "Parcela Inicial del Valle",
+      "width": 80,
+      "height": 80,
+      "objectCount": 586,
+      "createdAt": "2026-12-06T01:58:34.104Z",
+      "updatedAt": "2026-12-09T22:56:33.603Z",
+      "filename": "parcela-inicial-del-valle.json"
+    }
+  ]
+}

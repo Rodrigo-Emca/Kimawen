@@ -1,0 +1,81 @@
+# Changelog — Kymos Frontend
+
+Todos los cambios relevantes de este repositorio se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
+
+> **Sincronización con Backend:** este repositorio comparte prefijo `MAJOR.MINOR` con `Kymos-Backend` (skill `gestionar-versiones` y `gestionar-repositorios`).
+
+## [Unreleased]
+
+## [0.2.1] - 2026-12-12
+
+> **Tipo de versión:** Corrección (`PATCH`) · Sincronizada con `Kymos-Backend v0.2.1`.
+
+### Agregado
+- **Menú principal inteligente y regla de 1 partida por jugador/email (`#012`, `#29`, `T-038`):**
+  - **Continuar viaje** aparece deshabilitado si todavía no existe partida; al crear una partida pasa al **1.er lugar** y el 2.º botón cambia a **Iniciar nueva aventura** con modal de confirmación (`Conservar mi partida` / `🗑 Borrar y reiniciar`) advirtiendo el borrado permanente del personaje y progreso anterior.
+- **Notificación de Notas de la Versión y Ventana de Mantenimiento ART (`#012`, `#28`, `T-030`):**
+  - Badge clicable en la barra superior con indicador `NUEVO`, banner en el menú principal y modal **«Novedades del Valle»** sincronizado con `package.json` (`src/config/release-notes.ts`, `public/release-status.json`).
+  - Evaluador de ventana horaria en **hora Argentina (`America/Argentina/Buenos_Aires`)**: anuncio previo con fecha/horario ART y, durante el horario activo, bloqueo de *Iniciar/Continuar* manteniendo el menú visible con aviso **«Actualización de versión en progreso»**.
+- **Acceso rápido «Salir de la partida» en la Guía del Viajero (`#012`, `#30`, `T-039`):**
+  - Botón directo `🚪 Salir de la partida` en la Portada (`Esc`) y `🚪 Salir` en la barra superior de todas las secciones abiertas del libro, junto a `✕` y `⛶`.
+
+### Corregido
+- **`B-005`:** Botón `✕` de cierre del libro igualado al píxel con el botón global de Pantalla Completa (`40×40px`, `border-radius: 11px`).
+- **`B-006` / `#04`:** Versión visible del menú principal (`Kymos · vX.Y.Z`) y texto *Acerca* leídos automáticamente desde `package.json` (`src/config/app-version.ts`).
+- **Escalado de la Portada del Libro y cabecera móvil:** escalado fluido proporcional al viewport en laptop/escritorio/pantalla completa sin scroll vertical y cabecera fija superior en móvil (`≤ 920px`) evitando superposición de botones sobre «GUÍA DEL VIAJERO».
+
+## [0.2.0] - 2026-12-11
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kymos-Backend v0.2.0`.
+
+### Agregado
+- **Atlas Integrado en el Libro «Guía del Viajero» y Render 60 FPS (`#011`, `docs/11 - Atlas Integrado en el Libro Guía del Viajero.md`):**
+  - El Mapa del Mundo vive ahora dentro de las dos páginas fijas del libro abierto con pliegue central translúcido, lengüetas izquierdas de iconos y efecto 3D de paso de página.
+  - Renderizador `<canvas>` del tamaño exacto del recuadro visible (`src/ui/world/player-world-map-renderer.ts`) con capa oscurecida pre-horneada, `requestAnimationFrame` y dimensiones cacheadas para paneo/zoom fluidos a 60 FPS.
+  - Zoom calibrado (`75%–125%`, inicio en `100%` sobre el pueblo inicial con botón **`⌖ Origen`**), indicador de carga visible en dos fases (consulta JSON + decodificación WebP) y franja inferior con filtros (`Pueblos`, `Caminos`, `Indicios` tildados por defecto) + herramientas de 25 marcadores personales.
+- **Libro Antiguo «Guía del Viajero» con Lengüetas, Paso de Página 3D y Diario de Misiones en 6 Capítulos (`#010`, `docs/10 - Mapa Libre del Jugador, Libro Antiguo con Índice Lateral y Diario de Misiones.md`):**
+  - Rediseño del libro abierto a pantalla completa sin scroll vertical externo (`height: 100%`), encuadernación de cuero envejecido, pergamino degradado y lengüetas izquierdas solo con iconos grandes (`56×50px`).
+  - Todas las vistas no-mapa (`Equipo`, `Inventario`, `Actividades`, `Colecciones`, `Desafíos`, `Misiones`, `Correo`, `Ajustes`) unificadas en el libro de 2 páginas con **efecto 3D de paso de página** (`perspective` + `rotateY`) y transición cálida hacia/desde la Portada.
+  - **Diario de Misiones en 2 páginas (`src/core/world/game-menu-quests.ts`):** índice izquierdo con **6 Capítulos** (uno por cada continente del atlas maestro) y página derecha con `Capítulo X · Misión Y`, viñeta ilustrada SVG por continente, relato, instrucciones paso a paso y recompensas.
+- **UX Global Fullscreen, Panel de Ajustes y Menú General In-Game (`#009`, `docs/09 - UX Global Fullscreen, Ajustes Dev y Menú General Guía del Viajero.md`):**
+  - Botón global de Pantalla Completa (`⛶` / tecla `F`) fijo en esquina superior derecha en todas las pantallas (`T-035`).
+  - Modal **`⚙ Ajustes`** en la pantalla inicial (Audio, Cámara/HUD y Pantalla), moviendo **`🛠 Desarrollador`** estrictamente dentro de `Ajustes` solo bajo `import.meta.env.DEV` (`T-036`, cero rastros en Producción).
+  - Portada radial en cuero antiguo de la **Guía del Viajero** (`Esc` / `📖`, `Q`/`E`, `M`, `P`, `I`, `J` · `T-037`).
+- **Editor del Mundo Escala 6 WebP, Métricas Reales, Rutas y Mapa del Jugador (`#008`, `docs/08 - Editor del Mundo, Métricas Reales, Rutas de Viaje y Mapa del Jugador.md`):**
+  - 13 capas Azgaar Escala 6 (`7668×5460` WebP), plano Watabou de referencia del Pueblo Inicial, métricas reales (`5.112 × 3.640 km`, 6 continentes, 35 regiones, 615 asentamientos, 641 rutas), Editor del Mundo Solo DEV (`#dev-world`) sincronizado contra Supabase y Mapa del Jugador con niebla progresiva y hasta 25 marcadores personales (`T-033`, `T-034`, fix `B-004`).
+- **Sistema de Personajes, «Mi Perfil», Pantalla Principal 16-bit y Test del Viajero (`#006`, `docs/07 - Sistema de personajes, Mi Perfil, Pantalla Pixel Art 16-bit y Test del Viajero.md`):**
+  - **Catálogo Soft Pixel Art (`20/45` iniciales; `T-019`, `T-020`, `T-026`):** 9 especies puras de referencia (`playable: false`) y 11 híbridos jugables (`playable: true`: Grupo C `Procyon` completo y 5/8 de Grupo A `Vulpes`) con túnica inicial común, spritesheets `576×576`, retratos `256×256`, `faceRig` y presupuesto fijo de 25 pts en 8 atributos.
+  - **Personaje in-game y «Mi Perfil» (`T-022`, `T-024`, `T-025`, `T-028`, `T-031`):** billboard direccional HD-2D sincronizado a `Q`/`E`, salto corto cosmético con `Space` + polvo, animaciones *idle* expresivas (`sleep`, `whistle`, `play`) con gestos faciales pixel art, etiqueta opcional de nombre, menú contextual sobre el personaje, panel lateral **Mi Perfil** (Paper-Doll, Bolsa paralela, stats `0–10 (+5)`, Actividades/Bonus) y cámara `125%–250%` con rebote elástico desde `100%`.
+  - **Pantalla Principal 100 % Pixel Art 16-bit (`T-032`):** escena nativa `480×270` (`image-rendering: pixelated`) en atardecer rosa-dorado con montañas, pinos, robles, cabaña humeante, huerta, lago reflectante, muelle con farolito, puente y luciérnagas, menú centrado y chip del viajero guardado en *Continuar viaje*.
+  - **Test del Viajero y transiciones (`T-021`, `T-029`):** transición cálida de oscurecimiento entre pantallas (`src/ui/common/screen-transition.ts`), test de 5 preguntas narrativas con regreso a pregunta anterior y aviso al abandonar, **5 cartas boca abajo (`I`–`V`) con flip 3D** y ficha viva debajo, paso directo a Nombre/Género y botón discreto *Elegir otro personaje* al voltear las 5 cartas para abrir el catálogo completo preservado de *Crea tu Viajero*.
+  - **Herramientas Solo DEV (`T-023`, `T-027`, `import.meta.env.DEV`):** Editor de Personajes, Stats, Filtros y Matriz 9×9 (`#dev-characters`) con `▶ Probar en el mapa`, y Editor, Analizador combinatorio (`1.024` caminos) y Simulador del Test del Viajero (`#dev-quiz`, `quiz-data.json`), 100 % excluidos de Producción (`dist_dev_count = 0`).
+- **Vertical Slice jugable HD-2D, personaje, colisiones y navegación inteligente (`#005`, `docs/05 - Vertical Slice jugable, mundo HD-2D, personaje y navegación.md`):**
+  - **Puente `MapLoader` (`T-013`, `src/core/world/map-loader.ts`):** el botón **✦ Iniciar aventura** carga de forma diferida los mapas publicados en `public/maps/index.json` (con selector de escenario en el menú de pausa y respaldo automático al valle inicial integrado).
+  - **Escena jugable HD-2D (`T-003`, `src/scenes/world/`):** visor limpio Three.js sin herramientas ni grillas del editor, cámara de seguimiento con giro `Q`/`E` + **clic en la rueda del mouse**, paneo temporal con **clic derecho**, zoom de exploración **`75%`–`250%`** y preferencias persistentes de velocidad de rotación, movimiento y zoom (`src/core/services/camera-settings.ts`).
+  - **Personaje jugable, colisiones y navegación (`T-004`, `src/core/world/` + `src/ui/world/`):** personaje viajero Soft Pixel Art / HD-2D, colisiones reales con deslizamiento y paso elevado sobre puentes/muelles, movimiento manual (`WASD`/Flechas/`Shift` + joystick táctil móvil), **clic izquierdo A\*** con alerta diagnóstica de obstáculos (`Obstáculo: Río/Cerca...`), **mantener clic izquierdo** para seguir continuamente al cursor y **menú contextual estilo Los Sims** al hacer clic en objetos interactivos (`Ir aquí`, `Talar`, `Pescar`, `Inspeccionar y reparar`, etc.).
+  - **HUD minimalista:** esquina superior derecha con solo dos iconos con tooltip (**`⛶`** Pantalla completa y **`☰`** Menú) y desplegable **🎥 Cámara** dentro del menú de pausa; el Editor de Mapas sigue 100% excluido de Producción (`T-014`).
+- **Biblioteca de Recursos Soft Pixel Art, Visor HD-2D 3D y Editor de Mapas (`#004`, `docs/04 - Biblioteca de recursos, visor HD-2D 3D y editor de mapas.md`):**
+  - Motor puro de mapas `kymos-map-v1` (`src/core/map-editor/`) para terrenos `16..160` (`80×80` por defecto), triángulos diagonales (`nw`/`ne`/`sw`/`se`), rotaciones cada 45° (`0°..315°`), brochas, *flood fill*, Undo/Redo y mapa inicial de demostración.
+  - Catálogo tipado de 31 recursos en 6 temáticas (`src/assets/library/` + `public/assets/library/`) y visor web en `public/concepts/library.html`.
+  - Botón **Desarrollador** con carga diferida (`/#dev`), visor Three.js HD-2D híbrido (cámara fija `WASD` + `Q`/`E`, terrenos *seamless* continuos, desnivel de agua, sombras de atardecer, modelos 3D de estructuras/plantas/nenúfares y árboles 2D Soft Pixel Art).
+  - Herramientas de edición de Fase 4 (`src/ui/dev-editor/`, validada en navegador): **`Seleccionar`/`Mover`** estilo garra mecánica individual y grupal (`Shift+Clic` acumulativo y `Ctrl+Shift+Clic` por conjunto conectado), **Tierra Arada** redefinida como objeto cultivable (`canHostCrops`) compatible con `farm-sprouts`, botón desplegable **`Pintar`** (`Pintar` `1×1`/`3×3`/`5×5` y triángulos, **`Rectángulo`** por arrastre con `Shift` cuadrado y **`Rellenar`**), Biblioteca minimizada por defecto y filtrada según herramienta, **`Borrar`** con restauración de terreno base y modal de confirmación para objetos ([confirm-modal.ts](src/ui/dev-editor/confirm-modal.ts)), **`Copiar`**, contorno real en hover (aristas 3D + shader de silueta en árboles 2D), modal **+ Nuevo Mapa**, `Esc` y `Ctrl+Z`/`Ctrl+Y`.
+  - Corrección `B-003` (`viewport.syncMap`) para renderizar de inmediato todos los cambios consecutivos sin depender de Undo/Redo.
+  - **Aislamiento automático de Producción (`T-014`):** el botón `🛠 Desarrollador`, la ruta `/#dev`, `dev-editor.css` y `DevEditorView` quedaron condicionados a `import.meta.env.DEV` (`src/main.ts`, `src/vite-env.d.ts`, `index.html`), excluyendo por completo el editor del bundle de Producción (`dist/` pasa a `23.35 kB` JS + `6.77 kB` CSS sin chunks del editor) y registrando la futura capa de caminabilidad/spawn (`#13`).
+  - **Fase 5 (`T-012`) — Persistencia multimapa directa en `public/maps/` y selector previo:** plugin solo-dev de Vite (`scripts/vite-dev-maps-plugin.mjs`, `/__dev/maps`) que guarda, renombra, duplica y elimina archivos `.json` reales en `Kymos-Frontend/public/maps/` manteniendo `index.json`; pantalla previa [dev-launcher.ts](src/ui/dev-editor/dev-launcher.ts) al pulsar `🛠 Desarrollador`; gestor [maps-modal.ts](src/ui/dev-editor/maps-modal.ts), `💾 Guardar` (`Ctrl+S`), exportar e importar `.json` validados (`kymos-map-v1`).
+- **Exploración visual, galería de conceptos y dirección de arte HD-2D (`public/concepts/`, `docs/direccion-de-arte-y-escenarios.md`):** 6 conceptos comparativos de la parcela inicial, galería interactiva con filtros/zoom, aprobación oficial de **Soft Pixel Art / HD-2D Isométrico en Three.js** (ángulo vertical fijo + giro horizontal `Q`/`E`), idea guardada de pantallas de carga 2.5D (`docs/mejoras-e-issues.md #10`) y plan modular del Editor de Mapas (`T-008` a `T-013`) (`docs/03 - Exploración visual, galería de conceptos y dirección de arte HD-2D.md`).
+- **Arquitectura modular y sistema de seguimiento (`docs/`):** mapa de capas (`config/`, `core/`, `platform/`, `scenes/title/`, `ui/`, `styles/`), guía `docs/arquitectura-modular.md`, índice `docs/README.md` y tableros vivos `docs/tareas-pendientes.md` y `docs/bugs-y-errores.md` (`docs/02 - Arquitectura modular y sistema de seguimiento de Frontend.md`).
+- **Pantalla inicial y menú de acceso de Kymos** (`index.html`, `src/styles/`, `src/ui/title-menu/`, `src/scenes/title/`, `src/config/theme.ts`): paleta inicial cálida *"Valle al Atardecer"*, paisaje animado en estilo *soft-pixel* (atardecer, cabaña en 3/4, huerta, arroyo, arco de piedra, humo y luciérnagas) y menú translúcido cálido navegable por mouse, toque y teclado (`docs/01 - Limpieza del prototipo base y pantalla inicial de Kymos.md`).
+
+### Eliminado
+- Código y tests del prototipo arcade 2D anterior (*Recolector 2D*), conservando únicamente utilidades reutilizables (`fullscreen.ts`, `audio-settings.ts`, `touch-joystick.ts`) y la infraestructura Web/Mobile/PC.
+
+## [0.1.0] - 2026-12-03
+
+### Agregado
+- **Estructura base del cliente Kymos** en Vite + TypeScript + HTML5 `<canvas>` con pruebas unitarias en Vitest (`docs/00 - Inicio del proyecto Frontend y migración de base multiplataforma.md`).
+- **Base jugable y módulos reutilizables** migrados desde el prototipo inicial (`src/`): bucle fijo a 60 FPS, menú principal, selección de personajes, audio procedural Web Audio API, enemigos, power-ups, récords locales, controles táctiles 360° y pantalla completa.
+- **Soporte multiplataforma completo** documentado en `docs/guia-plataformas-web-mobile-pc.md`:
+  - **Navegador Web:** desarrollo con Vite (`npm run dev`) y compilación estática con rutas relativas (`npm run build`).
+  - **Mobile:** viewport táctil, bloqueo de scroll/zoom, aviso de orientación horizontal (`#rotate-overlay`), joystick lateral izquierdo y acceso por túnel (`vite.tunnel.config.mjs`).
+  - **PC (Windows x64):** shell Electron (`electron/main.cjs`), empaquetado portable (`scripts/build-exe.mjs` → `PC-PORTABLE/Kymos v<version>/Kymos.exe`) e instalador NSIS en español (`scripts/build-installer.mjs` + `electron-builder.json` → `PC-INSTALADOR/Kymos Setup <version>.exe`).
+- **Documentación incremental y control de mejoras** (`docs/` y `docs/mejoras-e-issues.md`).

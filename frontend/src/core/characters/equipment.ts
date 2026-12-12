@@ -1,0 +1,478 @@
+import { CHARACTER_STAT_LIST } from './catalog';
+import type { CharacterStatKey, CharacterStats } from './types';
+
+/** Rango natural de los atributos de un personaje (sin equipamiento). */
+export const NATURAL_STAT_MAX = 10;
+
+/** Extra máximo que pueden aportar el equipamiento y los objetos por encima de la base. */
+export const EQUIPMENT_EXTRA_STAT_MAX = 5;
+
+/** Tope visual total en la barra de stats (`0..10` natural + hasta `+5` extra = `15`). */
+export const TOTAL_STAT_DISPLAY_MAX = NATURAL_STAT_MAX + EQUIPMENT_EXTRA_STAT_MAX;
+
+export type EquipmentSlotId = 'head' | 'body' | 'feet' | 'hand' | 'accessory' | 'bag';
+
+export interface EquipmentSlotMeta {
+  readonly id: EquipmentSlotId;
+  readonly label: string;
+  readonly icon: string;
+}
+
+export const EQUIPMENT_SLOTS: readonly EquipmentSlotMeta[] = [
+  { id: 'head', label: 'Sombrero', icon: '👒' },
+  { id: 'body', label: 'Vestimenta', icon: '👘' },
+  { id: 'feet', label: 'Calzado', icon: '👢' },
+  { id: 'hand', label: 'Herramienta / Bastón', icon: '🪄' },
+  { id: 'accessory', label: 'Accesorio', icon: '💍' },
+  { id: 'bag', label: 'Bolsa equipada', icon: '🎒' },
+] as const;
+
+export interface InventoryItemDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly category: 'equipment' | 'consumable' | 'resource';
+  readonly slot?: EquipmentSlotId;
+  readonly description: string;
+  readonly statModifiers?: Readonly<Partial<Record<CharacterStatKey, number>>>;
+  readonly bagCapacity?: number;
+  readonly locked?: boolean;
+}
+
+export interface PlayerEquipmentState {
+  readonly equipped: Readonly<Record<EquipmentSlotId, InventoryItemDefinition | null>>;
+  readonly bagItems: readonly InventoryItemDefinition[];
+}
+
+export interface EffectiveStatBreakdown {
+  readonly key: CharacterStatKey;
+  readonly base: number;
+  readonly rawBonus: number;
+  /** Bonus efectivo aplicado (tope positivo +5 desde equipamiento). */
+  readonly bonus: number;
+  /** Valor efectivo final (`0..15`). */
+  readonly total: number;
+  /** Parte del total dentro del tramo natural `0..10`. */
+  readonly naturalPortion: number;
+  /** Parte del total que sobresale en el tramo extra `10..15`. */
+  readonly overflowPortion: number;
+}
+
+export interface ActivityBonusItem {
+  readonly id: string;
+  readonly label: string;
+  readonly statKey: CharacterStatKey;
+  readonly statShortLabel: string;
+  readonly valueText: string;
+  readonly detail: string;
+  readonly isBoosted: boolean;
+}
+
+export interface ActivityBonusGroup {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly items: readonly ActivityBonusItem[];
+}
+
+export const STARTER_LINEN_TUNIC: InventoryItemDefinition = {
+  id: 'body-linen-tunic',
+  name: 'Túnica de Lino Básica',
+  icon: '👘',
+  category: 'equipment',
+  slot: 'body',
+  description: 'Vestimenta inicial de viajero en lino natural y cuerda de cáñamo.',
+};
+
+export const STARTER_TRAVEL_BAG: InventoryItemDefinition = {
+  id: 'bag-traveler-basic',
+  name: 'Bolsa de Viajero',
+  icon: '🎒',
+  category: 'equipment',
+  slot: 'bag',
+  description: 'Bolsa ligera de tela para llevar objetos al explorar y recolectar (12 huecos).',
+  bagCapacity: 12,
+  locked: true,
+};
+
+/**
+ * Ítems piloto inspirados en `docs/biblia-de-personajes.md` (Sección 6.2 · Trade-offs)
+ * para probar el equipamiento en vivo y ver cómo varían los stats y bonus de actividad.
+ */
+export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
+  {
+    id: 'feet-explorer-boots',
+    name: 'Botas Ligeras de Explorador',
+    icon: '👢',
+    category: 'equipment',
+    slot: 'feet',
+    description: 'Suela flexible para caminar más ágil por senderos del valle.',
+    statModifiers: { agilidad: 2, fuerza: -1 },
+  },
+  {
+    id: 'hand-arcane-staff',
+    name: 'Báculo Canalizador',
+    icon: '🪄',
+    category: 'equipment',
+    slot: 'hand',
+    description: 'Habilita y amplifica la magia arcana a costa de algo de ligereza.',
+    statModifiers: { inteligencia: 3, agilidad: -1 },
+  },
+  {
+    id: 'hand-iron-pickaxe',
+    name: 'Pico de Hierro',
+    icon: '⛏️',
+    category: 'equipment',
+    slot: 'hand',
+    description: 'Herramienta robusta para extracción mineral y trabajos pesados.',
+    statModifiers: { fuerza: 3, destreza: -1 },
+  },
+  {
+    id: 'head-straw-hat',
+    name: 'Sombrero Campestre',
+    icon: '👒',
+    category: 'equipment',
+    slot: 'head',
+    description: 'Protege del sol del valle y mejora la concentración en la huerta.',
+    statModifiers: { destreza: 2, energia: 1 },
+  },
+  {
+    id: 'body-merchant-cloak',
+    name: 'Atuendo de Mercader',
+    icon: '🧥',
+    category: 'equipment',
+    slot: 'body',
+    description: 'Prenda elegante con bolsillos ocultos que favorece el trato comercial.',
+    statModifiers: { carisma: 2, resistencia: 1, fuerza: -1 },
+  },
+  {
+    id: 'acc-clover-ring',
+    name: 'Anillo de Trébol Dorado',
+    icon: '💍',
+    category: 'equipment',
+    slot: 'accessory',
+    description: 'Pequeño amuleto artesanal asociado a hallazgos afortunados.',
+    statModifiers: { suerte: 2, carisma: 1 },
+  },
+  {
+    id: 'res-valley-apple',
+    name: 'Manzana del Valle',
+    icon: '🍎',
+    category: 'consumable',
+    description: 'Fruta fresca recolectada en la pradera. (Uso consumible en próximas etapas).',
+  },
+] as const;
+
+export function createStarterEquipmentState(): PlayerEquipmentState {
+  return {
+    equipped: {
+      head: null,
+      body: STARTER_LINEN_TUNIC,
+      feet: null,
+      hand: null,
+      accessory: null,
+      bag: STARTER_TRAVEL_BAG,
+    },
+    bagItems: [...PILOT_SAMPLE_BAG_ITEMS],
+  };
+}
+
+export function getBagCapacity(state: PlayerEquipmentState): number {
+  return state.equipped.bag?.bagCapacity ?? 12;
+}
+
+export function equipItemFromBag(
+  state: PlayerEquipmentState,
+  bagIndex: number
+): { state: PlayerEquipmentState; changed: boolean; message?: string } {
+  if (bagIndex < 0 || bagIndex >= state.bagItems.length) {
+    return { state, changed: false };
+  }
+
+  const item = state.bagItems[bagIndex];
+  if (item.category !== 'equipment' || !item.slot) {
+    return {
+      state,
+      changed: false,
+      message: `"${item.name}" no es equipable (objeto de bolsa).`,
+    };
+  }
+
+  const slot = item.slot;
+  const previous = state.equipped[slot];
+  const nextBag = [...state.bagItems];
+  nextBag.splice(bagIndex, 1);
+  if (previous) {
+    nextBag.splice(bagIndex, 0, previous);
+  }
+
+  return {
+    state: {
+      equipped: {
+        ...state.equipped,
+        [slot]: item,
+      },
+      bagItems: nextBag,
+    },
+    changed: true,
+    message: `Equipado: ${item.name}`,
+  };
+}
+
+export function unequipSlotToBag(
+  state: PlayerEquipmentState,
+  slot: EquipmentSlotId
+): { state: PlayerEquipmentState; changed: boolean; message?: string } {
+  const current = state.equipped[slot];
+  if (!current) {
+    return { state, changed: false };
+  }
+  if (current.locked) {
+    return {
+      state,
+      changed: false,
+      message: `"${current.name}" no se puede quitar sin reemplazarla por otra bolsa.`,
+    };
+  }
+  if (state.bagItems.length >= getBagCapacity(state)) {
+    return {
+      state,
+      changed: false,
+      message: 'Tu bolsa está llena. Libera un hueco para guardar este objeto.',
+    };
+  }
+
+  return {
+    state: {
+      equipped: {
+        ...state.equipped,
+        [slot]: null,
+      },
+      bagItems: [...state.bagItems, current],
+    },
+    changed: true,
+    message: `Guardado en la bolsa: ${current.name}`,
+  };
+}
+
+/**
+ * Calcula los 8 atributos efectivos combinando los stats base (`0..10`) con los
+ * modificadores del equipamiento (con tope positivo extra de `+5` por atributo).
+ */
+export function computeEffectiveStats(
+  baseStats: CharacterStats,
+  equipment: PlayerEquipmentState
+): Record<CharacterStatKey, EffectiveStatBreakdown> {
+  const rawBonuses: Record<CharacterStatKey, number> = {
+    fuerza: 0,
+    agilidad: 0,
+    inteligencia: 0,
+    resistencia: 0,
+    destreza: 0,
+    carisma: 0,
+    suerte: 0,
+    energia: 0,
+  };
+
+  for (const slot of EQUIPMENT_SLOTS) {
+    const item = equipment.equipped[slot.id];
+    if (!item?.statModifiers) continue;
+    for (const meta of CHARACTER_STAT_LIST) {
+      const delta = item.statModifiers[meta.key];
+      if (typeof delta === 'number' && Number.isFinite(delta)) {
+        rawBonuses[meta.key] += delta;
+      }
+    }
+  }
+
+  const result = {} as Record<CharacterStatKey, EffectiveStatBreakdown>;
+
+  for (const meta of CHARACTER_STAT_LIST) {
+    const base = Math.max(0, Math.min(NATURAL_STAT_MAX, baseStats[meta.key]));
+    const rawBonus = rawBonuses[meta.key];
+    const cappedBonus = Math.min(EQUIPMENT_EXTRA_STAT_MAX, rawBonus);
+    const total = Math.max(0, Math.min(TOTAL_STAT_DISPLAY_MAX, base + cappedBonus));
+    const naturalPortion = Math.min(NATURAL_STAT_MAX, total);
+    const overflowPortion = Math.max(0, total - NATURAL_STAT_MAX);
+
+    result[meta.key] = {
+      key: meta.key,
+      base,
+      rawBonus,
+      bonus: cappedBonus,
+      total,
+      naturalPortion,
+      overflowPortion,
+    };
+  }
+
+  return result;
+}
+
+/**
+ * Traduce los atributos efectivos actuales en una vista técnica preliminar de bonus
+ * por actividad (fórmulas orientativas sujetas a balanceo en etapas posteriores).
+ */
+export function computeActivityBonuses(
+  effective: Readonly<Record<CharacterStatKey, EffectiveStatBreakdown>>
+): readonly ActivityBonusGroup[] {
+  const f = effective.fuerza;
+  const a = effective.agilidad;
+  const i = effective.inteligencia;
+  const r = effective.resistencia;
+  const d = effective.destreza;
+  const c = effective.carisma;
+  const s = effective.suerte;
+  const e = effective.energia;
+
+  return [
+    {
+      id: 'exploration',
+      title: 'Exploración y Movimiento',
+      icon: '🧭',
+      items: [
+        {
+          id: 'move-speed',
+          label: 'Velocidad de movimiento',
+          statKey: 'agilidad',
+          statShortLabel: 'AGI',
+          valueText: `+${a.total * 2}%`,
+          detail: 'Incremento orientativo al caminar y correr por el valle (+2% por punto de AGI).',
+          isBoosted: a.bonus > 0,
+        },
+        {
+          id: 'sprint-efficiency',
+          label: 'Eficiencia al explorar',
+          statKey: 'agilidad',
+          statShortLabel: 'AGI',
+          valueText: `-${a.total * 3}% coste`,
+          detail: 'Reduce el cansancio acumulado al desplazarse largas distancias.',
+          isBoosted: a.bonus > 0,
+        },
+      ],
+    },
+    {
+      id: 'farming',
+      title: 'Granja, Pesca y Recolección',
+      icon: '🌾',
+      items: [
+        {
+          id: 'farm-speed',
+          label: 'Velocidad agrícola y artesanía',
+          statKey: 'destreza',
+          statShortLabel: 'DES',
+          valueText: `+${d.total * 4}%`,
+          detail: 'Acelera siembra, riego, cosecha y mejora precisión en pesca y talleres.',
+          isBoosted: d.bonus > 0,
+        },
+        {
+          id: 'gather-power',
+          label: 'Eficacia al talar y minar',
+          statKey: 'fuerza',
+          statShortLabel: 'FUE',
+          valueText: `+${f.total * 5}%`,
+          detail: 'Aumenta el rendimiento al cortar madera, picar piedra y cargar recursos.',
+          isBoosted: f.bonus > 0,
+        },
+      ],
+    },
+    {
+      id: 'magic',
+      title: 'Magia y Alquimia',
+      icon: '✨',
+      items: [
+        {
+          id: 'magic-power',
+          label: 'Potencia mágica',
+          statKey: 'inteligencia',
+          statShortLabel: 'INT',
+          valueText: `+${i.total * 5}%`,
+          detail: 'Potencia hechizos, encantamientos y recetas alquímicas complejas.',
+          isBoosted: i.bonus > 0,
+        },
+        {
+          id: 'mana-pool',
+          label: 'Reserva de maná',
+          statKey: 'inteligencia',
+          statShortLabel: 'INT',
+          valueText: `${20 + i.total * 10} MP`,
+          detail: 'Capacidad mágica disponible antes de descansar o tomar pociones.',
+          isBoosted: i.bonus > 0,
+        },
+      ],
+    },
+    {
+      id: 'survival',
+      title: 'Combate y Supervivencia',
+      icon: '🛡️',
+      items: [
+        {
+          id: 'max-health',
+          label: 'Salud y aguante físico',
+          statKey: 'resistencia',
+          statShortLabel: 'RES',
+          valueText: `${80 + r.total * 15} HP`,
+          detail: 'Puntos de vida y defensa base durante jornadas exigentes.',
+          isBoosted: r.bonus > 0,
+        },
+        {
+          id: 'melee-bonus',
+          label: 'Daño cuerpo a cuerpo',
+          statKey: 'fuerza',
+          statShortLabel: 'FUE',
+          valueText: `+${f.total * 4}%`,
+          detail: 'Bonificación en combate cercano con herramientas o armas.',
+          isBoosted: f.bonus > 0,
+        },
+      ],
+    },
+    {
+      id: 'social',
+      title: 'Comercio, Fortuna y Jornada',
+      icon: '🪙',
+      items: [
+        {
+          id: 'trade-bonus',
+          label: 'Mejora de precios con NPCs',
+          statKey: 'carisma',
+          statShortLabel: 'CAR',
+          valueText: `+${c.total * 3}%`,
+          detail: 'Descuentos al comprar y mejores ganancias al vender en tiendas.',
+          isBoosted: c.bonus > 0,
+        },
+        {
+          id: 'luck-bonus',
+          label: 'Hallazgos raros y críticos',
+          statKey: 'suerte',
+          statShortLabel: 'SUE',
+          valueText: `+${s.total * 2}%`,
+          detail: 'Mayor probabilidad de encontrar ítems poco comunes o lograr críticos.',
+          isBoosted: s.bonus > 0,
+        },
+        {
+          id: 'daily-energy',
+          label: 'Energía diaria máxima',
+          statKey: 'energia',
+          statShortLabel: 'ENE',
+          valueText: `${60 + e.total * 15} EN`,
+          detail: 'Cantidad total de acciones diarias antes de descansar o comer.',
+          isBoosted: e.bonus > 0,
+        },
+      ],
+    },
+  ];
+}
+
+export function formatItemModifiersSummary(
+  modifiers?: Readonly<Partial<Record<CharacterStatKey, number>>>
+): string {
+  if (!modifiers) return 'Sin modificadores de atributo';
+  const parts: string[] = [];
+  for (const meta of CHARACTER_STAT_LIST) {
+    const val = modifiers[meta.key];
+    if (typeof val === 'number' && val !== 0) {
+      parts.push(`${val > 0 ? '+' : ''}${val} ${meta.shortLabel}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(' · ') : 'Sin modificadores de atributo';
+}

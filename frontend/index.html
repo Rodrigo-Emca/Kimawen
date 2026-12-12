@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2b243b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Kymos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@500;600;700&family=Pixelify+Sans:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main id="title-screen" class="title-screen" aria-label="Pantalla inicial de Kymos">
+      <!-- Escena viva 100 % Pixel Art 16-bit (480×270, atardecer rosa-dorado en el valle) -->
+      <canvas
+        id="title-scene-canvas"
+        class="title-scene-canvas"
+        width="480"
+        height="270"
+        aria-hidden="true"
+      ></canvas>
+      <div class="atmosphere-vignette" aria-hidden="true"></div>
+
+      <!-- Barra superior discreta (el botón global ⛶ vive fijo arriba a la derecha en todas las pantallas) -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <button
+            type="button"
+            id="app-version-pill"
+            class="version-pill version-pill-btn"
+            title="Ver Notas de la Versión y avisos de actualización"
+            aria-label="Notas de la versión de Kymos"
+          >
+            <span class="version-dot" aria-hidden="true"></span>
+            <span id="app-version-label">Kymos</span>
+            <span class="version-pill-tag" aria-hidden="true">Novedades</span>
+            <span id="version-unread-badge" class="version-unread-badge hidden" aria-hidden="true">NUEVO</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Centro: marca y menú principal sobre el paisaje vivo del valle -->
+      <section class="hero-stage">
+        <div class="brand-header">
+          <div class="brand-crest">
+            <!-- Emblema soft-pixel: farol cálido del valle -->
+            <svg
+              class="brand-emblem"
+              viewBox="0 0 24 24"
+              width="32"
+              height="32"
+              aria-hidden="true"
+              shape-rendering="crispEdges"
+            >
+              <rect x="10" y="2" width="4" height="2" fill="#f3c784" />
+              <rect x="8" y="4" width="8" height="2" fill="#8b5a3c" />
+              <rect x="7" y="6" width="10" height="10" rx="1" fill="#3b261e" />
+              <rect x="9" y="7" width="6" height="8" fill="#ffd88a" />
+              <rect x="11" y="9" width="2" height="4" fill="#fff8ea" />
+              <rect x="6" y="16" width="12" height="2" fill="#8b5a3c" />
+              <rect x="8" y="18" width="8" height="2" fill="#3b261e" />
+            </svg>
+            <span class="brand-kicker">VALLE HD-2D · SOFT PIXEL ART</span>
+          </div>
+
+          <h1 class="brand-title">Kymos</h1>
+          <p class="brand-subtitle">Un valle tranquilo de granja, magia e historias</p>
+        </div>
+
+        <!-- Notificación de Notas de la Versión / Aviso de Mantenimiento programado (#28 / T-030) -->
+        <div
+          id="title-release-banner"
+          class="title-release-banner hidden"
+          role="status"
+          aria-live="polite"
+        ></div>
+
+        <nav class="menu-panel" aria-label="Menú principal de Kymos">
+          <span class="corner-dot corner-tl" aria-hidden="true"></span>
+          <span class="corner-dot corner-tr" aria-hidden="true"></span>
+          <span class="corner-dot corner-bl" aria-hidden="true"></span>
+          <span class="corner-dot corner-br" aria-hidden="true"></span>
+
+          <div id="menu-play-actions" class="menu-play-actions">
+            <button
+              type="button"
+              class="menu-btn menu-btn-primary"
+              data-menu-action="nueva-partida"
+            >
+              <span class="menu-btn-marker" aria-hidden="true">✦</span>
+              <span class="menu-btn-text">Iniciar aventura</span>
+            </button>
+
+            <button
+              type="button"
+              class="menu-btn menu-btn-continue"
+              data-menu-action="continuar"
+            >
+              <span class="menu-btn-continue-main">
+                <span class="menu-btn-marker" aria-hidden="true">▸</span>
+                <span class="menu-btn-text">Continuar viaje</span>
+              </span>
+              <span id="continue-traveler-chip" class="continue-traveler-chip hidden"></span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="menu-btn"
+            data-menu-action="cuenta"
+          >
+            <span class="menu-btn-marker" aria-hidden="true">▸</span>
+            <span class="menu-btn-text">Cuenta · Google / Email</span>
+          </button>
+
+          <div class="menu-btn-row">
+            <button
+              type="button"
+              class="menu-btn menu-btn-subtle"
+              data-menu-action="ajustes"
+            >
+              <span class="menu-btn-marker" aria-hidden="true">⚙</span>
+              <span class="menu-btn-text">Ajustes</span>
+            </button>
+
+            <button
+              type="button"
+              class="menu-btn menu-btn-subtle"
+              data-menu-action="acerca"
+            >
+              <span class="menu-btn-marker" aria-hidden="true">✦</span>
+              <span class="menu-btn-text">Acerca</span>
+            </button>
+          </div>
+        </nav>
+
+        <div id="menu-toast" class="menu-toast" role="status" aria-live="polite"></div>
+      </section>
+
+      <footer class="bottom-hint">
+        <span>Usa el mouse, toque o <kbd>↑</kbd><kbd>↓</kbd> para recorrer el menú · <kbd>F</kbd> pantalla completa</span>
+      </footer>
+    </main>
+
+    <section
+      id="character-creator-root"
+      class="character-creator-root hidden"
+      aria-label="Creación y selección de personaje de Kymos"
+    ></section>
+
+    <section
+      id="world-root"
+      class="world-root hidden"
+      aria-label="Mundo jugable de Kymos"
+    ></section>
+
+    <section
+      id="dev-editor-root"
+      class="dev-editor-root hidden"
+      aria-label="Modo Desarrollador · Editor de Mapas de Kymos"
+    ></section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

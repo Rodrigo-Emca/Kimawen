@@ -1,0 +1,96 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--sky-dusk);
+  color: var(--parchment);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Telón cálido de oscurecimiento suave entre pantallas de Kymos */
+.screen-transition-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(52, 34, 30, 0.94) 0%, rgba(20, 13, 16, 0.99) 78%);
+  transition: opacity 230ms ease-in-out;
+}
+
+.screen-transition-curtain.is-blocking {
+  pointer-events: auto;
+}
+
+.screen-transition-curtain.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-transition-curtain {
+    transition: none;
+  }
+}
+
+/* Botón global de Pantalla Completa (⛶) fijo en esquina superior derecha (T-035) */
+.global-fullscreen-btn {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 900;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1.5px solid rgba(243, 199, 132, 0.48);
+  background: rgba(38, 26, 28, 0.84);
+  color: var(--parchment);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 0 0 1px rgba(250, 241, 223, 0.14),
+    0 6px 18px rgba(12, 8, 14, 0.42);
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.global-fullscreen-btn:hover,
+.global-fullscreen-btn:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  border-color: var(--lantern-warm);
+  background: rgba(68, 46, 38, 0.92);
+  color: #fff8ea;
+}
+
+.global-fullscreen-btn:active {
+  transform: translateY(1px);
+}
+
+.global-fullscreen-btn.is-active {
+  border-color: rgba(255, 216, 138, 0.8);
+  background: rgba(154, 102, 52, 0.88);
+  color: #fff8ea;
+}
