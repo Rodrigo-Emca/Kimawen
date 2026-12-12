@@ -10,7 +10,7 @@ function createWindow() {
     height: 620,
     minWidth: 836,
     minHeight: 596,
-    title: 'Kymos',
+    title: 'Kimawen',
     backgroundColor: '#2b243b',
     autoHideMenuBar: true,
     fullscreenable: true,

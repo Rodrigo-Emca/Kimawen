@@ -10,7 +10,7 @@ const migrationPath = resolve(backendRoot, 'sql', '001_world_atlas.sql');
 const defaultAtlasPath = resolve(
   backendRoot,
   '..',
-  'Kymos-Frontend',
+  'frontend',
   'public',
   'world',
   'world-atlas.json'
@@ -249,7 +249,7 @@ export async function seedWorldAtlas(client, schema, atlas) {
 async function main() {
   const config = loadConfig();
   if (!config.database.configured) {
-    console.error('DATABASE_URL no está configurada en Kymos-Backend/.env.');
+    console.error('DATABASE_URL no está configurada en backend/.env.');
     process.exit(1);
   }
 

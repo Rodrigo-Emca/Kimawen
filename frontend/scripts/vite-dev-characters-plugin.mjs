@@ -99,7 +99,7 @@ function validateCharactersPayload(characters) {
  */
 export function createDevCharactersPlugin(catalogFilePath) {
   return {
-    name: 'kymos-dev-characters-fs',
+    name: 'kimawen-dev-characters-fs',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url ?? '';

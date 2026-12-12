@@ -3,9 +3,12 @@ import { cloneMapDocument, generateMapId } from './map-factory';
 import { parseMapDocument, serializeMapDocument, type MapParseResult } from './map-serializer';
 import type { MapDocument } from './types';
 
-export const MAP_STORAGE_INDEX_KEY = 'kymos_dev_maps_index_v1';
-export const MAP_STORAGE_ITEM_PREFIX = 'kymos_dev_map_v1:';
-export const MAP_STORAGE_LAST_ID_KEY = 'kymos_dev_last_map_id_v1';
+export const MAP_STORAGE_INDEX_KEY = 'kimawen_dev_maps_index_v1';
+export const MAP_STORAGE_ITEM_PREFIX = 'kimawen_dev_map_v1:';
+export const MAP_STORAGE_LAST_ID_KEY = 'kimawen_dev_last_map_id_v1';
+const LEGACY_MAP_STORAGE_INDEX_KEY = 'kymos_dev_maps_index_v1';
+const LEGACY_MAP_STORAGE_ITEM_PREFIX = 'kymos_dev_map_v1:';
+const LEGACY_MAP_STORAGE_LAST_ID_KEY = 'kymos_dev_last_map_id_v1';
 
 export interface SavedMapSummary {
   id: string;
@@ -40,7 +43,7 @@ export function buildMapExportFilename(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${normalized || 'mapa-kymos'}.json`;
+  return `${normalized || 'mapa-kimawen'}.json`;
 }
 
 function toSummary(map: MapDocument): SavedMapSummary {
@@ -73,7 +76,7 @@ function isSavedMapSummary(value: unknown): value is SavedMapSummary {
 /**
  * Servicio puro (sin DOM) de persistencia multimapa sobre `StorageLike` (`localStorage`).
  * Permite guardar múltiples escenarios independientes por `id`, listarlos, abrirlos,
- * renombrarlos, duplicarlos, eliminarlos e importar/exportar archivos `kymos-map-v1`.
+ * renombrarlos, duplicarlos, eliminarlos e importar/exportar archivos `kimawen-map-v1`.
  */
 export class MapStorageService {
   private readonly storage: StorageLike | null;
@@ -105,7 +108,9 @@ export class MapStorageService {
   public getLastActiveMapId(): string | null {
     if (!this.storage) return null;
     try {
-      const id = this.storage.getItem(MAP_STORAGE_LAST_ID_KEY);
+      const id =
+        this.storage.getItem(MAP_STORAGE_LAST_ID_KEY) ??
+        this.storage.getItem(LEGACY_MAP_STORAGE_LAST_ID_KEY);
       return id && id.trim() ? id.trim() : null;
     } catch {
       return null;
@@ -128,7 +133,9 @@ export class MapStorageService {
   public loadMap(id: string): MapDocument | null {
     if (!this.storage || !id.trim()) return null;
     try {
-      const raw = this.storage.getItem(this.itemKey(id));
+      const raw =
+        this.storage.getItem(this.itemKey(id)) ??
+        this.storage.getItem(`${LEGACY_MAP_STORAGE_ITEM_PREFIX}${id}`);
       if (!raw) return null;
       const parsed = parseMapDocument(raw);
       return parsed.ok ? parsed.map : null;
@@ -251,7 +258,9 @@ export class MapStorageService {
   private readIndex(): SavedMapSummary[] {
     if (!this.storage) return [];
     try {
-      const raw = this.storage.getItem(MAP_STORAGE_INDEX_KEY);
+      const raw =
+        this.storage.getItem(MAP_STORAGE_INDEX_KEY) ??
+        this.storage.getItem(LEGACY_MAP_STORAGE_INDEX_KEY);
       if (!raw) return [];
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];

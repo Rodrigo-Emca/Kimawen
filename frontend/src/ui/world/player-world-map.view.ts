@@ -33,7 +33,8 @@ import {
 } from './player-world-map-sidebar';
 import { PlayerWorldMapCanvasRenderer } from './player-world-map-renderer';
 
-const DISCOVERY_STORAGE_KEY = 'kymos.player.world-discovery.v1';
+const DISCOVERY_STORAGE_KEY = 'kimawen.player.world-discovery.v1';
+const LEGACY_DISCOVERY_STORAGE_KEY = 'kymos.player.world-discovery.v1';
 const PLAYER_MAP_DEFAULT_ZOOM = 1.0;
 const PLAYER_MAP_MIN_ZOOM = 0.75;
 const PLAYER_MAP_MAX_ZOOM = 1.25;
@@ -62,7 +63,7 @@ interface MapPin {
 function loadStoredDiscovery(atlas: WorldAtlasDocument): PlayerWorldDiscoveryState {
   const fallback = createInitialDiscoveryState(atlas);
   try {
-    const raw = window.localStorage.getItem(DISCOVERY_STORAGE_KEY);
+    const raw = (window.localStorage.getItem(DISCOVERY_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_DISCOVERY_STORAGE_KEY));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PlayerWorldDiscoveryState>;
       if (Array.isArray(parsed.discoveredSettlementIds) && Array.isArray(parsed.unlockedRegionIds)) {
@@ -206,7 +207,7 @@ export class PlayerWorldMapModal {
       };
     }
     try {
-      const raw = window.localStorage.getItem(DISCOVERY_STORAGE_KEY);
+      const raw = (window.localStorage.getItem(DISCOVERY_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_DISCOVERY_STORAGE_KEY));
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PlayerWorldDiscoveryState>;
         const discoveredCount = Array.isArray(parsed.discoveredSettlementIds)
@@ -274,7 +275,7 @@ export class PlayerWorldMapModal {
           <div class="pmap-book-layout" role="status" aria-live="polite">
             <div class="pmap-book-loading-state">
               <span class="pmap-loading-compass" aria-hidden="true">🧭</span>
-              <strong>Desplegando el Atlas de Kymos...</strong>
+              <strong>Desplegando el Atlas de Kimawen...</strong>
               <span>Consultando continentes, relieves y marcadores del viajero</span>
               <div class="pmap-loading-bar" aria-hidden="true"><div class="pmap-loading-bar-fill"></div></div>
             </div>
@@ -285,7 +286,7 @@ export class PlayerWorldMapModal {
           <div class="player-map-fullscreen">
             <div class="player-map-loading">
               <span class="pmap-loading-compass" aria-hidden="true">🧭</span>
-              <strong>Desplegando el Atlas de Kymos...</strong>
+              <strong>Desplegando el Atlas de Kimawen...</strong>
             </div>
           </div>
         `;
@@ -528,7 +529,7 @@ export class PlayerWorldMapModal {
         `;
 
       this.host.innerHTML = `
-        <div class="player-map-fullscreen" role="region" aria-label="Mapa del Mundo de Kymos">
+        <div class="player-map-fullscreen" role="region" aria-label="Mapa del Mundo de Kimawen">
           <div class="player-map-viewport ${this.placingMarker ? 'is-placing' : ''}" data-pmap-viewport>
             <canvas class="player-map-canvas" data-pmap-canvas></canvas>
             <div class="player-map-pins-layer" data-pmap-pins></div>

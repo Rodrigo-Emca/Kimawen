@@ -55,7 +55,7 @@ export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
     kind: 'MINOR',
     title: 'Guía del Viajero, Atlas Integrado y Valle HD-2D',
     summary:
-      '¡Bienvenido a la gran actualización 0.2.0! Estrenamos el Valle de Kymos jugable en HD-2D, el Test del Viajero y el libro «Guía del Viajero» con el mapa completo del mundo.',
+      '¡Bienvenido a la gran actualización 0.2.0! Estrenamos el Valle de Kimawen jugable en HD-2D, el Test del Viajero y el libro «Guía del Viajero» con el mapa completo del mundo.',
     highlights: [
       'Atlas del Mundo integrado dentro del libro «Guía del Viajero» con paneo fluido a 60 FPS, filtros y hasta 25 marcadores personales.',
       'Libro antiguo renovado con lengüetas laterales por icono, efecto 3D de paso de página y Diario de Misiones en 6 capítulos continentales.',
@@ -67,9 +67,9 @@ export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
     version: '0.1.0',
     date: '2026-12-03',
     kind: 'MINOR',
-    title: 'Inicio de Kymos y Pantalla Inicial 16-bit',
+    title: 'Inicio de Kimawen y Pantalla Inicial 16-bit',
     summary:
-      'Primera versión fundacional del cliente multiplataforma de Kymos (Web, Móvil y PC Windows).',
+      'Primera versión fundacional del cliente multiplataforma de Kimawen (Web, Móvil y PC Windows).',
     highlights: [
       'Paisaje animado del Valle al Atardecer y menú principal navegable con mouse, toque y teclado.',
       'Base técnica multiplataforma con soporte táctil, pantalla completa y empaquetado de escritorio.',

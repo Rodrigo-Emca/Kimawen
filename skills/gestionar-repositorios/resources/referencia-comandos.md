@@ -1,78 +1,49 @@
-# Referencia Rápida de Comandos Git — Flujo de 3 Niveles (PowerShell)
+# Referencia Rápida de Comandos Git — Monorepo Kimawen (PowerShell)
 
-Comandos preparados para operar en espejo sobre `Kymos-Frontend` y `Kymos-Backend` desde la raíz del workspace (`C:\Users\Users\Desktop\Repositorios\Kymos`).
+Comandos preparados para operar sobre el monorepo unificado **`Kimawen`** desde la raíz del workspace (`C:\Users\Users\Desktop\Repositorios\Kimawen`).
 
-## 1. Verificar estado y ramas de ambos repositorios
+## 1. Verificar estado y ramas
 
 ```powershell
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  Write-Host "=== $repo ==="
-  git -C $repo status --short --branch
-  git -C $repo branch -a
-}
+git status --short --branch
+git branch -a
 ```
 
-## 2. Verificar que solo Frontend y Backend son repositorios Git
+## 2. Crear una rama de 3er nivel (siempre desde `develop`)
 
 ```powershell
-foreach ($dir in @(".", "skills", "referencias", "Kymos-Frontend", "Kymos-Backend")) {
-  Write-Host "$dir -> .git:" (Test-Path (Join-Path $dir ".git"))
-}
+# Ejemplo: siguiente número histórico 013, tipo mejora
+$rama = "013-mejora-rebranding-kymos-a-kimawen"
+git checkout develop
+git checkout -b $rama
 ```
 
-## 3. Crear una rama de 3er nivel en ESPEJO (siempre desde `develop` en ambos repos)
+## 3. Integrar rama de 3er nivel en `develop` (Testing)
 
 ```powershell
-# Ejemplo: siguiente número 008, tipo feature, título "Skins de personajes"
-$rama = "008-feature-skins-de-personajes"
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo checkout develop
-  git -C $repo checkout -b $rama
-}
+$rama = "013-mejora-rebranding-kymos-a-kimawen"
+git checkout develop
+git merge --no-ff $rama -m "#013 - MERGE - Integrar $rama en develop"
 ```
 
-## 4. Integrar rama de 3er nivel en `develop` (Testing)
+## 4. Promover `develop` a `main` (Producción) y etiquetar release SemVer
 
 ```powershell
-$rama = "008-feature-skins-de-personajes"
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo checkout develop
-  git -C $repo merge --no-ff $rama -m "#008 - MERGE - Integrar $rama en develop"
-}
+$version = "v0.2.2"
+git checkout main
+git merge --no-ff develop -m "$version - RELEASE - Promover develop a main para release $version"
+git tag -a $version -m "Release $version"
 ```
 
-## 5. Promover `develop` a `main` (Producción) y etiquetar release SemVer
+## 5. Subir ramas y tags al remoto (solo cuando el usuario lo solicite)
 
 ```powershell
-$version = "v0.1.0"
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo checkout main
-  git -C $repo merge --no-ff develop -m "$version - RELEASE - Promover develop a main para release $version"
-  git -C $repo tag -a $version -m "Release $version"
-}
-```
+# Subir una rama de 3er nivel
+git push -u origin 013-mejora-rebranding-kymos-a-kimawen
 
-## 6. Subir ramas y tags al remoto (solo cuando el usuario lo solicite)
+# Subir develop
+git push origin develop
 
-```powershell
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo push -u origin main develop
-}
-```
-
-Para subir una rama de 3er nivel en ambos repos:
-
-```powershell
-$rama = "001-inicio-de-proyecto"
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo push -u origin $rama
-}
-```
-
-Para subir `main` y tags tras un release:
-
-```powershell
-foreach ($repo in @("Kymos-Frontend", "Kymos-Backend")) {
-  git -C $repo push origin main --follow-tags
-}
+# Subir main y tags tras un release
+git push origin main --follow-tags
 ```

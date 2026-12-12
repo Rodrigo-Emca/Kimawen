@@ -28,7 +28,7 @@ export type SaveWorldAtlasOutcome =
 
 /**
  * Repositorio exclusivo de desarrollo (`import.meta.env.DEV`) para leer y guardar
- * el Atlas del Mundo contra Kymos-Backend (Supabase `dev`) manteniendo respaldo
+ * el Atlas del Mundo contra Kimawen-Backend (Supabase `dev`) manteniendo respaldo
  * local en `public/world/world-atlas.json` vía `/__dev/world`.
  */
 export class DevWorldRepository {
@@ -44,7 +44,7 @@ export class DevWorldRepository {
           }
         }
       } catch {
-        // Fallback a disco local si Kymos-Backend no está encendido
+        // Fallback a disco local si Kimawen-Backend no está encendido
       }
     }
 

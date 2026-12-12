@@ -85,7 +85,7 @@ export class NewMapModal {
       <div class="dev-modal-backdrop" data-modal-backdrop>
         <form class="dev-modal-card" data-new-map-form aria-label="Crear nuevo mapa">
           <div class="dev-modal-header">
-            <h2>Nuevo Mapa de Kymos</h2>
+            <h2>Nuevo Mapa de Kimawen</h2>
             <button type="button" class="dev-icon-btn" data-modal-close aria-label="Cerrar">✕</button>
           </div>
 

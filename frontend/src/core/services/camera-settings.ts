@@ -9,7 +9,8 @@ export interface WorldCameraSettings {
   zoomSpeed: number;
 }
 
-const CAMERA_SETTINGS_STORAGE_KEY = 'kymos_camera_settings_v1';
+const CAMERA_SETTINGS_STORAGE_KEY = 'kimawen_camera_settings_v1';
+const LEGACY_CAMERA_SETTINGS_STORAGE_KEY = 'kymos_camera_settings_v1';
 
 export const MIN_CAMERA_SPEED = 0.3;
 export const MAX_CAMERA_SPEED = 2.0;
@@ -76,7 +77,9 @@ export class CameraSettingsStore {
     }
 
     try {
-      const raw = this.storage.getItem(CAMERA_SETTINGS_STORAGE_KEY);
+      const raw =
+        this.storage.getItem(CAMERA_SETTINGS_STORAGE_KEY) ??
+        this.storage.getItem(LEGACY_CAMERA_SETTINGS_STORAGE_KEY);
       if (!raw) return { ...DEFAULT_CAMERA_SETTINGS };
 
       const parsed: unknown = JSON.parse(raw);

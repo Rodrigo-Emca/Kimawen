@@ -130,7 +130,7 @@ function getPreferredPool(gender?: CharacterGender): readonly string[] {
 }
 
 /**
- * Genera un nombre aleatorio de fantasía acogedora acorde al tono literario de Kymos,
+ * Genera un nombre aleatorio de fantasía acogedora acorde al tono literario de Kimawen,
  * evitando cualquier nombre ya registrado o recientemente sugerido.
  */
 export function generateRandomCharacterName(options: RandomNameGeneratorOptions = {}): string {

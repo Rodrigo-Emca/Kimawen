@@ -1,8 +1,8 @@
 /**
- * Paleta inicial de Kymos: "Valle al Atardecer" (Sunlit Twilight Valley).
+ * Paleta inicial de Kimawen: "Valle al Atardecer" (Sunlit Twilight Valley).
  * Pensada para transmitir calma, calidez artesanal y narrativa literaria.
  */
-export const KYMOS_PALETTE = {
+export const KIMAWEN_PALETTE = {
   // Cielo y atmósfera (golden hour cálido)
   skyDusk: '#2B243B',
   skyLavender: '#5B4568',

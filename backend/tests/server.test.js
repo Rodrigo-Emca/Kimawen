@@ -4,7 +4,7 @@ import vercelHandler from '../api/index.js';
 import { createAppServer } from '../src/app.js';
 import { loadConfig } from '../src/config/index.js';
 
-describe('API HTTP modular de Kymos-Backend', () => {
+describe('API HTTP modular de Kimawen-Backend', () => {
   let server;
   let baseUrl;
 
@@ -25,7 +25,7 @@ describe('API HTTP modular de Kymos-Backend', () => {
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.status, 'ok');
-    assert.equal(data.service, 'kymos-backend');
+    assert.equal(data.service, 'kimawen-backend');
     assert.ok(Array.isArray(data.endpoints));
     assert.ok(data.endpoints.includes('/api/health'));
   });
@@ -36,7 +36,7 @@ describe('API HTTP modular de Kymos-Backend', () => {
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.status, 'ok');
-    assert.equal(data.service, 'kymos-backend');
+    assert.equal(data.service, 'kimawen-backend');
     assert.equal(data.version, expectedVersion);
     assert.equal(data.schema, 'dev');
   });
@@ -54,7 +54,7 @@ describe('API HTTP modular de Kymos-Backend', () => {
     const fakeReq = {
       method: 'GET',
       url: '/api/health',
-      headers: { host: 'kymos-api.vercel.app' },
+      headers: { host: 'kimawen-api.vercel.app' },
     };
     const fakeRes = {
       writeHead(code, hdrs) {
@@ -71,6 +71,6 @@ describe('API HTTP modular de Kymos-Backend', () => {
     assert.match(headers['Content-Type'] ?? '', /application\/json/);
     const data = JSON.parse(body);
     assert.equal(data.status, 'ok');
-    assert.equal(data.service, 'kymos-backend');
+    assert.equal(data.service, 'kimawen-backend');
   });
 });

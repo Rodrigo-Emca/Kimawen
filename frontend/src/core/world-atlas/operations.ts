@@ -13,7 +13,8 @@ import type {
   WorldSettlement,
 } from './types';
 
-export const WORLD_ATLAS_SCHEMA_VERSION = 'kymos-world-atlas-v1' as const;
+export const WORLD_ATLAS_SCHEMA_VERSION = 'kimawen-world-atlas-v1' as const;
+const LEGACY_WORLD_ATLAS_SCHEMA_VERSION = 'kymos-world-atlas-v1' as const;
 
 export const RELEASE_STATUS_OPTIONS: ReadonlyArray<{
   value: WorldReleaseStatus;
@@ -79,7 +80,10 @@ export function validateWorldAtlas(doc: unknown): { valid: boolean; errors: stri
   }
 
   const candidate = doc as Partial<WorldAtlasDocument>;
-  if (candidate.schemaVersion !== WORLD_ATLAS_SCHEMA_VERSION) {
+  if (
+    candidate.schemaVersion !== WORLD_ATLAS_SCHEMA_VERSION &&
+    (candidate.schemaVersion as string | undefined) !== LEGACY_WORLD_ATLAS_SCHEMA_VERSION
+  ) {
     errors.push(`schemaVersion inválido (esperado "${WORLD_ATLAS_SCHEMA_VERSION}").`);
   }
   if (!candidate.world || typeof candidate.world.name !== 'string' || !candidate.world.name.trim()) {

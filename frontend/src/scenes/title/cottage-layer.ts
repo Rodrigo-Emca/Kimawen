@@ -6,7 +6,7 @@ export const CABIN_CHIMNEY_POS = { x: 375, y: 141 } as const;
 const SEPIA = '#2b1e1b';
 
 /**
- * Cabaña acogedora de Kymos dibujada 100 % en pixel art nativo (480×270)
+ * Cabaña acogedora de Kimawen dibujada 100 % en pixel art nativo (480×270)
  * en perspectiva frontal-3/4, con tejado terracota con musgo, chimenea de piedra,
  * ventanas cálidas iluminadas, farol colgante y cerca de madera junto a la huerta.
  */

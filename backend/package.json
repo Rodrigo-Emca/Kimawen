@@ -1,7 +1,7 @@
 {
-  "name": "kymos-backend",
-  "description": "Servidor y API oficial de Kymos",
-  "author": "Kymos",
+  "name": "kimawen-backend",
+  "description": "Servidor y API oficial de Kimawen",
+  "author": "Kimawen",
   "private": true,
   "version": "0.2.1",
   "type": "module",

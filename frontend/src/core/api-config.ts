@@ -1,5 +1,5 @@
 /**
- * Resuelve la URL base del servidor Kymos-Backend:
+ * Resuelve la URL base del servidor Kimawen-Backend:
  * - Si se configura `VITE_API_URL`, se usa siempre esa URL (QA / Producción).
  * - En desarrollo local (`import.meta.env.DEV`), apunta a `http://127.0.0.1:3001`.
  * - En builds estáticas sin API configurada, retorna cadena vacía (modo offline/estático).

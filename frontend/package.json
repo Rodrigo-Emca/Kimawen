@@ -1,7 +1,7 @@
 {
-  "name": "kymos-frontend",
-  "description": "Cliente oficial de Kymos para Navegador Web, Mobile y PC (Electron)",
-  "author": "Kymos",
+  "name": "kimawen-frontend",
+  "description": "Cliente oficial de Kimawen para Navegador Web, Mobile y PC (Electron)",
+  "author": "Kimawen",
   "private": true,
   "version": "0.2.1",
   "type": "module",

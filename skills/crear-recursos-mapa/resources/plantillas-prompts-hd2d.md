@@ -1,6 +1,6 @@
-# Plantillas de Prompts Oficiales · Kymos Soft Pixel Art / HD-2D
+# Plantillas de Prompts Oficiales · Kimawen Soft Pixel Art / HD-2D
 
-Usar estas plantillas como base exacta al invocar `image-generator` para ampliar la Biblioteca de Recursos de Kymos. Reemplazar únicamente las secciones entre `[CORCHETES]`.
+Usar estas plantillas como base exacta al invocar `image-generator` para ampliar la Biblioteca de Recursos de Kimawen. Reemplazar únicamente las secciones entre `[CORCHETES]`.
 
 ---
 

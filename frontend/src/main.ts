@@ -21,7 +21,7 @@ import {
   computeTitleMenuButtonsState,
   type TitleMenuPlayButtonModel,
 } from './core/services/title-menu-state';
-import { KymosTitleScene } from './scenes/title';
+import { KimawenTitleScene } from './scenes/title';
 import type { CharacterOnboardingController } from './ui/character-creator/character-onboarding.controller';
 import { mountGlobalFullscreenButton } from './ui/common/global-fullscreen-button';
 import { runScreenTransition } from './ui/common/screen-transition';
@@ -75,7 +75,7 @@ function bootstrap(): void {
   let titleMenuHandle: TitleMenuHandle | null = null;
 
   const titleScene =
-    titleCanvas instanceof HTMLCanvasElement ? new KymosTitleScene(titleCanvas) : null;
+    titleCanvas instanceof HTMLCanvasElement ? new KimawenTitleScene(titleCanvas) : null;
   let activeView: AppView = 'title';
 
   const getDevSimulatedMaintenance = (): ScheduledMaintenanceWindow | null => {
@@ -373,7 +373,7 @@ function bootstrap(): void {
       const loadingOverlay = document.createElement('div');
       loadingOverlay.className = 'world-loading-overlay';
       const titleSpan = document.createElement('span');
-      titleSpan.textContent = '✦ Abriendo el Valle de Kymos...';
+      titleSpan.textContent = '✦ Abriendo el Valle de Kimawen...';
       const subSpan = document.createElement('span');
       subSpan.className = 'world-loading-sub';
       subSpan.textContent = characterProfile

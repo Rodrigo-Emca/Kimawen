@@ -136,7 +136,7 @@ export class DevWorldView {
       this.root.innerHTML = `
         <div class="dev-world-screen">
           <div class="dev-char-alert">
-            No se encontró <code>public/world/world-atlas.json</code> ni respuesta de <code>Kymos-Backend</code>. Ejecuta <code>node scripts/import-azgaar-map.mjs</code>.
+            No se encontró <code>public/world/world-atlas.json</code> ni respuesta de <code>Kimawen-Backend</code>. Ejecuta <code>node scripts/import-azgaar-map.mjs</code>.
           </div>
           <button type="button" class="dev-hud-btn" data-world-back>← Volver a Desarrollo</button>
         </div>

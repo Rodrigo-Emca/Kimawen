@@ -250,7 +250,7 @@ export function renderWorldInspector(
         </div>
 
         <div class="dev-world-field">
-          <label>Nombre de la región (Kymos)</label>
+          <label>Nombre de la región (Kimawen)</label>
           <input type="text" data-edit-reg-name value="${escapeHtml(region.name)}" maxlength="64" />
         </div>
         <div class="dev-world-field">

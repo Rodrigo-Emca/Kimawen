@@ -1,4 +1,4 @@
-const CURTAIN_ID = 'kymos-screen-transition-curtain';
+const CURTAIN_ID = 'kimawen-screen-transition-curtain';
 const FADE_IN_MS = 230;
 const HOLD_MS = 45;
 const FADE_OUT_MS = 270;
@@ -39,7 +39,7 @@ function getOrCreateCurtain(): HTMLElement {
 
 /**
  * Ejecuta una transición suave de oscurecimiento cálido (tono sepia nocturno)
- * entre dos pantallas de Kymos: oscurece -> ejecuta `onMidpoint` -> revela la nueva vista.
+ * entre dos pantallas de Kimawen: oscurece -> ejecuta `onMidpoint` -> revela la nueva vista.
  */
 export function runScreenTransition(onMidpoint: () => void | Promise<void>): Promise<void> {
   if (typeof document === 'undefined' || prefersReducedMotion()) {

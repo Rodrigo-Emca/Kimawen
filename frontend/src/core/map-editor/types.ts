@@ -1,6 +1,7 @@
 import type { TileFootprint } from '../../assets/library/types';
 
-export const MAP_FORMAT_VERSION = 'kymos-map-v1' as const;
+export const MAP_FORMAT_VERSION = 'kimawen-map-v1' as const;
+export const LEGACY_MAP_FORMAT_VERSION = 'kymos-map-v1' as const;
 
 export const MIN_MAP_SIZE = 16;
 export const MAX_MAP_SIZE = 160;

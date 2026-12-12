@@ -192,7 +192,7 @@ export class GameMenuView {
 
   private mountShell(): void {
     this.host.innerHTML = `
-      <div class="gmenu-root" role="dialog" aria-modal="true" aria-label="Guía del Viajero de Kymos">
+      <div class="gmenu-root" role="dialog" aria-modal="true" aria-label="Guía del Viajero de Kimawen">
         <div class="gmenu-topbar-slot" data-gmenu-topbar-slot></div>
         <div class="gmenu-body-slot">
           <div class="gmenu-page-slot" data-gmenu-page-slot></div>

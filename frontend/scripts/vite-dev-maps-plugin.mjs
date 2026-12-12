@@ -11,7 +11,7 @@ function slugifyMapName(name) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return normalized || 'mapa-kymos';
+  return normalized || 'mapa-kimawen';
 }
 
 function toSummary(map, filename) {
@@ -42,7 +42,7 @@ function readAllMapRecords(mapsDir) {
       if (
         parsed &&
         typeof parsed === 'object' &&
-        parsed.formatVersion === 'kymos-map-v1' &&
+        (parsed.formatVersion === 'kimawen-map-v1' || parsed.formatVersion === 'kymos-map-v1') &&
         typeof parsed.id === 'string' &&
         parsed.id.trim()
       ) {
@@ -61,7 +61,7 @@ function syncIndexManifest(mapsDir) {
   mkdirSync(mapsDir, { recursive: true });
   const records = readAllMapRecords(mapsDir);
   const manifest = {
-    formatVersion: 'kymos-maps-index-v1',
+    formatVersion: 'kimawen-maps-index-v1',
     updatedAt: new Date().toISOString(),
     maps: records.map((r) => r.summary),
   };
@@ -125,7 +125,7 @@ function sendJson(res, statusCode, payload) {
  */
 export function createDevMapsPlugin(mapsDir = resolve(process.cwd(), 'public', 'maps')) {
   return {
-    name: 'kymos-dev-maps-disk-sync',
+    name: 'kimawen-dev-maps-disk-sync',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -178,11 +178,11 @@ export function createDevMapsPlugin(mapsDir = resolve(process.cwd(), 'public', '
               if (
                 !body ||
                 typeof body !== 'object' ||
-                body.formatVersion !== 'kymos-map-v1' ||
+                (body.formatVersion !== 'kimawen-map-v1' && body.formatVersion !== 'kymos-map-v1') ||
                 typeof body.name !== 'string' ||
                 !body.name.trim()
               ) {
-                sendJson(res, 400, { ok: false, error: 'Documento de mapa kymos-map-v1 inválido.' });
+                sendJson(res, 400, { ok: false, error: 'Documento de mapa kimawen-map-v1 inválido.' });
                 return;
               }
 

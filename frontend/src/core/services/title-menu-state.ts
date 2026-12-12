@@ -5,7 +5,8 @@ import {
 } from '../characters';
 import type { StorageLike } from '../types';
 
-export const PLAYER_WORLD_DISCOVERY_STORAGE_KEY = 'kymos.player.world-discovery.v1';
+export const PLAYER_WORLD_DISCOVERY_STORAGE_KEY = 'kimawen.player.world-discovery.v1';
+export const LEGACY_PLAYER_WORLD_DISCOVERY_STORAGE_KEY = 'kymos.player.world-discovery.v1';
 
 export type TitlePlayButtonId = 'nueva-partida' | 'continuar';
 
@@ -56,7 +57,7 @@ export function computeTitleMenuButtonsState(params: {
       ? 'Aún no tienes una partida iniciada. Elige «Iniciar aventura» para crear tu viajero.'
       : isMaintenanceActive
         ? 'Actualización de versión en progreso'
-        : 'Retomar tu aventura actual en el valle de Kymos',
+        : 'Retomar tu aventura actual en el valle de Kimawen',
   };
 
   const newAdventure: TitleMenuPlayButtonModel = {
@@ -70,7 +71,7 @@ export function computeTitleMenuButtonsState(params: {
       ? 'Actualización de versión en progreso'
       : hasSavedGame
         ? 'Comenzar desde cero (borrará tu partida y personaje actual)'
-        : 'Comenzar una nueva aventura en el valle de Kymos',
+        : 'Comenzar una nueva aventura en el valle de Kimawen',
   };
 
   return {
@@ -103,8 +104,10 @@ export function clearSavedAdventureLocalData(
   try {
     if (storage.removeItem) {
       storage.removeItem(PLAYER_WORLD_DISCOVERY_STORAGE_KEY);
+      storage.removeItem(LEGACY_PLAYER_WORLD_DISCOVERY_STORAGE_KEY);
     } else {
       storage.setItem(PLAYER_WORLD_DISCOVERY_STORAGE_KEY, '');
+      storage.setItem(LEGACY_PLAYER_WORLD_DISCOVERY_STORAGE_KEY, '');
     }
   } catch {
     // Ignora si el almacenamiento está restringido

@@ -1,8 +1,8 @@
-# Estado Actual y Punto de Reanudación — Kymos
+# Estado Actual y Punto de Reanudación — Kimawen
 
 > **Última actualización:** 12/12/2026  
-> **Rama activa (espejo en ambos repos):** `develop` / `main` en **`v0.2.1`** *(integrado desde `012-bugfix-menu-principal-version-y-libro`)*  
-> **Repositorios:** `Kymos-Frontend` (`main` y `develop` en `v0.2.1`) · `Kymos-Backend` (`main` y `develop` en `v0.2.1`, schemas `dev`/`develop`/`public` migrados)  
+> **Rama activa (monorepo `Kimawen`):** `013-mejora-rebranding-kymos-a-kimawen` *(creada desde `develop` sobre base `v0.2.1`)*  
+> **Repositorio unificado:** `Rodrigo-Emca/Kimawen` (`frontend/`, `backend/`, `skills/` · numeración histórica correlativa continuando desde `#013`)  
 > **Reglas activas del usuario:**
 > - No hacer `git push` ni pasajes a `develop`/`main` de forma automática (solo cuando el usuario lo indique).
 > - **El Modo Desarrollador (`src/ui/dev-editor/`, `/#dev`, `/#dev-characters`, `/#dev-quiz`, `/#dev-world`, botón `🛠 Desarrollador`) NO pasa a Producción** (`import.meta.env.DEV`, verificado sin chunks dev en `dist/`).
@@ -54,7 +54,12 @@
 - **Menú principal inteligente (`#29` / `T-038`):** sin partida, `Continuar viaje` aparece deshabilitado; con partida, `Continuar viaje` sube al 1.er lugar y el 2.º pasa a `Iniciar nueva aventura` con modal de confirmación advirtiendo el borrado permanente (regla 1 partida por jugador/email).
 - **Notas de la Versión y Mantenimiento ART (`#28` / `T-030`):** badge clicable con indicador `NUEVO`, banner dinámico en menú principal, modal de novedades y evaluación de ventana horaria en hora Argentina (`America/Argentina/Buenos_Aires`) que mantiene el menú visible pero bloquea Iniciar/Continuar con **«Actualización de versión en progreso»**.
 
-### 8. Calidad verificada al checkpoint
+### 8. Mejora `#013` — Rebranding Completo de Kymos a Kimawen *(en rama `013-mejora-rebranding-kymos-a-kimawen`)*
+- **Identidad 100 % migrada a `Kimawen`:** UI del juego (título, portada, badge `Kimawen · vX.Y.Z`, libro «Guía del Viajero», misiones, correos, test del viajero, notas de versión, modales y editor dev), código fuente (`KIMAWEN_PALETTE`, `KimawenTitleScene`, clases `.kimawen-*`), paquetes (`kimawen-frontend`, `kimawen-backend`), servicio API (`kimawen-backend`), formatos (`kimawen-map-v1`, `kimawen-world-atlas-v1`), empaquetado Electron (`Kimawen.exe` / `Kimawen Setup ${version}.exe`) y `skills/` adaptadas al monorepo.
+- **Compatibilidad sin pérdida de datos:** lectura con *fallback* hacia claves `localStorage` y formatos `kymos_*` / `kymos-map-v1` / `kymos-world-atlas-v1` previos.
+- **Calidad verificada:** **`backend/`** `10/10` tests + `npm run check` en verde; **`frontend/`** `17/17` archivos · **`128/128` tests en verde** y `npm run build` limpio (`dist_dev_files = 0`).
+
+### 9. Calidad verificada al checkpoint previo (`v0.2.1`)
 - **`Kymos-Backend`:** `10/10` tests en memoria (`npm test`), `npm run check` en verde y schemas `dev`/`develop`/`public` migrados en Supabase.
 - **`Kymos-Frontend`:** `17/17` archivos · **`127/127` tests en verde** (`npm test`) y `npm run build` limpio (`dist_dev_files = 0`).
 
@@ -69,7 +74,9 @@
 ---
 
 ## Referencias rápidas
-- Hito Frontend `#012` (en curso): [12 - Fixes Post-Release, Menú Principal Inteligente, Notas de Versión y Salida del Libro.md](./12%20-%20Fixes%20Post-Release%2C%20Men%C3%BA%20Principal%20Inteligente%2C%20Notas%20de%20Versi%C3%B3n%20y%20Salida%20del%20Libro.md)
+- Hito Frontend `#013`: [13 - Rebranding Completo de Kymos a Kimawen.md](./13%20-%20Rebranding%20Completo%20de%20Kymos%20a%20Kimawen.md)
+- Hito Backend `#013` (`05`): [../../backend/docs/05 - Rebranding Completo de Kymos a Kimawen.md](../../backend/docs/05%20-%20Rebranding%20Completo%20de%20Kymos%20a%20Kimawen.md)
+- Hito Frontend `#012`: [12 - Fixes Post-Release, Menú Principal Inteligente, Notas de Versión y Salida del Libro.md](./12%20-%20Fixes%20Post-Release%2C%20Men%C3%BA%20Principal%20Inteligente%2C%20Notas%20de%20Versi%C3%B3n%20y%20Salida%20del%20Libro.md)
 - Hito Frontend `#011`: [11 - Atlas Integrado en el Libro Guía del Viajero.md](./11%20-%20Atlas%20Integrado%20en%20el%20Libro%20Gu%C3%ADa%20del%20Viajero.md)
 - Hito Frontend `#010`: [10 - Mapa Libre del Jugador, Libro Antiguo con Índice Lateral y Diario de Misiones.md](./10%20-%20Mapa%20Libre%20del%20Jugador%2C%20Libro%20Antiguo%20con%20%C3%8Dndice%20Lateral%20y%20Diario%20de%20Misiones.md)
 - Hito Frontend `#009`: [09 - UX Global Fullscreen, Ajustes Dev y Menú General Guía del Viajero.md](./09%20-%20UX%20Global%20Fullscreen%2C%20Ajustes%20Dev%20y%20Men%C3%BA%20General%20Gu%C3%ADa%20del%20Viajero.md)

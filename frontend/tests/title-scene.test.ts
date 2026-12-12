@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { KYMOS_PALETTE } from '../src/config/theme';
+import { KIMAWEN_PALETTE } from '../src/config/theme';
 import { createFireflies, SCENE_HEIGHT, SCENE_WIDTH } from '../src/scenes/title';
 
-describe('Pantalla inicial de Kymos (paleta y escena)', () => {
+describe('Pantalla inicial de Kimawen (paleta y escena)', () => {
   it('define la paleta cálida completa en formato hexadecimal válido', () => {
-    const entries = Object.entries(KYMOS_PALETTE);
+    const entries = Object.entries(KIMAWEN_PALETTE);
     expect(entries.length).toBeGreaterThanOrEqual(12);
     for (const [, hex] of entries) {
       expect(hex).toMatch(/^#[0-9A-Fa-f]{6}$/);

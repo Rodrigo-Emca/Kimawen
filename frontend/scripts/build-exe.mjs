@@ -43,7 +43,7 @@ async function cleanPreviousPortableEntries(keepFolderName) {
 
 async function main() {
   const version = await readVersion();
-  const releaseFolderName = `Kymos v${version}`;
+  const releaseFolderName = `Kimawen v${version}`;
   const targetDir = path.join(portableRootDir, releaseFolderName);
 
   await fs.rm(tempOutDir, { recursive: true, force: true });
@@ -52,8 +52,8 @@ async function main() {
 
   const [packagedDir] = await packager({
     dir: rootDir,
-    name: 'Kymos',
-    executableName: 'Kymos',
+    name: 'Kimawen',
+    executableName: 'Kimawen',
     platform: 'win32',
     arch: 'x64',
     out: tempOutDir,
@@ -68,7 +68,7 @@ async function main() {
   await fs.rm(tempOutDir, { recursive: true, force: true });
   await cleanPreviousPortableEntries(releaseFolderName);
 
-  const exePath = path.join(targetDir, 'Kymos.exe');
+  const exePath = path.join(targetDir, 'Kimawen.exe');
   console.log(`Versión PC portable generada en: ${exePath}`);
 }
 

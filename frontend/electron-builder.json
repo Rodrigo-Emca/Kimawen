@@ -1,6 +1,6 @@
 {
-  "appId": "com.kymos.game",
-  "productName": "Kymos",
+  "appId": "com.kimawen.game",
+  "productName": "Kimawen",
   "directories": {
     "output": ".pc-installer-tmp"
   },
@@ -25,9 +25,9 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Kymos",
+    "shortcutName": "Kimawen",
     "installerLanguages": ["es_ES"],
     "language": "1034",
-    "artifactName": "Kymos Setup ${version}.${ext}"
+    "artifactName": "Kimawen Setup ${version}.${ext}"
   }
 }

@@ -76,7 +76,7 @@ export const CHARACTER_GENDERS: readonly CharacterGenderOption[] = [
   { id: 'no-binario', label: 'No binario', shortLabel: 'Neutro' },
 ] as const;
 
-/** Las 9 especies base de la matriz 9×9 de Kymos (nomenclatura latina oficial). */
+/** Las 9 especies base de la matriz 9×9 de Kimawen (nomenclatura latina oficial). */
 export const BASE_SPECIES_LATIN_INFO: Readonly<Record<BaseSpeciesLatin, BaseSpeciesInfo>> = {
   Vulpes: { latinName: 'Vulpes', commonName: 'Zorro', archetype: 'Explorador astuto' },
   Felis: { latinName: 'Felis', commonName: 'Gato', archetype: 'Combatiente ágil' },
@@ -94,7 +94,7 @@ export const BASE_SPECIES_LATIN_INFO: Readonly<Record<BaseSpeciesLatin, BaseSpec
 };
 
 /**
- * Catálogo cerrado y pre-diseñado de personajes jugables de Kymos, cargado desde
+ * Catálogo cerrado y pre-diseñado de personajes jugables de Kimawen, cargado desde
  * `catalog-data.json` (fuente única compartida con el Editor Dev de Personajes y Stats).
  * Todos comienzan con la misma túnica inicial básica de lino y cinturón de cuerda;
  * los 8 atributos base son inmutables y suman exactamente `CHARACTER_STAT_BUDGET` (25).

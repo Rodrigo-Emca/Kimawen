@@ -306,7 +306,7 @@ export class DevEditorView {
               type="button"
               class="dev-hud-btn dev-hud-btn-back"
               data-dev-action="exit"
-              title="Volver al menú principal de Kymos"
+              title="Volver al menú principal de Kimawen"
             >
               <span aria-hidden="true">←</span>
               <span>Menú</span>

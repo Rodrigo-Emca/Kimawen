@@ -29,7 +29,7 @@ export function loadConfig(env = process.env, { loadDotEnv = true } = {}) {
 
   return {
     nodeEnv: merged.NODE_ENV?.trim() || 'development',
-    serviceName: 'kymos-backend',
+    serviceName: 'kimawen-backend',
     version: readPackageVersion(),
     host: merged.HOST?.trim() || '127.0.0.1',
     port,
