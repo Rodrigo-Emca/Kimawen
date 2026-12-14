@@ -23,6 +23,8 @@ PC-INSTALADOR/
 
 # AWS Amplify (archivos locales temporales / sandbox)
 .amplify/
+.secrets/
+amplify.local.json
 amplify_outputs.json
 
 # Referencias pesadas / backups locales fuera de Git
