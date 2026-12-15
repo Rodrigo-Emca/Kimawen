@@ -5,6 +5,12 @@ export interface LoadedArtAssets {
   oceanTexture: HTMLImageElement | null;
   landTexture: HTMLImageElement | null;
   terrainTextures: Partial<Record<TerrainTextureFamily, HTMLImageElement>>;
+  canopyTextures: {
+    evergreenDense: HTMLImageElement | null;
+    evergreenSparse: HTMLImageElement | null;
+    autumnDense: HTMLImageElement | null;
+    autumnSparse: HTMLImageElement | null;
+  };
   stamps: Partial<Record<StampKind, HTMLImageElement>>;
   ready: boolean;
 }
@@ -28,6 +34,10 @@ export async function loadEditableWorldArtAssets(): Promise<LoadedArtAssets> {
     sandTex,
     forestTex,
     rockTex,
+    canopyEvergreenDense,
+    canopyEvergreenSparse,
+    canopyAutumnDense,
+    canopyAutumnSparse,
     ...stampResults
   ] = await Promise.all([
     loadImage(`${base}/ocean-texture.png`),
@@ -36,6 +46,10 @@ export async function loadEditableWorldArtAssets(): Promise<LoadedArtAssets> {
     loadImage(`${base}/terrain-sand.png`),
     loadImage(`${base}/terrain-forest.png`),
     loadImage(`${base}/terrain-rock.png`),
+    loadImage(`${base}/canopy-evergreen.png`),
+    loadImage(`${base}/canopy-sparse.png`),
+    loadImage(`${base}/canopy-autumn.png`),
+    loadImage(`${base}/canopy-autumn-sparse.png`),
     ...STAMP_CATALOG.map(async (item) => {
       const img = await loadImage(`${base}/stamps/${item.file}`);
       return [item.kind, img] as const;
@@ -57,6 +71,12 @@ export async function loadEditableWorldArtAssets(): Promise<LoadedArtAssets> {
     oceanTexture,
     landTexture,
     terrainTextures,
+    canopyTextures: {
+      evergreenDense: canopyEvergreenDense,
+      evergreenSparse: canopyEvergreenSparse,
+      autumnDense: canopyAutumnDense,
+      autumnSparse: canopyAutumnSparse,
+    },
     stamps,
     ready: true,
   };

@@ -9,6 +9,7 @@ export type BiomeId =
   | 'forest-dense'
   | 'jungle'
   | 'autumn'
+  | 'autumn-dense'
   | 'savanna'
   | 'desert'
   | 'taiga'

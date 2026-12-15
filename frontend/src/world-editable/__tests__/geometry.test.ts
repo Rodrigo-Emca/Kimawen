@@ -244,10 +244,18 @@ describe('world-editable geometry & live metrics', () => {
     expect(caveSea.allowed).toBe(true);
     expect(caveSea.scale).toBe(0.9);
 
-    // Forest close to shore (clearance 4.5) gets auto-resized smaller so it never spills into sea
+    // Forest close to left shore (clearance 4.5) gets auto-resized smaller so it never spills into sea
     const forestNearShore = fitStampToLand('forest-pine', 4.5, 20, 1.0, coastlines);
     expect(forestNearShore.allowed).toBe(true);
     expect(forestNearShore.scale).toBeLessThan(0.6);
+
+    // Forest near NORTHERN shore (y=6, bottom is safely inside at y=9, but full-size top canopy rises to y=-9!)
+    // Must shrink so even the top canopy stays inside y >= 0 (fixes 10.1.png top clipping!)
+    const forestNearNorthShore = fitStampToLand('forest-pine', 20, 6.5, 1.0, coastlines);
+    expect(forestNearNorthShore.allowed).toBe(true);
+    expect(forestNearNorthShore.scale).toBeLessThan(0.46);
+    // Too close to northern edge (y=3): even minScale top rises out of land -> rejected
+    expect(fitStampToLand('forest-pine', 20, 3, 1.0, coastlines).allowed).toBe(false);
 
     // Reconcile drops forest stranded far in sea, keeps cave in sea, resizes coastal forest
     const reconciled = reconcileStampsWithCoastlines(

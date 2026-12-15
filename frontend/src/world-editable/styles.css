@@ -798,6 +798,66 @@ button {
   color: #fee2e2;
 }
 
+/* Inline modal for naming special forests */
+.ew-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(8, 10, 16, 0.72);
+  backdrop-filter: blur(3px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.ew-modal-backdrop.is-open {
+  display: flex;
+}
+
+.ew-modal-card {
+  width: min(380px, calc(100vw - 32px));
+  background: linear-gradient(180deg, #221d28, #17141c);
+  border: 1px solid var(--ew-border-strong);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.ew-modal-card h3 {
+  margin: 0 0 6px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15.5px;
+  color: #f7e4b9;
+}
+
+.ew-modal-card p {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  color: var(--ew-muted);
+}
+
+.ew-modal-card input[type='text'] {
+  width: 100%;
+  background: #131018;
+  color: var(--ew-text);
+  border: 1px solid var(--ew-border-strong);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.ew-modal-card input[type='text']:focus {
+  outline: none;
+  border-color: #fde047;
+}
+
+.ew-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (max-width: 1180px) {
   .ew-brand-sub,
   .ew-shortcuts-hint {

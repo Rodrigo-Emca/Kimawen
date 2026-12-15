@@ -270,6 +270,10 @@ export class EditableWorldRenderer {
           rock: [],
           snow: [],
         };
+        const canopySparseStrokes: typeof doc.biomeStrokes = [];
+        const canopyDenseStrokes: typeof doc.biomeStrokes = [];
+        const canopyAutumnSparseStrokes: typeof doc.biomeStrokes = [];
+        const canopyAutumnDenseStrokes: typeof doc.biomeStrokes = [];
         const nuanceStrokes: typeof doc.biomeStrokes = [];
 
         for (const stroke of doc.biomeStrokes) {
@@ -288,8 +292,17 @@ export class EditableWorldRenderer {
           if (meta.family !== 'grass') {
             byFamily[meta.family].push(stroke);
           }
+          if (stroke.biome === 'forest' || stroke.biome === 'taiga') {
+            canopySparseStrokes.push(stroke);
+          } else if (stroke.biome === 'forest-dense' || stroke.biome === 'jungle') {
+            canopyDenseStrokes.push(stroke);
+          } else if (stroke.biome === 'autumn') {
+            canopyAutumnSparseStrokes.push(stroke);
+          } else if (stroke.biome === 'autumn-dense') {
+            canopyAutumnDenseStrokes.push(stroke);
+          }
           if (
-            stroke.biome === 'autumn' ||
+            stroke.biome === 'autumn-dense' ||
             stroke.biome === 'wetland' ||
             stroke.biome === 'jungle' ||
             stroke.biome === 'plains' ||
@@ -401,7 +414,7 @@ export class EditableWorldRenderer {
             const grad = ctx.createRadialGradient(stroke.x, stroke.y, r * 0.2, stroke.x, stroke.y, r);
             grad.addColorStop(0, meta.color);
             grad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.globalAlpha = stroke.biome === 'autumn' ? 0.58 : 0.30;
+            ctx.globalAlpha = stroke.biome === 'autumn' ? 0.45 : 0.30;
             ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.arc(stroke.x, stroke.y, r, 0, Math.PI * 2);
@@ -409,6 +422,83 @@ export class EditableWorldRenderer {
           }
           ctx.restore();
         }
+
+        // 4. Painted organic Forest Canopy layers (3 tiers: open meadow -> sparse woodland -> dense forest)
+        const paintCanopyLayer = (
+          strokes: typeof doc.biomeStrokes,
+          canopyImg: HTMLImageElement | null,
+          tileScale: number,
+          radiusFactor: number,
+          layerAlpha: number
+        ) => {
+          if (strokes.length === 0 || !canopyImg) return;
+          bCtx.save();
+          bCtx.setTransform(1, 0, 0, 1, 0, 0);
+          bCtx.globalCompositeOperation = 'source-over';
+          bCtx.clearRect(0, 0, sw, sh);
+
+          bCtx.setTransform(scratchScale, 0, 0, scratchScale, -minX * scratchScale, -minY * scratchScale);
+          for (const stroke of strokes) {
+            const r = Math.max(7, stroke.r * radiusFactor);
+            const grad = bCtx.createRadialGradient(stroke.x, stroke.y, r * 0.25, stroke.x, stroke.y, r);
+            grad.addColorStop(0, 'rgba(255,255,255,0.96)');
+            grad.addColorStop(0.62, 'rgba(255,255,255,0.70)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            bCtx.globalAlpha = Math.min(1, (stroke.opacity ?? 0.72) * 1.08);
+            bCtx.fillStyle = grad;
+            bCtx.beginPath();
+            bCtx.arc(stroke.x, stroke.y, r, 0, Math.PI * 2);
+            bCtx.fill();
+          }
+
+          bCtx.globalAlpha = 1;
+          bCtx.globalCompositeOperation = 'source-in';
+          const pat = bCtx.createPattern(canopyImg, 'repeat');
+          if (pat) {
+            bCtx.save();
+            bCtx.scale(tileScale, tileScale);
+            bCtx.fillStyle = pat;
+            bCtx.fillRect(minX / tileScale, minY / tileScale, areaW / tileScale, areaH / tileScale);
+            bCtx.restore();
+          }
+          bCtx.restore();
+
+          ctx.save();
+          ctx.globalAlpha = layerAlpha;
+          ctx.drawImage(this.biomeScratchCanvas, minX, minY, areaW, areaH);
+          ctx.restore();
+        };
+
+        // Lightly wooded / sparse woodlands first (seamless over open grass!)
+        paintCanopyLayer(
+          canopySparseStrokes,
+          assets.canopyTextures.evergreenSparse,
+          isDeepZoom ? 0.125 : 0.175,
+          1.22,
+          0.95
+        );
+        paintCanopyLayer(
+          canopyAutumnSparseStrokes,
+          assets.canopyTextures.autumnSparse,
+          isDeepZoom ? 0.125 : 0.175,
+          1.22,
+          0.95
+        );
+        // Dense thick forests & jungles on top (rich deep foliage!)
+        paintCanopyLayer(
+          canopyDenseStrokes,
+          assets.canopyTextures.evergreenDense,
+          isDeepZoom ? 0.095 : 0.145,
+          1.12,
+          0.92
+        );
+        paintCanopyLayer(
+          canopyAutumnDenseStrokes,
+          assets.canopyTextures.autumnDense,
+          isDeepZoom ? 0.095 : 0.145,
+          1.12,
+          0.92
+        );
       }
 
       // Gentle unifying parchment glaze (low alpha so crisp grass/sand/forest/rock textures shine!)
@@ -795,6 +885,17 @@ export class EditableWorldRenderer {
             const h = w * (img.naturalHeight / img.naturalWidth);
             const drawX = st.x - w * 0.5;
             const drawY = st.y - h * meta.anchorY;
+
+            // Soft grounded shadow under special forest/landmark stamps so they sit naturally in the terrain
+            if (meta.requiresName) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(st.x, st.y + h * 0.04, w * 0.44, h * 0.16, 0, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(14, 20, 12, 0.36)';
+              ctx.fill();
+              ctx.restore();
+            }
+
             ctx.drawImage(img, drawX, drawY, w, h);
 
             if (isSel) {
@@ -1473,19 +1574,41 @@ export class EditableWorldRenderer {
     // Priority tier D: Towns & Villages (only where they don't collide!)
     placeSettlementLabels(new Set(['pueblo', 'aldea']));
 
-    // Priority tier E: Stamp custom labels & Route names on close zoom
-    if (layers.stamps && zoom >= 2.2) {
+    // Priority tier E: Named Special Forests / Landmarks & Route names
+    if (layers.stamps && zoom >= 1.2) {
       for (const st of doc.stamps) {
         if (!st.label) continue;
+        const meta = STAMP_BY_KIND[st.kind];
+        const isSpecialForest = Boolean(meta?.requiresName);
+        if (!isSpecialForest && zoom < 2.2) continue;
+
         const [sx, sy] = toScreen(st.x, st.y);
-        if (!onScreen(sx, sy, 70)) continue;
-        const font = 'italic 600 9.5px Inter, sans-serif';
+        if (!onScreen(sx, sy, 90)) continue;
+        const isSel = !isExport && selection.type === 'stamp' && selection.id === st.id;
+        const font = isSpecialForest
+          ? 'italic 700 11px Cinzel, Georgia, serif'
+          : 'italic 600 9.5px Inter, sans-serif';
         ctx.font = font;
         const tw = ctx.measureText(st.label).width;
-        const ly = sy + 14;
-        const box: ScreenBox = { x1: sx - tw * 0.5 - 3, y1: ly - 10, x2: sx + tw * 0.5 + 3, y2: ly + 2 };
-        if (!tryReserve(box, false)) continue;
-        drawStrokedText(st.label, sx, ly, font, '#e9d8b5', 2.4, 'bottom');
+        const ly = sy + (isSpecialForest ? 16 : 14);
+        const box: ScreenBox = {
+          x1: sx - tw * 0.5 - 4,
+          y1: ly - 12,
+          x2: sx + tw * 0.5 + 4,
+          y2: ly + 2,
+        };
+        if (!tryReserve(box, isSel)) continue;
+
+        const color = isSel
+          ? '#fde047'
+          : st.kind === 'forest-autumn'
+            ? '#f8c684'
+            : st.kind === 'forest-snow'
+              ? '#d4f0ff'
+              : isSpecialForest
+                ? '#c5efa5'
+                : '#e9d8b5';
+        drawStrokedText(st.label, sx, ly, font, color, isSpecialForest ? 3.2 : 2.4, 'bottom');
       }
     }
 

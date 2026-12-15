@@ -163,7 +163,7 @@ function classifyBiome(h, temp, prec, y) {
   if (temp >= 14 && prec <= 8) return 'desert';
   if (temp >= 12 && prec <= 16) return 'savanna';
   if (temp <= 1) return prec >= 14 ? 'taiga' : 'tundra';
-  if (prec >= 30) return temp >= 13 ? 'jungle' : 'forest-dense';
+  if (prec >= 30) return temp >= 13 ? 'jungle' : y > 580 && temp < 8 ? 'autumn-dense' : 'forest-dense';
   if (prec >= 17) return y > 580 && temp < 8 ? 'autumn' : 'forest';
   if (prec >= 10) return 'grassland';
   return 'plains';
@@ -364,31 +364,50 @@ function main() {
           label: '',
         });
       }
-    } else if (biome === 'forest-dense' || biome === 'forest' || biome === 'taiga' || biome === 'jungle' || biome === 'autumn') {
-      const prob = biome === 'forest-dense' || biome === 'jungle' ? 0.52 : 0.32;
-      if (rng() < prob && occupyStampCell(x, y, 13)) {
-        const kind =
-          biome === 'taiga'
-            ? temp <= 0
-              ? 'forest-snow'
-              : 'forest-pine'
-            : biome === 'jungle'
-              ? 'forest-jungle'
-              : biome === 'autumn'
-                ? 'forest-autumn'
-                : biome === 'forest-dense'
-                  ? 'forest-pine'
-                  : 'forest-deciduous';
-        stamps.push({
-          id: `stamp-${stampCounter++}`,
-          kind,
-          x: round2(x + (rng() - 0.5) * 5),
-          y: round2(y + (rng() - 0.5) * 4),
-          scale: round2(0.65 + rng() * 0.35),
-          label: '',
-        });
-      }
     }
+  }
+
+  // Curated Special Named Forests (Punto 6):
+  // Regular forests render organically in the terrain canopy layer; forest stamps mark iconic named woodlands!
+  const SPECIAL_FOREST_NAMES = {
+    'forest-pine': ['Bosque de los Espectros', 'Bosque de las Brumas', 'Senda de los Ancestros', 'Pinar de las Sombras'],
+    'forest-autumn': ['Bosque Rubí', 'Arboleda de Ámbar', 'Bosque Carmesí', 'Bosque de Ceniza', 'Bosque Dorado'],
+    'forest-deciduous': ['Espesura del Alba', 'Bosque Susurrante', 'Bosque del Eco'],
+    'forest-snow': ['Pinar de Escarcha', 'Arboleda Helada'],
+    'forest-jungle': ['Selva Esmeralda', 'Selva de Jade'],
+  };
+  const forestCandidates = [];
+  for (let i = 0; i < grid.points.length; i++) {
+    const h = heights[i];
+    if (h < 20 || h >= 38) continue;
+    const [x, y] = grid.points[i];
+    if (x < 25 || x > GRAPH_WIDTH - 25 || y < 25 || y > GRAPH_HEIGHT - 25) continue;
+    const temp = temps[i];
+    const prec = precs[i];
+    const biome = classifyBiome(h, temp, prec, y);
+    if (
+      biome !== 'forest-dense' &&
+      biome !== 'forest' &&
+      biome !== 'taiga' &&
+      biome !== 'jungle' &&
+      biome !== 'autumn' &&
+      biome !== 'autumn-dense'
+    ) {
+      continue;
+    }
+    const kind =
+      biome === 'taiga'
+        ? temp <= 0
+          ? 'forest-snow'
+          : 'forest-pine'
+        : biome === 'jungle'
+          ? 'forest-jungle'
+          : biome === 'autumn' || biome === 'autumn-dense'
+            ? 'forest-autumn'
+            : biome === 'forest-dense'
+              ? 'forest-pine'
+              : 'forest-deciduous';
+    forestCandidates.push({ x, y, kind });
   }
 
   // Add volcanoes and caves from real Azgaar markers!
@@ -498,29 +517,94 @@ function computeLandClearance(x, y, coastlines) {
 }
 
 const STAMP_FIT_RULES = {
-  'mountain-snow': { baseWidth: 34, minScale: 0.36, placement: 'land-only' },
-  'mountain-rock': { baseWidth: 32, minScale: 0.36, placement: 'land-only' },
-  volcano: { baseWidth: 30, minScale: 0.38, placement: 'land-only' },
-  hills: { baseWidth: 26, minScale: 0.35, placement: 'land-only' },
-  'desert-mesa': { baseWidth: 28, minScale: 0.36, placement: 'land-only' },
-  cave: { baseWidth: 22, minScale: 0.35, placement: 'any' },
-  'forest-pine': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
-  'forest-deciduous': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
-  'forest-autumn': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
-  'forest-snow': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
-  'forest-jungle': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
-  fortress: { baseWidth: 22, minScale: 0.36, placement: 'land-only' },
+  'mountain-snow': { baseWidth: 34, aspectRatio: 0.74, anchorY: 0.78, minScale: 0.36, placement: 'land-only' },
+  'mountain-rock': { baseWidth: 32, aspectRatio: 0.69, anchorY: 0.78, minScale: 0.36, placement: 'land-only' },
+  volcano: { baseWidth: 30, aspectRatio: 0.75, anchorY: 0.82, minScale: 0.38, placement: 'land-only' },
+  hills: { baseWidth: 26, aspectRatio: 0.56, anchorY: 0.76, minScale: 0.35, placement: 'land-only' },
+  'desert-mesa': { baseWidth: 28, aspectRatio: 0.71, anchorY: 0.80, minScale: 0.36, placement: 'land-only' },
+  cave: { baseWidth: 22, aspectRatio: 0.80, anchorY: 0.82, minScale: 0.35, placement: 'any' },
+  'forest-pine': { baseWidth: 20, aspectRatio: 0.90, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
+  'forest-deciduous': { baseWidth: 20, aspectRatio: 0.87, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
+  'forest-autumn': { baseWidth: 20, aspectRatio: 0.86, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
+  'forest-snow': { baseWidth: 20, aspectRatio: 0.88, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
+  'forest-jungle': { baseWidth: 20, aspectRatio: 0.83, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
+  fortress: { baseWidth: 22, aspectRatio: 0.88, anchorY: 0.84, minScale: 0.36, placement: 'land-only' },
 };
+
+function isStampFootprintOnLand(kind, x, y, scale, coastlines) {
+  const rule = STAMP_FIT_RULES[kind];
+  if (!rule || rule.placement === 'any') return true;
+  const w = rule.baseWidth * scale;
+  const h = w * rule.aspectRatio;
+  const topY = y - h * rule.anchorY;
+  const botY = y + h * (1 - rule.anchorY);
+  const halfW = w * 0.45;
+  const pts = [
+    [x, y],
+    [x, topY],
+    [x - halfW * 0.72, topY + h * 0.25],
+    [x + halfW * 0.72, topY + h * 0.25],
+    [x - halfW, y - h * 0.26],
+    [x + halfW, y - h * 0.26],
+    [x - halfW * 0.85, y],
+    [x + halfW * 0.85, y],
+    [x, botY],
+  ];
+  for (const [px, py] of pts) {
+    if (!isPointOnLand(px, py, coastlines)) return false;
+  }
+  return true;
+}
 
 function fitStampToLand(kind, x, y, desiredScale, coastlines) {
   const rule = STAMP_FIT_RULES[kind];
   if (!rule || rule.placement === 'any') return { allowed: true, scale: round2(desiredScale), clearance: Infinity };
   const clearance = computeLandClearance(x, y, coastlines);
-  if (clearance < 1.2) return { allowed: false, scale: 0, clearance };
-  const maxFitScale = (clearance - 0.5) / (rule.baseWidth * 0.44);
-  if (maxFitScale < rule.minScale) return { allowed: false, scale: 0, clearance };
-  return { allowed: true, scale: round2(Math.max(rule.minScale, Math.min(desiredScale, maxFitScale))), clearance };
+  if (clearance < 1.0) return { allowed: false, scale: 0, clearance };
+  const target = Math.max(rule.minScale, desiredScale);
+  if (isStampFootprintOnLand(kind, x, y, target, coastlines)) {
+    return { allowed: true, scale: round2(target), clearance };
+  }
+  if (!isStampFootprintOnLand(kind, x, y, rule.minScale, coastlines)) {
+    return { allowed: false, scale: 0, clearance };
+  }
+  let lo = rule.minScale;
+  let hi = target;
+  for (let iter = 0; iter < 9; iter++) {
+    const mid = (lo + hi) * 0.5;
+    if (isStampFootprintOnLand(kind, x, y, mid, coastlines)) lo = mid;
+    else hi = mid;
+  }
+  return { allowed: true, scale: round2(lo), clearance };
 }
+
+  // Pick up to 16 well-spaced inland special forests with epic names
+  const placedSpecialForests = [];
+  const scoredForests = forestCandidates
+    .map((c) => ({ ...c, fit: fitStampToLand(c.kind, c.x, c.y, 0.95, coastlines) }))
+    .filter((c) => c.fit.allowed && c.fit.scale >= 0.78 && c.fit.clearance >= 12)
+    .sort((a, b) => b.fit.clearance - a.fit.clearance);
+
+  const nameCursor = {};
+  for (const cand of scoredForests) {
+    const names = SPECIAL_FOREST_NAMES[cand.kind] || [];
+    const idx = nameCursor[cand.kind] || 0;
+    if (idx >= names.length) continue;
+    const tooClose = placedSpecialForests.some((p) => Math.hypot(p.x - cand.x, p.y - cand.y) < 72);
+    if (tooClose) continue;
+    const label = names[idx];
+    nameCursor[cand.kind] = idx + 1;
+    const st = {
+      id: `stamp-special-forest-${placedSpecialForests.length + 1}`,
+      kind: cand.kind,
+      x: round2(cand.x),
+      y: round2(cand.y),
+      scale: round2(Math.min(1.05, cand.fit.scale)),
+      label,
+    };
+    placedSpecialForests.push(st);
+    stamps.push(st);
+  }
 
 function reconcileStampsToCoastlines(stamps, coastlines) {
   const offsets = [[3,0],[-3,0],[0,3],[0,-3],[2.5,2.5],[-2.5,2.5],[2.5,-2.5],[-2.5,-2.5],[6,0],[-6,0],[0,6],[0,-6]];

@@ -93,6 +93,12 @@ export class EditableWorldApp {
     oceanTexture: null,
     landTexture: null,
     terrainTextures: {},
+    canopyTextures: {
+      evergreenDense: null,
+      evergreenSparse: null,
+      autumnDense: null,
+      autumnSparse: null,
+    },
     stamps: {},
     ready: false,
   };
@@ -188,6 +194,7 @@ export class EditableWorldApp {
   private dirtyBadgeEl: HTMLElement | null = null;
   private toastEl: HTMLElement | null = null;
   private toastTimer: number | null = null;
+  private pendingNamedStamp: { kind: StampKind; x: number; y: number; scale: number } | null = null;
   private renderScheduled = false;
 
   constructor(root: HTMLElement) {
@@ -385,6 +392,17 @@ export class EditableWorldApp {
         </div>
       </div>
       <div class="ew-toast" id="ew-toast" style="opacity:0;pointer-events:none;"></div>
+      <div class="ew-modal-backdrop" id="ew-name-modal">
+        <div class="ew-modal-card">
+          <h3>🌲 Nombrar Bosque Especial</h3>
+          <p>Los bosques comunes se pintan desde <b>Biomas</b>. Los sellos de bosque marcan zonas emblemáticas con nombre propio.</p>
+          <input type="text" id="ew-name-modal-input" maxlength="60" placeholder="Ej. Bosque de los Espectros, Bosque Rubí..." />
+          <div class="ew-modal-actions">
+            <button type="button" class="btn-secondary" id="ew-name-modal-cancel">Cancelar</button>
+            <button type="button" class="btn-primary" id="ew-name-modal-confirm">Colocar bosque</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.canvasEl = document.getElementById('ew-canvas') as HTMLCanvasElement | null;
@@ -444,6 +462,23 @@ export class EditableWorldApp {
     });
     document.addEventListener('click', () => {
       document.getElementById('ew-file-dropdown')?.classList.remove('is-open');
+    });
+
+    // Special Forest Name Modal handlers
+    document.getElementById('ew-name-modal-cancel')?.addEventListener('click', () => {
+      this.closeNamedStampModal();
+    });
+    document.getElementById('ew-name-modal-confirm')?.addEventListener('click', () => {
+      this.confirmNamedStampModal();
+    });
+    document.getElementById('ew-name-modal-input')?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        this.confirmNamedStampModal();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        this.closeNamedStampModal();
+      }
     });
     document.getElementById('input-import-json')?.addEventListener('change', (ev) => {
       const input = ev.target as HTMLInputElement;
@@ -947,9 +982,14 @@ export class EditableWorldApp {
         );
         if (!fit.allowed) {
           this.showToast(
-            'Bosques, montañas y estructuras solo pueden colocarse en tierra firme (las cuevas sí pueden ir en mar o costa).',
+            'Bosques, montañas y estructuras solo pueden colocarse en tierra firme sin salirse al agua (las cuevas sí pueden ir en mar o costa).',
             'error'
           );
+          return;
+        }
+        const meta = STAMP_BY_KIND[this.activeStampKind];
+        if (meta?.requiresName) {
+          this.openNamedStampModal(this.activeStampKind, wx, wy, fit.scale);
           return;
         }
         this.history.pushSnapshot(this.doc);
@@ -1175,6 +1215,7 @@ export class EditableWorldApp {
         }
         if (this.activeTool === 'stamp-place') {
           const meta = STAMP_BY_KIND[this.activeStampKind];
+          if (meta?.requiresName) return;
           const spacing = (meta?.baseWidth ?? 22) * this.stampScale * 0.65;
           if (Math.hypot(wx - this.lastStampX, wy - this.lastStampY) >= spacing) {
             this.placeStampAt(wx, wy, true);
@@ -1277,6 +1318,57 @@ export class EditableWorldApp {
     this.isDirty = true;
     this.renderer.invalidateTerrain(true);
     this.scheduleRender();
+  }
+
+  private suggestSpecialForestName(kind: StampKind): string {
+    const poolByKind: Record<string, string[]> = {
+      'forest-pine': ['Bosque de los Espectros', 'Pinar de las Sombras', 'Bosque de las Brumas', 'Senda de los Ancestros', 'Pinar del Ocaso'],
+      'forest-autumn': ['Bosque Rubí', 'Arboleda de Ámbar', 'Bosque Carmesí', 'Bosque Dorado', 'Bosque de Ceniza'],
+      'forest-deciduous': ['Espesura del Alba', 'Bosque Susurrante', 'Bosque del Eco', 'Arboleda de Plata', 'Bosque Antiguo'],
+      'forest-snow': ['Pinar de Escarcha', 'Arboleda Helada', 'Bosque del Invierno', 'Bosque de Cristal'],
+      'forest-jungle': ['Selva Esmeralda', 'Selva de Jade', 'Espesura Salvaje', 'Selva del Velo'],
+    };
+    const pool = poolByKind[kind] ?? ['Bosque Especial'];
+    const used = new Set((this.doc?.stamps ?? []).map((s) => s.label.trim().toLowerCase()));
+    const unused = pool.find((name) => !used.has(name.toLowerCase()));
+    return unused ?? `${pool[0]} ${Math.floor(Math.random() * 90 + 10)}`;
+  }
+
+  private openNamedStampModal(kind: StampKind, x: number, y: number, scale: number): void {
+    this.pendingNamedStamp = { kind, x, y, scale };
+    const modal = document.getElementById('ew-name-modal');
+    const input = document.getElementById('ew-name-modal-input') as HTMLInputElement | null;
+    if (!modal || !input) return;
+    input.value = this.suggestSpecialForestName(kind);
+    modal.classList.add('is-open');
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 10);
+  }
+
+  private closeNamedStampModal(): void {
+    this.pendingNamedStamp = null;
+    document.getElementById('ew-name-modal')?.classList.remove('is-open');
+  }
+
+  private confirmNamedStampModal(): void {
+    if (!this.doc || !this.pendingNamedStamp) return;
+    const input = document.getElementById('ew-name-modal-input') as HTMLInputElement | null;
+    const label = (input?.value ?? '').trim();
+    if (!label) {
+      this.showToast('Ingresá un nombre para el bosque especial.', 'error');
+      input?.focus();
+      return;
+    }
+    const { kind, x, y, scale } = this.pendingNamedStamp;
+    this.closeNamedStampModal();
+    this.history.pushSnapshot(this.doc);
+    const id = `stamp-forest-${Date.now()}`;
+    this.doc.stamps.push({ id, kind, x, y, scale, label });
+    this.selection = { type: 'stamp', id };
+    this.markDirty(false, false);
+    this.showToast(`Bosque especial «${label}» colocado.`, 'ok');
   }
 
   private placeStampAt(wx: number, wy: number, isDrag = false): void {

@@ -363,9 +363,47 @@ export interface StampFitResult {
 }
 
 /**
+ * Checks whether the full 2D visual silhouette of a stamp (top peak/canopy, upper sides,
+ * mid sides, base sides, and bottom) lies strictly inside land (and outside lakes).
+ */
+export function isStampFootprintOnLand(
+  kind: StampKind,
+  x: number,
+  y: number,
+  scale: number,
+  coastlines: readonly CoastlinePolygon[]
+): boolean {
+  const meta = STAMP_BY_KIND[kind];
+  if (!meta || meta.placement === 'any') return true;
+  const w = meta.baseWidth * scale;
+  const h = w * meta.aspectRatio;
+  const topY = y - h * meta.anchorY;
+  const botY = y + h * (1 - meta.anchorY);
+  const halfW = w * 0.45;
+
+  const samplePoints: ReadonlyArray<[number, number]> = [
+    [x, y],
+    [x, topY],
+    [x - halfW * 0.72, topY + h * 0.25],
+    [x + halfW * 0.72, topY + h * 0.25],
+    [x - halfW, y - h * 0.26],
+    [x + halfW, y - h * 0.26],
+    [x - halfW * 0.85, y],
+    [x + halfW * 0.85, y],
+    [x, botY],
+  ];
+
+  for (const [px, py] of samplePoints) {
+    if (!isPointOnLand(px, py, coastlines)) return false;
+  }
+  return true;
+}
+
+/**
  * Validates whether a stamp of `kind` can be placed at `(x, y)` and automatically
  * scales down `land-only` stamps (forests, mountains, hills, etc.) near coastlines
- * so they never spill out into the ocean or lakes. Caves (`placement === 'any'`) are allowed anywhere.
+ * so NEITHER the bottom NOR the top canopy/peak ever crosses into water or gets clipped.
+ * Caves (`placement === 'any'`) are allowed anywhere.
  */
 export function fitStampToLand(
   kind: StampKind,
@@ -380,19 +418,32 @@ export function fitStampToLand(
   }
 
   const clearance = computeLandClearance(x, y, coastlines);
-  if (clearance < 1.2) {
+  if (clearance < 1.0) {
     return { allowed: false, scale: 0, clearance };
   }
 
-  // Horizontal half-footprint (baseWidth * 0.44 accounts for subtle soft edges inside PNG)
-  const halfFootprintPerUnit = meta.baseWidth * 0.44;
-  const maxFitScale = (clearance - 0.5) / halfFootprintPerUnit;
-  if (maxFitScale < meta.minScale) {
+  const target = Math.max(meta.minScale, desiredScale);
+  if (isStampFootprintOnLand(kind, x, y, target, coastlines)) {
+    return { allowed: true, scale: round2(target), clearance };
+  }
+
+  if (!isStampFootprintOnLand(kind, x, y, meta.minScale, coastlines)) {
     return { allowed: false, scale: 0, clearance };
   }
 
-  const finalScale = round2(Math.max(meta.minScale, Math.min(desiredScale, maxFitScale)));
-  return { allowed: true, scale: finalScale, clearance };
+  // Binary search largest scale where full top+sides+bottom silhouette stays strictly on land
+  let lo = meta.minScale;
+  let hi = target;
+  for (let iter = 0; iter < 9; iter++) {
+    const mid = (lo + hi) * 0.5;
+    if (isStampFootprintOnLand(kind, x, y, mid, coastlines)) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  return { allowed: true, scale: round2(lo), clearance };
 }
 
 /**
