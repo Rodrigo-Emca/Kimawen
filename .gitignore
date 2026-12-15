@@ -27,8 +27,9 @@ PC-INSTALADOR/
 amplify.local.json
 amplify_outputs.json
 
-# Referencias pesadas / backups locales fuera de Git
+# Referencias pesadas / backups locales y documentación operativa AWS fuera de Git
 referencias/
+aws-ops/
 
 # IDE y sistema operativo
 .vscode/*
