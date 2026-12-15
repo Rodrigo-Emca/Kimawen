@@ -1,7 +1,10 @@
+import { STAMP_BY_KIND } from './palette';
 import type {
   CoastlinePolygon,
   ComputedWorldMetrics,
   EditableWorldDocument,
+  MapStamp,
+  StampKind,
   Vec2,
 } from './types';
 
@@ -307,6 +310,146 @@ export function clampCameraToWorld(
   }
 
   return { cx: nextCx, cy: nextCy };
+}
+
+/**
+ * Returns true if `(x, y)` lies inside at least one landmass and NOT inside any lake.
+ */
+export function isPointOnLand(
+  x: number,
+  y: number,
+  coastlines: readonly CoastlinePolygon[]
+): boolean {
+  let inLand = false;
+  for (const c of coastlines) {
+    if (c.points.length < 3) continue;
+    if (c.kind === 'land' && !inLand && pointInPolygon(x, y, c.points)) {
+      inLand = true;
+    } else if (c.kind === 'lake' && pointInPolygon(x, y, c.points)) {
+      return false;
+    }
+  }
+  return inLand;
+}
+
+/**
+ * Returns the minimum distance from `(x, y)` to the nearest coastline or lake shore.
+ * Returns `-1` if the point is in the ocean or inside a lake.
+ */
+export function computeLandClearance(
+  x: number,
+  y: number,
+  coastlines: readonly CoastlinePolygon[]
+): number {
+  if (!isPointOnLand(x, y, coastlines)) return -1;
+  let minDist = Infinity;
+  for (const c of coastlines) {
+    const pts = c.points;
+    if (pts.length < 3) continue;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const d = pointToSegmentProjection(x, y, a[0], a[1], b[0], b[1]).dist;
+      if (d < minDist) minDist = d;
+    }
+  }
+  return minDist === Infinity ? 0 : minDist;
+}
+
+export interface StampFitResult {
+  allowed: boolean;
+  scale: number;
+  clearance: number;
+}
+
+/**
+ * Validates whether a stamp of `kind` can be placed at `(x, y)` and automatically
+ * scales down `land-only` stamps (forests, mountains, hills, etc.) near coastlines
+ * so they never spill out into the ocean or lakes. Caves (`placement === 'any'`) are allowed anywhere.
+ */
+export function fitStampToLand(
+  kind: StampKind,
+  x: number,
+  y: number,
+  desiredScale: number,
+  coastlines: readonly CoastlinePolygon[]
+): StampFitResult {
+  const meta = STAMP_BY_KIND[kind];
+  if (!meta || meta.placement === 'any') {
+    return { allowed: true, scale: round2(desiredScale), clearance: Infinity };
+  }
+
+  const clearance = computeLandClearance(x, y, coastlines);
+  if (clearance < 1.2) {
+    return { allowed: false, scale: 0, clearance };
+  }
+
+  // Horizontal half-footprint (baseWidth * 0.44 accounts for subtle soft edges inside PNG)
+  const halfFootprintPerUnit = meta.baseWidth * 0.44;
+  const maxFitScale = (clearance - 0.5) / halfFootprintPerUnit;
+  if (maxFitScale < meta.minScale) {
+    return { allowed: false, scale: 0, clearance };
+  }
+
+  const finalScale = round2(Math.max(meta.minScale, Math.min(desiredScale, maxFitScale)));
+  return { allowed: true, scale: finalScale, clearance };
+}
+
+/**
+ * Reconciles all stamps against current coastlines:
+ * - Caves (`placement === 'any'`) are preserved everywhere.
+ * - Land-only stamps (forests, mountains, hills, volcanos, mesas, fortresses) are resized
+ *   or gently nudged inland if close to a shoreline, and removed if stranded in water.
+ */
+export function reconcileStampsWithCoastlines(
+  stamps: readonly MapStamp[],
+  coastlines: readonly CoastlinePolygon[]
+): MapStamp[] {
+  const nudgeOffsets: ReadonlyArray<[number, number]> = [
+    [3, 0],
+    [-3, 0],
+    [0, 3],
+    [0, -3],
+    [2.5, 2.5],
+    [-2.5, 2.5],
+    [2.5, -2.5],
+    [-2.5, -2.5],
+    [6, 0],
+    [-6, 0],
+    [0, 6],
+    [0, -6],
+  ];
+
+  const out: MapStamp[] = [];
+  for (const st of stamps) {
+    const meta = STAMP_BY_KIND[st.kind];
+    if (!meta || meta.placement === 'any') {
+      out.push(st);
+      continue;
+    }
+
+    const fit = fitStampToLand(st.kind, st.x, st.y, st.scale, coastlines);
+    if (fit.allowed) {
+      out.push(fit.scale === st.scale ? st : { ...st, scale: fit.scale });
+      continue;
+    }
+
+    // Try nudging slightly inland toward the island interior if just barely too close to shore
+    let bestCandidate: { x: number; y: number; scale: number; clearance: number } | null = null;
+    for (const [ox, oy] of nudgeOffsets) {
+      const nx = round2(st.x + ox);
+      const ny = round2(st.y + oy);
+      const cand = fitStampToLand(st.kind, nx, ny, st.scale, coastlines);
+      if (cand.allowed && (!bestCandidate || cand.clearance > bestCandidate.clearance)) {
+        bestCandidate = { x: nx, y: ny, scale: cand.scale, clearance: cand.clearance };
+      }
+    }
+
+    if (bestCandidate) {
+      out.push({ ...st, x: bestCandidate.x, y: bestCandidate.y, scale: bestCandidate.scale });
+    }
+  }
+  return out;
 }
 
 /**

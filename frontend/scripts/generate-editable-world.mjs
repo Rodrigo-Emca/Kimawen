@@ -460,6 +460,108 @@ function main() {
     wy: round2(s.y * GRAPH_HEIGHT),
   }));
 
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0];
+    const yi = pts[i][1];
+    const xj = pts[j][0];
+    const yj = pts[j][1];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function isPointOnLand(x, y, coastlines) {
+  let inLand = false;
+  for (const c of coastlines) {
+    if (c.points.length < 3) continue;
+    if (c.kind === 'land' && !inLand && pointInPolygon(x, y, c.points)) inLand = true;
+    else if (c.kind === 'lake' && pointInPolygon(x, y, c.points)) return false;
+  }
+  return inLand;
+}
+
+function computeLandClearance(x, y, coastlines) {
+  if (!isPointOnLand(x, y, coastlines)) return -1;
+  let minD2 = Infinity;
+  for (const c of coastlines) {
+    const pts = c.points;
+    if (pts.length < 3) continue;
+    for (let i = 0; i < pts.length; i++) {
+      const d2 = pointToSegmentDistSq([x, y], pts[i], pts[(i + 1) % pts.length]);
+      if (d2 < minD2) minD2 = d2;
+    }
+  }
+  return minD2 === Infinity ? 0 : Math.sqrt(minD2);
+}
+
+const STAMP_FIT_RULES = {
+  'mountain-snow': { baseWidth: 34, minScale: 0.36, placement: 'land-only' },
+  'mountain-rock': { baseWidth: 32, minScale: 0.36, placement: 'land-only' },
+  volcano: { baseWidth: 30, minScale: 0.38, placement: 'land-only' },
+  hills: { baseWidth: 26, minScale: 0.35, placement: 'land-only' },
+  'desert-mesa': { baseWidth: 28, minScale: 0.36, placement: 'land-only' },
+  cave: { baseWidth: 22, minScale: 0.35, placement: 'any' },
+  'forest-pine': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
+  'forest-deciduous': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
+  'forest-autumn': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
+  'forest-snow': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
+  'forest-jungle': { baseWidth: 20, minScale: 0.28, placement: 'land-only' },
+  fortress: { baseWidth: 22, minScale: 0.36, placement: 'land-only' },
+};
+
+function fitStampToLand(kind, x, y, desiredScale, coastlines) {
+  const rule = STAMP_FIT_RULES[kind];
+  if (!rule || rule.placement === 'any') return { allowed: true, scale: round2(desiredScale), clearance: Infinity };
+  const clearance = computeLandClearance(x, y, coastlines);
+  if (clearance < 1.2) return { allowed: false, scale: 0, clearance };
+  const maxFitScale = (clearance - 0.5) / (rule.baseWidth * 0.44);
+  if (maxFitScale < rule.minScale) return { allowed: false, scale: 0, clearance };
+  return { allowed: true, scale: round2(Math.max(rule.minScale, Math.min(desiredScale, maxFitScale))), clearance };
+}
+
+function reconcileStampsToCoastlines(stamps, coastlines) {
+  const offsets = [[3,0],[-3,0],[0,3],[0,-3],[2.5,2.5],[-2.5,2.5],[2.5,-2.5],[-2.5,-2.5],[6,0],[-6,0],[0,6],[0,-6]];
+  const out = [];
+  let resizedCount = 0;
+  let removedCount = 0;
+  for (const st of stamps) {
+    const rule = STAMP_FIT_RULES[st.kind];
+    if (!rule || rule.placement === 'any') {
+      out.push(st);
+      continue;
+    }
+    const fit = fitStampToLand(st.kind, st.x, st.y, st.scale, coastlines);
+    if (fit.allowed) {
+      if (fit.scale < st.scale) resizedCount++;
+      out.push({ ...st, scale: fit.scale });
+      continue;
+    }
+    let best = null;
+    for (const [ox, oy] of offsets) {
+      const nx = round2(st.x + ox);
+      const ny = round2(st.y + oy);
+      const c = fitStampToLand(st.kind, nx, ny, st.scale, coastlines);
+      if (c.allowed && (!best || c.clearance > best.clearance)) {
+        best = { x: nx, y: ny, scale: c.scale, clearance: c.clearance };
+      }
+    }
+    if (best) {
+      resizedCount++;
+      out.push({ ...st, x: best.x, y: best.y, scale: best.scale });
+    } else {
+      removedCount++;
+    }
+  }
+  return { stamps: out, resizedCount, removedCount };
+}
+
+  // Reconcile all land-only stamps against coastline limits (Punto 7)
+  const reconciled = reconcileStampsToCoastlines(stamps, coastlines);
+  const finalStamps = reconciled.stamps;
+
   // Calculate live initial land area from vector coastlines
   let landPx2 = 0;
   for (const c of coastlines) {
@@ -484,7 +586,7 @@ function main() {
     },
     coastlines,
     biomeStrokes,
-    stamps,
+    stamps: finalStamps,
     rivers,
     continents,
     regions,
@@ -505,7 +607,9 @@ function main() {
     coastlines: coastlines.length,
     totalCoastlineNodes: totalNodes,
     biomeStrokes: biomeStrokes.length,
-    stamps: stamps.length,
+    stamps: finalStamps.length,
+    stampsResizedOrNudged: reconciled.resizedCount,
+    stampsRemovedInWater: reconciled.removedCount,
     rivers: rivers.length,
     regions: regions.length,
     settlements: settlements.length,

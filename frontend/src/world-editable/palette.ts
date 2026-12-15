@@ -1,37 +1,42 @@
 import type { BiomeId, EventCategory, ReleaseStatus, RouteType, StampKind } from './types';
 
+export type TerrainTextureFamily = 'grass' | 'sand' | 'forest' | 'rock' | 'snow';
+
 export interface BiomeMeta {
   id: BiomeId;
   label: string;
   color: string;
   swatch: string;
+  family: TerrainTextureFamily;
 }
 
 /**
- * Paleta física inspirada en Imagen 1 (Inkarnate RPG colorido y orgánico):
- * tonos cálidos/oliva en llanuras, verdes intensos en bosques, arenas doradas en desiertos,
- * nieve brillante en cumbres/norte y ámbar otoñal.
+ * Paleta física inspirada en Imagen 1 (Inkarnate RPG colorido y orgánico),
+ * diferenciando claramente praderas verdes, sabanas secas, arenas doradas de desierto,
+ * suelos de bosque profundo, roca de tierras altas y nieve brillante.
  */
 export const BIOME_CATALOG: BiomeMeta[] = [
-  { id: 'plains', label: 'Llanura cálida', color: '#b5ab68', swatch: '#b5ab68' },
-  { id: 'grassland', label: 'Pradera verde', color: '#8ea154', swatch: '#8ea154' },
-  { id: 'forest', label: 'Bosque templado', color: '#5b7d42', swatch: '#5b7d42' },
-  { id: 'forest-dense', label: 'Bosque profundo', color: '#3b6136', swatch: '#3b6136' },
-  { id: 'jungle', label: 'Selva tropical', color: '#2d5c32', swatch: '#2d5c32' },
-  { id: 'autumn', label: 'Bosque otoñal', color: '#9c5a34', swatch: '#9c5a34' },
-  { id: 'savanna', label: 'Sabana dorada', color: '#cbb16a', swatch: '#cbb16a' },
-  { id: 'desert', label: 'Desierto arena', color: '#e2c484', swatch: '#e2c484' },
-  { id: 'taiga', label: 'Taiga fría', color: '#4d6b53', swatch: '#4d6b53' },
-  { id: 'tundra', label: 'Tundra boreal', color: '#9aa396', swatch: '#9aa396' },
-  { id: 'snow', label: 'Nieve / Glaciar', color: '#e7edf2', swatch: '#e7edf2' },
-  { id: 'highland', label: 'Tierras altas', color: '#8c8369', swatch: '#8c8369' },
-  { id: 'mountain-rock', label: 'Roca cordillera', color: '#78716b', swatch: '#78716b' },
-  { id: 'wetland', label: 'Pantano / Humedal', color: '#4d6654', swatch: '#4d6654' },
+  { id: 'plains', label: 'Llanura herbosa', color: '#9baa58', swatch: '#9baa58', family: 'grass' },
+  { id: 'grassland', label: 'Pradera verde', color: '#7b994a', swatch: '#7b994a', family: 'grass' },
+  { id: 'forest', label: 'Bosque templado', color: '#50783c', swatch: '#50783c', family: 'forest' },
+  { id: 'forest-dense', label: 'Bosque profundo', color: '#355c32', swatch: '#355c32', family: 'forest' },
+  { id: 'jungle', label: 'Selva tropical', color: '#2b5e34', swatch: '#2b5e34', family: 'forest' },
+  { id: 'autumn', label: 'Bosque otoñal', color: '#a86438', swatch: '#a86438', family: 'forest' },
+  { id: 'savanna', label: 'Sabana seca', color: '#c8ac64', swatch: '#c8ac64', family: 'sand' },
+  { id: 'desert', label: 'Desierto arena', color: '#e6ca8a', swatch: '#e6ca8a', family: 'sand' },
+  { id: 'taiga', label: 'Taiga fría', color: '#476850', swatch: '#476850', family: 'forest' },
+  { id: 'tundra', label: 'Tundra boreal', color: '#9ca89e', swatch: '#9ca89e', family: 'rock' },
+  { id: 'snow', label: 'Nieve / Glaciar', color: '#e9eff5', swatch: '#e9eff5', family: 'snow' },
+  { id: 'highland', label: 'Tierras altas', color: '#8a8272', swatch: '#8a8272', family: 'rock' },
+  { id: 'mountain-rock', label: 'Roca cordillera', color: '#78716b', swatch: '#78716b', family: 'rock' },
+  { id: 'wetland', label: 'Pantano / Humedal', color: '#466452', swatch: '#466452', family: 'forest' },
 ];
 
 export const BIOME_BY_ID: Record<BiomeId, BiomeMeta> = Object.fromEntries(
   BIOME_CATALOG.map((b) => [b.id, b])
 ) as Record<BiomeId, BiomeMeta>;
+
+export type StampPlacementRule = 'land-only' | 'any';
 
 export interface StampMeta {
   kind: StampKind;
@@ -40,21 +45,23 @@ export interface StampMeta {
   baseWidth: number;
   anchorY: number; // 0..1 vertical pivot near the base of the stamp
   file: string;
+  placement: StampPlacementRule;
+  minScale: number;
 }
 
 export const STAMP_CATALOG: StampMeta[] = [
-  { kind: 'mountain-snow', label: 'Montaña nevada', shortLabel: 'M. Nevada', baseWidth: 34, anchorY: 0.78, file: 'mountain-snow.png' },
-  { kind: 'mountain-rock', label: 'Cordillera rocosa', shortLabel: 'Cordillera', baseWidth: 32, anchorY: 0.78, file: 'mountain-rock.png' },
-  { kind: 'volcano', label: 'Volcán activo', shortLabel: 'Volcán', baseWidth: 30, anchorY: 0.82, file: 'volcano.png' },
-  { kind: 'hills', label: 'Colinas', shortLabel: 'Colinas', baseWidth: 26, anchorY: 0.76, file: 'hills.png' },
-  { kind: 'desert-mesa', label: 'Meseta / Cañón', shortLabel: 'Meseta', baseWidth: 28, anchorY: 0.80, file: 'desert-mesa.png' },
-  { kind: 'cave', label: 'Cueva / Caverna', shortLabel: 'Cueva', baseWidth: 22, anchorY: 0.82, file: 'cave.png' },
-  { kind: 'forest-pine', label: 'Bosque de pinos', shortLabel: 'Pinos', baseWidth: 20, anchorY: 0.82, file: 'forest-pine.png' },
-  { kind: 'forest-deciduous', label: 'Bosque frondoso', shortLabel: 'Bosque', baseWidth: 20, anchorY: 0.82, file: 'forest-deciduous.png' },
-  { kind: 'forest-autumn', label: 'Bosque otoñal', shortLabel: 'Otoñal', baseWidth: 20, anchorY: 0.82, file: 'forest-autumn.png' },
-  { kind: 'forest-snow', label: 'Pinos nevados', shortLabel: 'Pinos nieve', baseWidth: 20, anchorY: 0.82, file: 'forest-snow.png' },
-  { kind: 'forest-jungle', label: 'Selva / Palmeras', shortLabel: 'Selva', baseWidth: 20, anchorY: 0.82, file: 'forest-jungle.png' },
-  { kind: 'fortress', label: 'Fortaleza / Ciudadela', shortLabel: 'Fortaleza', baseWidth: 22, anchorY: 0.84, file: 'fortress.png' },
+  { kind: 'mountain-snow', label: 'Montaña nevada', shortLabel: 'M. Nevada', baseWidth: 34, anchorY: 0.78, file: 'mountain-snow.png', placement: 'land-only', minScale: 0.36 },
+  { kind: 'mountain-rock', label: 'Cordillera rocosa', shortLabel: 'Cordillera', baseWidth: 32, anchorY: 0.78, file: 'mountain-rock.png', placement: 'land-only', minScale: 0.36 },
+  { kind: 'volcano', label: 'Volcán activo', shortLabel: 'Volcán', baseWidth: 30, anchorY: 0.82, file: 'volcano.png', placement: 'land-only', minScale: 0.38 },
+  { kind: 'hills', label: 'Colinas', shortLabel: 'Colinas', baseWidth: 26, anchorY: 0.76, file: 'hills.png', placement: 'land-only', minScale: 0.35 },
+  { kind: 'desert-mesa', label: 'Meseta / Cañón', shortLabel: 'Meseta', baseWidth: 28, anchorY: 0.80, file: 'desert-mesa.png', placement: 'land-only', minScale: 0.36 },
+  { kind: 'cave', label: 'Cueva / Caverna', shortLabel: 'Cueva', baseWidth: 22, anchorY: 0.82, file: 'cave.png', placement: 'any', minScale: 0.35 },
+  { kind: 'forest-pine', label: 'Bosque de pinos', shortLabel: 'Pinos', baseWidth: 20, anchorY: 0.82, file: 'forest-pine.png', placement: 'land-only', minScale: 0.28 },
+  { kind: 'forest-deciduous', label: 'Bosque frondoso', shortLabel: 'Bosque', baseWidth: 20, anchorY: 0.82, file: 'forest-deciduous.png', placement: 'land-only', minScale: 0.28 },
+  { kind: 'forest-autumn', label: 'Bosque otoñal', shortLabel: 'Otoñal', baseWidth: 20, anchorY: 0.82, file: 'forest-autumn.png', placement: 'land-only', minScale: 0.28 },
+  { kind: 'forest-snow', label: 'Pinos nevados', shortLabel: 'Pinos nieve', baseWidth: 20, anchorY: 0.82, file: 'forest-snow.png', placement: 'land-only', minScale: 0.28 },
+  { kind: 'forest-jungle', label: 'Selva / Palmeras', shortLabel: 'Selva', baseWidth: 20, anchorY: 0.82, file: 'forest-jungle.png', placement: 'land-only', minScale: 0.28 },
+  { kind: 'fortress', label: 'Fortaleza / Ciudadela', shortLabel: 'Fortaleza', baseWidth: 22, anchorY: 0.84, file: 'fortress.png', placement: 'land-only', minScale: 0.36 },
 ];
 
 export const STAMP_BY_KIND: Record<StampKind, StampMeta> = Object.fromEntries(

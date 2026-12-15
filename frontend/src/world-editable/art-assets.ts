@@ -1,9 +1,10 @@
-import { STAMP_CATALOG } from './palette';
+import { STAMP_CATALOG, type TerrainTextureFamily } from './palette';
 import type { StampKind } from './types';
 
 export interface LoadedArtAssets {
   oceanTexture: HTMLImageElement | null;
   landTexture: HTMLImageElement | null;
+  terrainTextures: Partial<Record<TerrainTextureFamily, HTMLImageElement>>;
   stamps: Partial<Record<StampKind, HTMLImageElement>>;
   ready: boolean;
 }
@@ -20,14 +21,32 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 
 export async function loadEditableWorldArtAssets(): Promise<LoadedArtAssets> {
   const base = './world-editable/assets';
-  const [oceanTexture, landTexture, ...stampResults] = await Promise.all([
+  const [
+    oceanTexture,
+    landTexture,
+    grassTex,
+    sandTex,
+    forestTex,
+    rockTex,
+    ...stampResults
+  ] = await Promise.all([
     loadImage(`${base}/ocean-texture.png`),
     loadImage(`${base}/land-texture.png`),
+    loadImage(`${base}/terrain-grass.png`),
+    loadImage(`${base}/terrain-sand.png`),
+    loadImage(`${base}/terrain-forest.png`),
+    loadImage(`${base}/terrain-rock.png`),
     ...STAMP_CATALOG.map(async (item) => {
       const img = await loadImage(`${base}/stamps/${item.file}`);
       return [item.kind, img] as const;
     }),
   ]);
+
+  const terrainTextures: Partial<Record<TerrainTextureFamily, HTMLImageElement>> = {};
+  if (grassTex) terrainTextures.grass = grassTex;
+  if (sandTex) terrainTextures.sand = sandTex;
+  if (forestTex) terrainTextures.forest = forestTex;
+  if (rockTex) terrainTextures.rock = rockTex;
 
   const stamps: Partial<Record<StampKind, HTMLImageElement>> = {};
   for (const [kind, img] of stampResults) {
@@ -37,6 +56,7 @@ export async function loadEditableWorldArtAssets(): Promise<LoadedArtAssets> {
   return {
     oceanTexture,
     landTexture,
+    terrainTextures,
     stamps,
     ready: true,
   };

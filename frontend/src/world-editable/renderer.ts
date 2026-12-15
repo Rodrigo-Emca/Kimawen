@@ -1,11 +1,12 @@
 import type { LoadedArtAssets } from './art-assets';
-import { computePolygonCentroid, traceSmoothClosedPath } from './geometry';
+import { computePolygonCentroid, fitStampToLand, traceSmoothClosedPath } from './geometry';
 import {
   BIOME_BY_ID,
   EVENT_CATEGORY_META,
   getReleaseStatusMeta,
   ROUTE_TYPE_META,
   STAMP_BY_KIND,
+  type TerrainTextureFamily,
 } from './palette';
 import type {
   CoastlinePolygon,
@@ -78,6 +79,8 @@ const DIRECT_VECTOR_ZOOM_THRESHOLD = 2.15;
 export class EditableWorldRenderer {
   private terrainCanvas: HTMLCanvasElement;
   private terrainCtx: CanvasRenderingContext2D;
+  private biomeScratchCanvas: HTMLCanvasElement;
+  private biomeScratchCtx: CanvasRenderingContext2D;
   private terrainDirty = true;
   private terrainScale = 2; // 2x (2556x1820) crisp overview cache; switches to direct vector at zoom > 2.15
   private lastTerrainKey = '';
@@ -92,6 +95,11 @@ export class EditableWorldRenderer {
     const ctx = this.terrainCanvas.getContext('2d');
     if (!ctx) throw new Error('No se pudo crear contexto 2D para el terreno.');
     this.terrainCtx = ctx;
+
+    this.biomeScratchCanvas = document.createElement('canvas');
+    const bCtx = this.biomeScratchCanvas.getContext('2d');
+    if (!bCtx) throw new Error('No se pudo crear contexto 2D auxiliar de biomas.');
+    this.biomeScratchCtx = bCtx;
   }
 
   public invalidateTerrain(lowResForDrag = false): void {
@@ -131,7 +139,8 @@ export class EditableWorldRenderer {
     doc: EditableWorldDocument,
     assets: LoadedArtAssets,
     layers: LayerVisibility,
-    cullBounds: WorldBBox | null
+    cullBounds: WorldBBox | null,
+    effectivePixelScale = 2
   ): void {
     const gw = doc.world.graphWidth;
     const gh = doc.world.graphHeight;
@@ -226,18 +235,45 @@ export class EditableWorldRenderer {
       ctx.restore();
     }
 
-    // 3. Landmass fill + clipped painterly biome blending + parchment texture + inner coastal shadow
+    // 3. Landmass fill + crisp biome-specific textures (grass, sand dunes, forest floor, rock, snow)
     if (landPolys.length > 0) {
       ctx.save();
       traceAllLand();
       ctx.clip();
 
-      ctx.fillStyle = '#aba167';
-      ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+      const areaW = Math.max(1, maxX - minX);
+      const areaH = Math.max(1, maxY - minY);
+      const isDeepZoom = cullBounds !== null;
+
+      // Base land texture: lush painted grassland (crisp at all zoom levels!)
+      const grassTex = assets.terrainTextures.grass;
+      if (grassTex) {
+        const grassPat = ctx.createPattern(grassTex, 'repeat');
+        if (grassPat) {
+          ctx.save();
+          const tileScale = isDeepZoom ? 0.085 : 0.16;
+          ctx.scale(tileScale, tileScale);
+          ctx.fillStyle = grassPat;
+          ctx.fillRect(minX / tileScale, minY / tileScale, areaW / tileScale, areaH / tileScale);
+          ctx.restore();
+        }
+      } else {
+        ctx.fillStyle = '#8da153';
+        ctx.fillRect(minX, minY, areaW, areaH);
+      }
 
       if (layers.biomes) {
+        // Group visible biome strokes by texture family for seamless textured blending
+        const byFamily: Record<Exclude<TerrainTextureFamily, 'grass'>, typeof doc.biomeStrokes> = {
+          sand: [],
+          forest: [],
+          rock: [],
+          snow: [],
+        };
+        const nuanceStrokes: typeof doc.biomeStrokes = [];
+
         for (const stroke of doc.biomeStrokes) {
-          const r = Math.max(4, stroke.r);
+          const r = Math.max(6, stroke.r * 1.45);
           if (
             cullBounds &&
             (stroke.x + r < cullBounds.minX ||
@@ -249,34 +285,147 @@ export class EditableWorldRenderer {
           }
           const meta = BIOME_BY_ID[stroke.biome];
           if (!meta) continue;
-          const grad = ctx.createRadialGradient(stroke.x, stroke.y, r * 0.15, stroke.x, stroke.y, r);
-          grad.addColorStop(0, meta.color);
-          grad.addColorStop(0.68, meta.color);
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.globalAlpha = stroke.opacity ?? 0.72;
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(stroke.x, stroke.y, r, 0, Math.PI * 2);
-          ctx.fill();
+          if (meta.family !== 'grass') {
+            byFamily[meta.family].push(stroke);
+          }
+          if (
+            stroke.biome === 'autumn' ||
+            stroke.biome === 'wetland' ||
+            stroke.biome === 'jungle' ||
+            stroke.biome === 'plains' ||
+            stroke.biome === 'desert'
+          ) {
+            nuanceStrokes.push(stroke);
+          }
         }
-        ctx.globalAlpha = 1;
+
+        // Size reusable scratch canvas to visible area at crisp pixel density (capped for 60fps)
+        const maxScratchDim = isDeepZoom ? 1400 : 1280;
+        const rawScale = Math.min(effectivePixelScale, maxScratchDim / Math.max(areaW, areaH));
+        const scratchScale = Math.max(0.5, rawScale);
+        const sw = Math.max(2, Math.round(areaW * scratchScale));
+        const sh = Math.max(2, Math.round(areaH * scratchScale));
+        if (this.biomeScratchCanvas.width !== sw || this.biomeScratchCanvas.height !== sh) {
+          this.biomeScratchCanvas.width = sw;
+          this.biomeScratchCanvas.height = sh;
+        }
+        const bCtx = this.biomeScratchCtx;
+
+        const familyOrder: Array<Exclude<TerrainTextureFamily, 'grass'>> = [
+          'sand',
+          'forest',
+          'rock',
+          'snow',
+        ];
+        const tileScales: Record<Exclude<TerrainTextureFamily, 'grass'>, number> = {
+          sand: isDeepZoom ? 0.095 : 0.19,
+          forest: isDeepZoom ? 0.085 : 0.16,
+          rock: isDeepZoom ? 0.085 : 0.16,
+          snow: isDeepZoom ? 0.095 : 0.18,
+        };
+
+        for (const family of familyOrder) {
+          const strokes = byFamily[family];
+          if (strokes.length === 0) continue;
+
+          bCtx.save();
+          bCtx.setTransform(1, 0, 0, 1, 0, 0);
+          bCtx.globalCompositeOperation = 'source-over';
+          bCtx.clearRect(0, 0, sw, sh);
+
+          // 1. Paint soft continuous alpha mask for this biome family
+          bCtx.setTransform(scratchScale, 0, 0, scratchScale, -minX * scratchScale, -minY * scratchScale);
+          for (const stroke of strokes) {
+            const r = Math.max(8, stroke.r * 1.48);
+            const grad = bCtx.createRadialGradient(stroke.x, stroke.y, r * 0.25, stroke.x, stroke.y, r);
+            grad.addColorStop(0, 'rgba(255,255,255,0.92)');
+            grad.addColorStop(0.58, 'rgba(255,255,255,0.68)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            bCtx.globalAlpha = Math.min(1, (stroke.opacity ?? 0.72) * 1.05);
+            bCtx.fillStyle = grad;
+            bCtx.beginPath();
+            bCtx.arc(stroke.x, stroke.y, r, 0, Math.PI * 2);
+            bCtx.fill();
+          }
+
+          // 2. Fill mask strictly with crisp high-frequency biome texture (`source-in`)
+          bCtx.globalAlpha = 1;
+          bCtx.globalCompositeOperation = 'source-in';
+          if (family === 'snow') {
+            bCtx.fillStyle = '#e8eff6';
+            bCtx.fillRect(minX, minY, areaW, areaH);
+            const rockTex = assets.terrainTextures.rock;
+            if (rockTex) {
+              const snowGrain = bCtx.createPattern(rockTex, 'repeat');
+              if (snowGrain) {
+                bCtx.save();
+                bCtx.globalCompositeOperation = 'source-atop';
+                bCtx.globalAlpha = 0.14;
+                const ts = tileScales.snow;
+                bCtx.scale(ts, ts);
+                bCtx.fillStyle = snowGrain;
+                bCtx.fillRect(minX / ts, minY / ts, areaW / ts, areaH / ts);
+                bCtx.restore();
+              }
+            }
+          } else {
+            const tex = assets.terrainTextures[family];
+            const pat = tex ? bCtx.createPattern(tex, 'repeat') : null;
+            if (pat) {
+              bCtx.save();
+              const ts = tileScales[family];
+              bCtx.scale(ts, ts);
+              bCtx.fillStyle = pat;
+              bCtx.fillRect(minX / ts, minY / ts, areaW / ts, areaH / ts);
+              bCtx.restore();
+            } else {
+              bCtx.fillStyle =
+                family === 'sand' ? '#dfc384' : family === 'forest' ? '#3f6435' : '#857d70';
+              bCtx.fillRect(minX, minY, areaW, areaH);
+            }
+          }
+          bCtx.restore();
+
+          // 3. Composite crisp textured biome region onto land
+          ctx.drawImage(this.biomeScratchCanvas, minX, minY, areaW, areaH);
+        }
+
+        // Subtle color-nuance glaze for autumn woods, sunlit plains, bright desert sand, wetland
+        if (nuanceStrokes.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'soft-light';
+          for (const stroke of nuanceStrokes) {
+            const meta = BIOME_BY_ID[stroke.biome];
+            if (!meta) continue;
+            const r = Math.max(8, stroke.r * 1.4);
+            const grad = ctx.createRadialGradient(stroke.x, stroke.y, r * 0.2, stroke.x, stroke.y, r);
+            grad.addColorStop(0, meta.color);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = stroke.biome === 'autumn' ? 0.58 : 0.30;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(stroke.x, stroke.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
-      // Overlay tactile parchment/land grain texture (finer scale at deep zoom for crispness)
+      // Gentle unifying parchment glaze (low alpha so crisp grass/sand/forest/rock textures shine!)
       if (assets.landTexture) {
         const landPattern = ctx.createPattern(assets.landTexture, 'repeat');
         if (landPattern) {
           ctx.save();
           ctx.globalCompositeOperation = 'multiply';
-          ctx.globalAlpha = 0.42;
-          const grainScale = cullBounds ? 0.24 : 0.42;
+          ctx.globalAlpha = isDeepZoom ? 0.14 : 0.22;
+          const grainScale = isDeepZoom ? 0.14 : 0.35;
           ctx.scale(grainScale, grainScale);
           ctx.fillStyle = landPattern;
           ctx.fillRect(
             minX / grainScale,
             minY / grainScale,
-            (maxX - minX) / grainScale,
-            (maxY - minY) / grainScale
+            areaW / grainScale,
+            areaH / grainScale
           );
           ctx.restore();
         }
@@ -371,7 +520,7 @@ export class EditableWorldRenderer {
     const ctx = this.terrainCtx;
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    this.renderPhysicalTerrainToContext(ctx, doc, assets, layers, null);
+    this.renderPhysicalTerrainToContext(ctx, doc, assets, layers, null, scale);
     ctx.restore();
     this.terrainDirty = false;
     this.lastTerrainKey = `${layers.oceanGlow}|${layers.biomes}|${layers.rivers}|${assets.ready}|${scale}`;
@@ -555,7 +704,14 @@ export class EditableWorldRenderer {
       ctx.beginPath();
       ctx.rect(0, 0, gw, gh);
       ctx.clip();
-      this.renderPhysicalTerrainToContext(ctx, doc, assets, layers, directVectorBounds);
+      this.renderPhysicalTerrainToContext(
+        ctx,
+        doc,
+        assets,
+        layers,
+        directVectorBounds,
+        Math.min(8, zoom * Math.min(window.devicePixelRatio || 1, 2))
+      );
       ctx.restore();
     } else {
       ctx.imageSmoothingEnabled = true;
@@ -608,46 +764,71 @@ export class EditableWorldRenderer {
       ctx.restore();
     }
 
-    // 3. Illustrated Physical Relief Stamps (Y-sorted for natural 2.5D depth!)
+    // 3. Illustrated Physical Relief Stamps (Y-sorted 2.5D)
+    // Punto 7: `land-only` stamps (forests, mountains, hills, etc.) are strictly clipped to
+    // land-minus-lakes so they NEVER bleed out into the ocean or lakes; `cave` (`any`) renders unclipped.
     if (layers.stamps && doc.stamps.length > 0) {
       const sorted = [...doc.stamps].sort((a, b) => a.y - b.y);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      for (const st of sorted) {
-        const meta = STAMP_BY_KIND[st.kind];
-        if (!meta) continue;
-        const w = meta.baseWidth * st.scale;
-        if (
-          directVectorBounds &&
-          (st.x + w < directVectorBounds.minX ||
-            st.x - w > directVectorBounds.maxX ||
-            st.y + w < directVectorBounds.minY ||
-            st.y - w > directVectorBounds.maxY)
-        ) {
-          continue;
-        }
-        const img = assets.stamps[st.kind];
-        const isSel = !isExport && selection.type === 'stamp' && selection.id === st.id;
+      const landOnlyStamps = sorted.filter((st) => STAMP_BY_KIND[st.kind]?.placement !== 'any');
+      const freeStamps = sorted.filter((st) => STAMP_BY_KIND[st.kind]?.placement === 'any');
 
-        if (img && img.naturalWidth > 0) {
-          const h = w * (img.naturalHeight / img.naturalWidth);
-          const drawX = st.x - w * 0.5;
-          const drawY = st.y - h * meta.anchorY;
-          ctx.drawImage(img, drawX, drawY, w, h);
-
-          if (isSel) {
-            ctx.save();
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 1.8 / Math.max(0.6, zoom);
-            ctx.strokeRect(drawX - 1.5, drawY - 1.5, w + 3, h + 3);
-            ctx.restore();
+      const drawStampList = (list: typeof sorted) => {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        for (const st of list) {
+          const meta = STAMP_BY_KIND[st.kind];
+          if (!meta) continue;
+          const w = meta.baseWidth * st.scale;
+          if (
+            directVectorBounds &&
+            (st.x + w < directVectorBounds.minX ||
+              st.x - w > directVectorBounds.maxX ||
+              st.y + w < directVectorBounds.minY ||
+              st.y - w > directVectorBounds.maxY)
+          ) {
+            continue;
           }
-        } else {
-          ctx.fillStyle = st.kind.startsWith('mountain') ? '#d6dde5' : '#3e6b3a';
-          ctx.beginPath();
-          ctx.arc(st.x, st.y, w * 0.25, 0, Math.PI * 2);
-          ctx.fill();
+          const img = assets.stamps[st.kind];
+          const isSel = !isExport && selection.type === 'stamp' && selection.id === st.id;
+
+          if (img && img.naturalWidth > 0) {
+            const h = w * (img.naturalHeight / img.naturalWidth);
+            const drawX = st.x - w * 0.5;
+            const drawY = st.y - h * meta.anchorY;
+            ctx.drawImage(img, drawX, drawY, w, h);
+
+            if (isSel) {
+              ctx.save();
+              ctx.strokeStyle = '#fbbf24';
+              ctx.lineWidth = 1.8 / Math.max(0.6, zoom);
+              ctx.strokeRect(drawX - 1.5, drawY - 1.5, w + 3, h + 3);
+              ctx.restore();
+            }
+          } else {
+            ctx.fillStyle = st.kind.startsWith('mountain') ? '#d6dde5' : '#3e6b3a';
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, w * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+      };
+
+      if (landOnlyStamps.length > 0) {
+        const landPolys = doc.coastlines.filter((c) => c.kind === 'land' && c.points.length >= 3);
+        const lakePolys = doc.coastlines.filter((c) => c.kind === 'lake' && c.points.length >= 3);
+        ctx.save();
+        if (landPolys.length > 0) {
+          ctx.beginPath();
+          for (const poly of landPolys) traceSmoothClosedPath(ctx, poly.points);
+          for (const lake of lakePolys) traceSmoothClosedPath(ctx, lake.points);
+          ctx.clip('evenodd');
+        }
+        drawStampList(landOnlyStamps);
+        ctx.restore();
+      }
+
+      if (freeStamps.length > 0) {
+        drawStampList(freeStamps);
       }
     }
 
@@ -1432,15 +1613,46 @@ export class EditableWorldRenderer {
     if (hover.insideCanvas && hover.activeTool === 'stamp-place') {
       const meta = STAMP_BY_KIND[hover.activeStampKind];
       if (meta) {
-        const r = meta.baseWidth * hover.stampScale * 0.45;
+        const fit = fitStampToLand(
+          hover.activeStampKind,
+          hover.worldX,
+          hover.worldY,
+          hover.stampScale,
+          doc.coastlines
+        );
+        const displayScale = fit.allowed ? fit.scale : hover.stampScale;
+        const r = Math.max(4 * invZoom, meta.baseWidth * displayScale * 0.45);
         ctx.save();
         ctx.beginPath();
         ctx.arc(hover.worldX, hover.worldY, r, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
-        ctx.lineWidth = 1.4 * invZoom;
+        if (fit.allowed) {
+          ctx.strokeStyle =
+            fit.scale < hover.stampScale - 0.03
+              ? 'rgba(56, 189, 248, 0.92)' // cyan indicates auto-resized to fit coastline!
+              : 'rgba(251, 191, 36, 0.88)';
+          ctx.fillStyle =
+            fit.scale < hover.stampScale - 0.03
+              ? 'rgba(56, 189, 248, 0.16)'
+              : 'rgba(251, 191, 36, 0.14)';
+        } else {
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.95)';
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
+          ctx.setLineDash([4 * invZoom, 3 * invZoom]);
+        }
+        ctx.lineWidth = 1.6 * invZoom;
         ctx.fill();
         ctx.stroke();
+
+        if (!fit.allowed) {
+          ctx.setLineDash([]);
+          const xLen = 5 * invZoom;
+          ctx.beginPath();
+          ctx.moveTo(hover.worldX - xLen, hover.worldY - xLen);
+          ctx.lineTo(hover.worldX + xLen, hover.worldY + xLen);
+          ctx.moveTo(hover.worldX + xLen, hover.worldY - xLen);
+          ctx.lineTo(hover.worldX - xLen, hover.worldY + xLen);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }

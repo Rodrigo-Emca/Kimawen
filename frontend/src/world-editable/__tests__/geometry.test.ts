@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCoastPushBrush,
   clampCameraToWorld,
+  computeLandClearance,
   computePolygonArea,
   computePolylineLengthKm,
   computeViewportZoomBounds,
   computeWorldMetrics,
   findNearestCoastEdge,
   findNearestCoastNode,
+  fitStampToLand,
   insertCoastNode,
+  isPointOnLand,
   MAX_EDITOR_ZOOM,
   pointInPolygon,
+  reconcileStampsWithCoastlines,
   removeCoastNode,
 } from '../geometry';
 import { UndoHistory } from '../history';
@@ -197,5 +201,65 @@ describe('world-editable geometry & live metrics', () => {
     const clampedZoomed = clampCameraToWorld(-500, 9999, 4, 800, 600, 1278, 910);
     expect(clampedZoomed.cx).toBe(100);
     expect(clampedZoomed.cy).toBe(910 - 75);
+  });
+
+  it('enforces land-only placement, auto-resizes near shore, and allows caves anywhere (Punto 7)', () => {
+    const island: CoastlinePolygon = {
+      id: 'isl',
+      kind: 'land',
+      name: 'Isla',
+      continentId: null,
+      points: [
+        [0, 0],
+        [40, 0],
+        [40, 40],
+        [0, 40],
+      ],
+    };
+    const lake: CoastlinePolygon = {
+      id: 'lk',
+      kind: 'lake',
+      name: 'Lago',
+      continentId: null,
+      points: [
+        [25, 25],
+        [35, 25],
+        [35, 35],
+        [25, 35],
+      ],
+    };
+    const coastlines = [island, lake];
+
+    expect(isPointOnLand(10, 10, coastlines)).toBe(true);
+    expect(isPointOnLand(30, 30, coastlines)).toBe(false); // inside lake
+    expect(isPointOnLand(50, 10, coastlines)).toBe(false); // in ocean
+    expect(computeLandClearance(10, 10, coastlines)).toBeCloseTo(10, 1);
+
+    // Forest in ocean is blocked
+    expect(fitStampToLand('forest-pine', 60, 10, 1.0, coastlines).allowed).toBe(false);
+    // Mountain in lake is blocked
+    expect(fitStampToLand('mountain-snow', 30, 30, 1.0, coastlines).allowed).toBe(false);
+    // Cave in ocean is allowed!
+    const caveSea = fitStampToLand('cave', 60, 10, 0.9, coastlines);
+    expect(caveSea.allowed).toBe(true);
+    expect(caveSea.scale).toBe(0.9);
+
+    // Forest close to shore (clearance 4.5) gets auto-resized smaller so it never spills into sea
+    const forestNearShore = fitStampToLand('forest-pine', 4.5, 20, 1.0, coastlines);
+    expect(forestNearShore.allowed).toBe(true);
+    expect(forestNearShore.scale).toBeLessThan(0.6);
+
+    // Reconcile drops forest stranded far in sea, keeps cave in sea, resizes coastal forest
+    const reconciled = reconcileStampsWithCoastlines(
+      [
+        { id: 's1', kind: 'forest-pine', x: 80, y: 80, scale: 1.0, label: '' },
+        { id: 's2', kind: 'cave', x: 80, y: 80, scale: 0.85, label: 'Cueva Marina' },
+        { id: 's3', kind: 'forest-pine', x: 4.5, y: 20, scale: 1.0, label: '' },
+      ],
+      coastlines
+    );
+    expect(reconciled.find((s) => s.id === 's1')).toBeUndefined();
+    expect(reconciled.find((s) => s.id === 's2')?.scale).toBe(0.85);
+    expect(reconciled.find((s) => s.id === 's3')?.scale).toBeLessThan(0.6);
   });
 });

@@ -8,10 +8,12 @@ import {
   computeWorldMetrics,
   findNearestCoastEdge,
   findNearestCoastNode,
+  fitStampToLand,
   insertCoastNode,
   MAX_EDITOR_ZOOM,
   pointInPolygon,
   pointToSegmentProjection,
+  reconcileStampsWithCoastlines,
   removeCoastNode,
   round2,
 } from './geometry';
@@ -90,6 +92,7 @@ export class EditableWorldApp {
   private assets: LoadedArtAssets = {
     oceanTexture: null,
     landTexture: null,
+    terrainTextures: {},
     stamps: {},
     ready: false,
   };
@@ -935,9 +938,23 @@ export class EditableWorldApp {
       }
 
       if (this.activeTool === 'stamp-place') {
+        const fit = fitStampToLand(
+          this.activeStampKind,
+          wx,
+          wy,
+          this.stampScale,
+          this.doc.coastlines
+        );
+        if (!fit.allowed) {
+          this.showToast(
+            'Bosques, montañas y estructuras solo pueden colocarse en tierra firme (las cuevas sí pueden ir en mar o costa).',
+            'error'
+          );
+          return;
+        }
         this.history.pushSnapshot(this.doc);
         this.isBrushing = true;
-        this.placeStampAt(wx, wy);
+        this.placeStampAt(wx, wy, false);
         return;
       }
 
@@ -1108,9 +1125,13 @@ export class EditableWorldApp {
         } else if (this.draggingEntity.type === 'stamp') {
           const st = this.doc.stamps.find((item) => item.id === this.draggingEntity?.id);
           if (st) {
-            st.x = wx;
-            st.y = wy;
-            this.isDirty = true;
+            const fit = fitStampToLand(st.kind, wx, wy, st.scale, this.doc.coastlines);
+            if (fit.allowed) {
+              st.x = wx;
+              st.y = wy;
+              st.scale = fit.scale;
+              this.isDirty = true;
+            }
           }
         }
         this.scheduleRender();
@@ -1156,7 +1177,7 @@ export class EditableWorldApp {
           const meta = STAMP_BY_KIND[this.activeStampKind];
           const spacing = (meta?.baseWidth ?? 22) * this.stampScale * 0.65;
           if (Math.hypot(wx - this.lastStampX, wy - this.lastStampY) >= spacing) {
-            this.placeStampAt(wx, wy);
+            this.placeStampAt(wx, wy, true);
           }
           return;
         }
@@ -1205,7 +1226,10 @@ export class EditableWorldApp {
     });
 
     canvas.addEventListener('pointerup', () => {
-      const hadTerrainDrag = this.draggingNode !== null || (this.isBrushing && (this.activeTool === 'coast-push' || this.activeTool === 'biome-brush'));
+      const hadCoastEdit =
+        this.draggingNode !== null || (this.isBrushing && this.activeTool === 'coast-push');
+      const hadTerrainDrag =
+        hadCoastEdit || (this.isBrushing && this.activeTool === 'biome-brush');
       this.isPanning = false;
       this.draggingNode = null;
       this.draggingEntity = null;
@@ -1214,6 +1238,9 @@ export class EditableWorldApp {
       this.updateCanvasCursor();
 
       if (hadTerrainDrag && this.doc) {
+        if (hadCoastEdit) {
+          this.doc.stamps = reconcileStampsWithCoastlines(this.doc.stamps, this.doc.coastlines);
+        }
         this.renderer.invalidateTerrain(false); // restore crisp 2x resolution
         this.markDirty(false, false);
       } else if (this.isDirty) {
@@ -1252,8 +1279,25 @@ export class EditableWorldApp {
     this.scheduleRender();
   }
 
-  private placeStampAt(wx: number, wy: number): void {
+  private placeStampAt(wx: number, wy: number, isDrag = false): void {
     if (!this.doc) return;
+    const fit = fitStampToLand(
+      this.activeStampKind,
+      wx,
+      wy,
+      this.stampScale,
+      this.doc.coastlines
+    );
+    if (!fit.allowed) {
+      if (!isDrag) {
+        this.showToast(
+          'No entra en tierra firme sin salirse al agua. Acercate hacia el interior o usá una escala menor.',
+          'error'
+        );
+      }
+      return;
+    }
+
     this.lastStampX = wx;
     this.lastStampY = wy;
     const id = `stamp-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -1262,7 +1306,7 @@ export class EditableWorldApp {
       kind: this.activeStampKind,
       x: wx,
       y: wy,
-      scale: this.stampScale,
+      scale: fit.scale,
       label: '',
     });
     this.isDirty = true;
@@ -1310,6 +1354,9 @@ export class EditableWorldApp {
         lakeType: isLake ? 'freshwater' : undefined,
         points: pts,
       });
+      if (isLake) {
+        this.doc.stamps = reconcileStampsWithCoastlines(this.doc.stamps, this.doc.coastlines);
+      }
       this.selection = { type: 'coastline', id };
       this.sidebarTab = 'coastlines';
       this.markDirty(true, false);
@@ -1802,7 +1849,15 @@ export class EditableWorldApp {
       if (s) (s as unknown as Record<string, unknown>)[prop] = val;
     } else if (scope === 'stamp' && sel.type === 'stamp') {
       const st = this.doc.stamps.find((x) => x.id === sel.id);
-      if (st) (st as unknown as Record<string, unknown>)[prop] = val;
+      if (st) {
+        (st as unknown as Record<string, unknown>)[prop] = val;
+        if (prop === 'scale' || prop === 'kind') {
+          const fit = fitStampToLand(st.kind, st.x, st.y, st.scale, this.doc.coastlines);
+          if (fit.allowed) {
+            st.scale = fit.scale;
+          }
+        }
+      }
     } else if (scope === 'route' && sel.type === 'route') {
       const rt = this.doc.routes.find((x) => x.id === sel.id);
       if (rt) (rt as unknown as Record<string, unknown>)[prop] = val;
@@ -1840,6 +1895,7 @@ export class EditableWorldApp {
 
     if (sel.type === 'coastline') {
       this.doc.coastlines = this.doc.coastlines.filter((c) => c.id !== sel.id);
+      this.doc.stamps = reconcileStampsWithCoastlines(this.doc.stamps, this.doc.coastlines);
       terrainChanged = true;
     } else if (sel.type === 'settlement') {
       this.doc.settlements = this.doc.settlements.filter((s) => s.id !== sel.id);
