@@ -212,6 +212,8 @@ export class EditableWorldApp {
   private pendingNamedStamp: { kind: StampKind; x: number; y: number; scale: number } | null = null;
   private renderScheduled = false;
   private globalEventsBound = false;
+  private isCameraInteracting = false;
+  private zoomSettleTimer: number | null = null;
 
   constructor(rootOrOptions: HTMLElement | EditableWorldAppOptions) {
     if (rootOrOptions instanceof HTMLElement) {
@@ -221,15 +223,21 @@ export class EditableWorldApp {
       this.onBackToLauncher = rootOrOptions.onBackToLauncher;
       this.onExitToTitle = rootOrOptions.onExitToTitle;
     }
+    document.body.classList.add('ew-active');
     this.renderLoading();
     void this.bootstrap();
   }
 
   public dispose(): void {
     this.disposed = true;
+    document.body.classList.remove('ew-active');
     if (this.toastTimer) {
       window.clearTimeout(this.toastTimer);
       this.toastTimer = null;
+    }
+    if (this.zoomSettleTimer) {
+      window.clearTimeout(this.zoomSettleTimer);
+      this.zoomSettleTimer = null;
     }
     if (this.globalEventsBound) {
       window.removeEventListener('resize', this.handleWindowResize);
@@ -590,7 +598,13 @@ export class EditableWorldApp {
       cb.addEventListener('change', () => {
         const key = cb.dataset.layer as keyof LayerVisibility;
         (this.layers as unknown as Record<string, boolean>)[key] = cb.checked;
-        if (key === 'oceanGlow' || key === 'biomes' || key === 'rivers') {
+        if (
+          key === 'oceanGlow' ||
+          key === 'biomes' ||
+          key === 'rivers' ||
+          key === 'politicalFill' ||
+          key === 'borders'
+        ) {
           this.renderer.invalidateTerrain(false);
         }
         this.scheduleRender();
@@ -600,7 +614,17 @@ export class EditableWorldApp {
       slider.addEventListener('input', () => {
         const key = slider.dataset.layerNum as keyof LayerVisibility;
         (this.layers as unknown as Record<string, number>)[key] = Number(slider.value);
+        if (key === 'politicalOpacity') {
+          this.renderer.invalidateTerrain(true);
+        }
         this.scheduleRender();
+      });
+      slider.addEventListener('change', () => {
+        const key = slider.dataset.layerNum as keyof LayerVisibility;
+        if (key === 'politicalOpacity') {
+          this.renderer.invalidateTerrain(false);
+          this.scheduleRender();
+        }
       });
     });
 
@@ -1243,6 +1267,7 @@ export class EditableWorldApp {
         this.camera.cx = this.panOriginCx - dx;
         this.camera.cy = this.panOriginCy - dy;
         this.clampCamera();
+        this.markCameraInteracting();
         this.scheduleRender();
         return;
       }
@@ -1381,10 +1406,15 @@ export class EditableWorldApp {
       }
 
       this.refreshCursorCoords(wx, wy);
-      this.scheduleRender();
+      // Skip expensive full canvas repaint on idle cursor hover when in select mode
+      if (this.activeTool !== 'select' || this.hover.draftPoints.length > 0) {
+        this.scheduleRender();
+      }
     });
 
     canvas.addEventListener('pointerup', () => {
+      const wasPanning = this.isPanning;
+      const wasPanMoved = this.panMoved;
       const wasEmptyClick =
         this.isPanning && !this.panMoved && this.activeTool === 'select' && !this.spacePressed;
       const hadCoastEdit =
@@ -1398,6 +1428,12 @@ export class EditableWorldApp {
       this.isBrushing = false;
       this.pushCoastSnapshotTaken = false;
       this.updateCanvasCursor();
+
+      if (wasPanning && wasPanMoved) {
+        this.markCameraInteracting(110);
+      } else if (wasPanning) {
+        this.isCameraInteracting = false;
+      }
 
       if (wasEmptyClick && this.selection.type !== 'world') {
         this.selection = { type: 'world' };
@@ -1430,6 +1466,11 @@ export class EditableWorldApp {
     this.panStartY = clientY;
     this.panOriginCx = this.camera.cx;
     this.panOriginCy = this.camera.cy;
+    this.isCameraInteracting = true;
+    if (this.zoomSettleTimer) {
+      window.clearTimeout(this.zoomSettleTimer);
+      this.zoomSettleTimer = null;
+    }
     this.updateCanvasCursor();
   }
 
@@ -1877,10 +1918,29 @@ export class EditableWorldApp {
     this.updateZoomLabel();
   }
 
+  private markCameraInteracting(settleMs = 260): void {
+    this.isCameraInteracting = true;
+    if (this.zoomSettleTimer) {
+      window.clearTimeout(this.zoomSettleTimer);
+      this.zoomSettleTimer = null;
+    }
+    if (this.isPanning) {
+      // Never trigger a high-DPI sharpen pass while the user is actively holding click/wheel to pan
+      return;
+    }
+    this.zoomSettleTimer = window.setTimeout(() => {
+      this.zoomSettleTimer = null;
+      if (this.isPanning) return;
+      this.isCameraInteracting = false;
+      this.scheduleRender();
+    }, settleMs);
+  }
+
   private zoomByFactor(factor: number): void {
     this.camera.zoom = Math.max(this.minZoom, Math.min(MAX_EDITOR_ZOOM, this.camera.zoom * factor));
     this.clampCamera();
     this.updateZoomLabel();
+    this.markCameraInteracting();
     this.scheduleRender();
   }
 
@@ -1893,6 +1953,7 @@ export class EditableWorldApp {
     this.camera.cy += wyBefore - wyAfter;
     this.clampCamera();
     this.updateZoomLabel();
+    this.markCameraInteracting();
     this.scheduleRender();
   }
 
@@ -2124,7 +2185,10 @@ export class EditableWorldApp {
       }
     } else if (scope === 'region' && sel.type === 'region') {
       const r = this.doc.regions.find((x) => x.id === sel.id);
-      if (r) (r as unknown as Record<string, unknown>)[prop] = val;
+      if (r) {
+        (r as unknown as Record<string, unknown>)[prop] = val;
+        if (prop === 'color') terrainChanged = true;
+      }
     } else if (scope === 'settlement' && sel.type === 'settlement') {
       const s = this.doc.settlements.find((x) => x.id === sel.id);
       if (s) (s as unknown as Record<string, unknown>)[prop] = val;
@@ -2334,7 +2398,8 @@ export class EditableWorldApp {
         this.layers,
         this.filters,
         this.selection,
-        this.hover
+        this.hover,
+        this.isCameraInteracting || this.isPanning
       );
     });
   }

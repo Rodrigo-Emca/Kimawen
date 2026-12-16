@@ -41,9 +41,41 @@
   font-size: 12.5px;
 }
 
-/* Reserve top-right clearance for Kimawen's global fullscreen ⛶ button when mounted inside #dev-editor-root */
+/* Reserve top-right clearance and dock Kimawen's global fullscreen ⛶ button flush inside Row 1 (.ew-topbar) */
 .dev-editor-root .ew-topbar {
-  padding-right: 60px;
+  padding-right: 44px;
+}
+
+body.ew-active .global-fullscreen-btn {
+  top: 7px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--ew-border);
+  background: #25202b;
+  color: var(--ew-text);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.ew-active .global-fullscreen-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+body.ew-active .global-fullscreen-btn:hover,
+body.ew-active .global-fullscreen-btn:focus-visible {
+  transform: none;
+  background: #312a39;
+  border-color: var(--ew-border-strong);
+  color: #fde68a;
+}
+
+body.ew-active .global-fullscreen-btn.is-active {
+  background: rgba(230, 184, 92, 0.24);
+  border-color: var(--ew-border-strong);
+  color: #fde68a;
 }
 
 /* Compact single-row Header */

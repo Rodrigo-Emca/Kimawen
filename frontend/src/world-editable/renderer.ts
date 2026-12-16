@@ -74,15 +74,36 @@ function boxesOverlap(a: ScreenBox, b: ScreenBox): boolean {
   return !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
 }
 
+interface ZoomTileMeta {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  zoom: number;
+  key: string;
+  valid: boolean;
+}
+
 const DIRECT_VECTOR_ZOOM_THRESHOLD = 2.15;
 
 export class EditableWorldRenderer {
   private terrainCanvas: HTMLCanvasElement;
   private terrainCtx: CanvasRenderingContext2D;
+  private zoomTileCanvas: HTMLCanvasElement;
+  private zoomTileCtx: CanvasRenderingContext2D;
+  private zoomTileMeta: ZoomTileMeta = {
+    minX: 0,
+    minY: 0,
+    maxX: 0,
+    maxY: 0,
+    zoom: 1,
+    key: '',
+    valid: false,
+  };
   private biomeScratchCanvas: HTMLCanvasElement;
   private biomeScratchCtx: CanvasRenderingContext2D;
   private terrainDirty = true;
-  private terrainScale = 2; // 2x (2556x1820) crisp overview cache; switches to direct vector at zoom > 2.15
+  private terrainScale = 2; // 2x (2556x1820) crisp overview cache; high-DPI viewport tile at zoom > 2.15
   private lastTerrainKey = '';
 
   private regionPathCache = new Map<string, Path2D>();
@@ -90,11 +111,33 @@ export class EditableWorldRenderer {
   private riverPathCache = new Map<string, Path2D>();
   private cachedPathDocRef: EditableWorldDocument | null = null;
 
+  private coastBBoxCache = new Map<string, WorldBBox>();
+  private coastCacheDirty = true;
+
+  private cachedSortedStamps: EditableWorldDocument['stamps'] = [];
+  private cachedStampsRef: EditableWorldDocument['stamps'] | null = null;
+  private cachedStampsLen = -1;
+
+  private routeBBoxCache = new Map<string, WorldBBox>();
+  private cachedRoutesRef: EditableWorldDocument['routes'] | null = null;
+  private cachedRoutesLen = -1;
+
+  private bgPatternCache: { img: HTMLImageElement | null; ctx: CanvasRenderingContext2D | null; pat: CanvasPattern | null } = {
+    img: null,
+    ctx: null,
+    pat: null,
+  };
+
   constructor() {
     this.terrainCanvas = document.createElement('canvas');
     const ctx = this.terrainCanvas.getContext('2d');
     if (!ctx) throw new Error('No se pudo crear contexto 2D para el terreno.');
     this.terrainCtx = ctx;
+
+    this.zoomTileCanvas = document.createElement('canvas');
+    const zCtx = this.zoomTileCanvas.getContext('2d');
+    if (!zCtx) throw new Error('No se pudo crear contexto 2D de tile de zoom.');
+    this.zoomTileCtx = zCtx;
 
     this.biomeScratchCanvas = document.createElement('canvas');
     const bCtx = this.biomeScratchCanvas.getContext('2d');
@@ -105,10 +148,47 @@ export class EditableWorldRenderer {
   public invalidateTerrain(lowResForDrag = false): void {
     this.terrainScale = lowResForDrag ? 1 : 2;
     this.terrainDirty = true;
+    this.zoomTileMeta.valid = false;
+    this.coastCacheDirty = true;
   }
 
   public invalidatePaths(): void {
     this.cachedPathDocRef = null;
+    this.coastCacheDirty = true;
+    this.cachedStampsRef = null;
+    this.cachedRoutesRef = null;
+  }
+
+  private ensureRouteBBoxes(doc: EditableWorldDocument): void {
+    if (this.cachedRoutesRef === doc.routes && this.cachedRoutesLen === doc.routes.length) return;
+    this.cachedRoutesRef = doc.routes;
+    this.cachedRoutesLen = doc.routes.length;
+    this.routeBBoxCache.clear();
+    for (const rt of doc.routes) {
+      if (rt.points.length >= 2) {
+        this.routeBBoxCache.set(rt.id, getPolygonBBox(rt.points));
+      }
+    }
+  }
+
+  private ensureCoastCaches(doc: EditableWorldDocument): void {
+    if (!this.coastCacheDirty) return;
+    this.coastBBoxCache.clear();
+    for (const c of doc.coastlines) {
+      if (c.points.length < 3) continue;
+      this.coastBBoxCache.set(c.id, getPolygonBBox(c.points));
+    }
+    this.coastCacheDirty = false;
+  }
+
+  private getSortedStamps(doc: EditableWorldDocument): EditableWorldDocument['stamps'] {
+    if (this.cachedStampsRef === doc.stamps && this.cachedStampsLen === doc.stamps.length) {
+      return this.cachedSortedStamps;
+    }
+    this.cachedStampsRef = doc.stamps;
+    this.cachedStampsLen = doc.stamps.length;
+    this.cachedSortedStamps = [...doc.stamps].sort((a, b) => a.y - b.y);
+    return this.cachedSortedStamps;
   }
 
   private ensureSvgPathCaches(doc: EditableWorldDocument): void {
@@ -184,7 +264,7 @@ export class EditableWorldRenderer {
     const glowPad = 42;
     const intersects = (poly: CoastlinePolygon, pad: number): boolean => {
       if (!cullBounds) return true;
-      const bb = getPolygonBBox(poly.points);
+      const bb = this.coastBBoxCache.get(poly.id) ?? getPolygonBBox(poly.points);
       return !(
         bb.maxX + pad < cullBounds.minX ||
         bb.minX - pad > cullBounds.maxX ||
@@ -313,7 +393,7 @@ export class EditableWorldRenderer {
         }
 
         // Size reusable scratch canvas to visible area at crisp pixel density (capped for 60fps)
-        const maxScratchDim = isDeepZoom ? 1400 : 1280;
+        const maxScratchDim = isDeepZoom ? 1024 : 1152;
         const rawScale = Math.min(effectivePixelScale, maxScratchDim / Math.max(areaW, areaH));
         const scratchScale = Math.max(0.5, rawScale);
         const sw = Math.max(2, Math.round(areaW * scratchScale));
@@ -637,6 +717,40 @@ export class EditableWorldRenderer {
         ctx.restore();
       }
     }
+
+    // 7. Political Regions Fill (baked into terrain & zoom tile cache — zero per-frame 1,669-bezier clip!)
+    if (layers.politicalFill && doc.regions.length > 0 && landPolys.length > 0) {
+      this.ensureSvgPathCaches(doc);
+      ctx.save();
+      traceAllLand();
+      ctx.clip();
+      ctx.globalAlpha = layers.politicalOpacity;
+      for (const reg of doc.regions) {
+        const path = this.regionPathCache.get(reg.id);
+        if (!path) continue;
+        ctx.fillStyle = reg.color || '#66c2a5';
+        ctx.fill(path);
+      }
+      ctx.restore();
+    }
+
+    // 8. Regional Dashed Borders (31 KB SVG Path2D baked into terrain & zoom tile cache — 0ms per zoom/pan frame!)
+    if (layers.borders && this.borderPathCache.length > 0) {
+      this.ensureSvgPathCaches(doc);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(24, 20, 16, 0.68)';
+      ctx.lineWidth = Math.max(0.45, 1.05 / Math.pow(Math.max(1, effectivePixelScale * 0.5), 0.35));
+      ctx.setLineDash([3.2, 2.4]);
+      for (const bp of this.borderPathCache) {
+        ctx.stroke(bp);
+      }
+      ctx.restore();
+    }
+  }
+
+  private buildTerrainKey(layers: LayerVisibility, assetsReady: boolean, scale: number): string {
+    const polOp = layers.politicalFill ? layers.politicalOpacity.toFixed(2) : '0';
+    return `${layers.oceanGlow}|${layers.biomes}|${layers.rivers}|${layers.politicalFill}|${polOp}|${layers.borders}|${assetsReady}|${scale}`;
   }
 
   private rebuildTerrainCache(
@@ -661,7 +775,65 @@ export class EditableWorldRenderer {
     this.renderPhysicalTerrainToContext(ctx, doc, assets, layers, null, scale);
     ctx.restore();
     this.terrainDirty = false;
-    this.lastTerrainKey = `${layers.oceanGlow}|${layers.biomes}|${layers.rivers}|${assets.ready}|${scale}`;
+    this.lastTerrainKey = this.buildTerrainKey(layers, assets.ready, scale);
+  }
+
+  private rebuildZoomTileCache(
+    doc: EditableWorldDocument,
+    assets: LoadedArtAssets,
+    layers: LayerVisibility,
+    visibleBounds: WorldBBox,
+    zoom: number,
+    dpr: number,
+    terrainKey: string
+  ): void {
+    const gw = doc.world.graphWidth;
+    const gh = doc.world.graphHeight;
+    // Add 28% overscan around the viewport so small pans stay instant cache hits
+    const visW = visibleBounds.maxX - visibleBounds.minX;
+    const visH = visibleBounds.maxY - visibleBounds.minY;
+    const padX = visW * 0.28;
+    const padY = visH * 0.28;
+    const minX = Math.max(0, visibleBounds.minX - padX);
+    const minY = Math.max(0, visibleBounds.minY - padY);
+    const maxX = Math.min(gw, visibleBounds.maxX + padX);
+    const maxY = Math.min(gh, visibleBounds.maxY + padY);
+    const areaW = Math.max(1, maxX - minX);
+    const areaH = Math.max(1, maxY - minY);
+
+    const maxTileDim = 1500;
+    const desiredScale = Math.min(zoom * dpr, maxTileDim / Math.max(areaW, areaH));
+    const tileScale = Math.max(2, desiredScale);
+    const pw = Math.max(2, Math.round(areaW * tileScale));
+    const ph = Math.max(2, Math.round(areaH * tileScale));
+
+    if (this.zoomTileCanvas.width !== pw || this.zoomTileCanvas.height !== ph) {
+      this.zoomTileCanvas.width = pw;
+      this.zoomTileCanvas.height = ph;
+    }
+
+    const ctx = this.zoomTileCtx;
+    ctx.save();
+    ctx.setTransform(tileScale, 0, 0, tileScale, -minX * tileScale, -minY * tileScale);
+    this.renderPhysicalTerrainToContext(
+      ctx,
+      doc,
+      assets,
+      layers,
+      { minX, minY, maxX, maxY },
+      tileScale
+    );
+    ctx.restore();
+
+    this.zoomTileMeta = {
+      minX,
+      minY,
+      maxX,
+      maxY,
+      zoom,
+      key: terrainKey,
+      valid: true,
+    };
   }
 
   public render(
@@ -672,7 +844,8 @@ export class EditableWorldRenderer {
     layers: LayerVisibility,
     filters: VisibilityFilters,
     selection: WorldSelection,
-    hover: HoverPreviewState
+    hover: HoverPreviewState,
+    isInteracting = false
   ): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -687,32 +860,18 @@ export class EditableWorldRenderer {
       canvas.height = targetH;
     }
 
-    const useDirectVector = camera.zoom > DIRECT_VECTOR_ZOOM_THRESHOLD && this.terrainScale >= 2;
-    const terrainKey = `${layers.oceanGlow}|${layers.biomes}|${layers.rivers}|${assets.ready}|${this.terrainScale}`;
-    if (!useDirectVector && (this.terrainDirty || terrainKey !== this.lastTerrainKey)) {
-      this.rebuildTerrainCache(doc, assets, layers);
-    }
-
     this.ensureSvgPathCaches(doc);
+    this.ensureCoastCaches(doc);
+    this.ensureRouteBBoxes(doc);
 
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    // Subtle textured deep-ocean backdrop (eliminates harsh flat margins on any aspect ratio)
-    ctx.fillStyle = '#122436';
-    ctx.fillRect(0, 0, viewW, viewH);
-    if (assets.oceanTexture) {
-      const bgPat = ctx.createPattern(assets.oceanTexture, 'repeat');
-      if (bgPat) {
-        ctx.save();
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = bgPat;
-        ctx.fillRect(0, 0, viewW, viewH);
-        ctx.restore();
-      }
+    const terrainKey = this.buildTerrainKey(layers, assets.ready, this.terrainScale);
+    // Always keep base overview terrain cache valid so GPU zoom-in is 100% instantaneous
+    if (this.terrainDirty || terrainKey !== this.lastTerrainKey) {
+      this.rebuildTerrainCache(doc, assets, layers);
+      this.zoomTileMeta.valid = false;
     }
 
-    // Compute visible world rectangle for deep-zoom vector rendering & culling
+    // Compute visible world rectangle
     const halfW = viewW / (2 * Math.max(0.1, camera.zoom));
     const halfH = viewH / (2 * Math.max(0.1, camera.zoom));
     const visibleBounds: WorldBBox = {
@@ -721,6 +880,56 @@ export class EditableWorldRenderer {
       minY: camera.cy - halfH,
       maxY: camera.cy + halfH,
     };
+
+    // High-DPI zoom tile cache: during active zoom/pan (`isInteracting`), NEVER block the main thread;
+    // render instantaneously from GPU-scaled cache, then sharpen cleanly once interaction settles!
+    const wantsHighResTile = camera.zoom > DIRECT_VECTOR_ZOOM_THRESHOLD && this.terrainScale >= 2;
+    if (wantsHighResTile && !isInteracting) {
+      const m = this.zoomTileMeta;
+      const coversView =
+        m.valid &&
+        m.key === terrainKey &&
+        m.minX <= Math.max(0, visibleBounds.minX) + 0.5 &&
+        m.maxX >= Math.min(doc.world.graphWidth, visibleBounds.maxX) - 0.5 &&
+        m.minY <= Math.max(0, visibleBounds.minY) + 0.5 &&
+        m.maxY >= Math.min(doc.world.graphHeight, visibleBounds.maxY) - 0.5 &&
+        m.zoom >= camera.zoom * 0.78 &&
+        m.zoom <= camera.zoom * 1.35;
+
+      if (!coversView) {
+        this.rebuildZoomTileCache(doc, assets, layers, visibleBounds, camera.zoom, dpr, terrainKey);
+      }
+    }
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Subtle textured deep-ocean backdrop (only needed when viewport extends outside the map!)
+    const mapCoversViewport =
+      visibleBounds.minX >= 0 &&
+      visibleBounds.maxX <= doc.world.graphWidth &&
+      visibleBounds.minY >= 0 &&
+      visibleBounds.maxY <= doc.world.graphHeight;
+    if (!mapCoversViewport) {
+      ctx.fillStyle = '#122436';
+      ctx.fillRect(0, 0, viewW, viewH);
+      if (assets.oceanTexture) {
+        if (this.bgPatternCache.img !== assets.oceanTexture || this.bgPatternCache.ctx !== ctx) {
+          this.bgPatternCache = {
+            img: assets.oceanTexture,
+            ctx,
+            pat: ctx.createPattern(assets.oceanTexture, 'repeat'),
+          };
+        }
+        if (this.bgPatternCache.pat) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = this.bgPatternCache.pat;
+          ctx.fillRect(0, 0, viewW, viewH);
+          ctx.restore();
+        }
+      }
+    }
 
     // 1. World-space geometry & art layers
     ctx.save();
@@ -736,7 +945,9 @@ export class EditableWorldRenderer {
       layers,
       selection,
       hover,
-      useDirectVector ? visibleBounds : null,
+      visibleBounds,
+      wantsHighResTile,
+      isInteracting,
       false
     );
 
@@ -803,7 +1014,9 @@ export class EditableWorldRenderer {
 
     ctx.save();
     ctx.scale(exportScale, exportScale);
-    this.renderWorldGeometry(ctx, doc, assets, exportScale, layers, { type: 'world' }, dummyHover, null, true);
+    this.ensureCoastCaches(doc);
+    this.ensureRouteBBoxes(doc);
+    this.renderWorldGeometry(ctx, doc, assets, exportScale, layers, { type: 'world' }, dummyHover, null, false, false, true);
     ctx.restore();
 
     this.renderScreenSpaceLabelsAndMarkers(
@@ -830,165 +1043,129 @@ export class EditableWorldRenderer {
     layers: LayerVisibility,
     selection: WorldSelection,
     hover: HoverPreviewState,
-    directVectorBounds: WorldBBox | null,
+    visibleBounds: WorldBBox | null,
+    useHighResTile: boolean,
+    isInteracting: boolean,
     isExport: boolean
   ): void {
     const gw = doc.world.graphWidth;
     const gh = doc.world.graphHeight;
 
-    // 1. Physical terrain (cached 2x for overview, or pure vector-direct at deep zoom > 2.15!)
-    if (directVectorBounds) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, gw, gh);
-      ctx.clip();
-      this.renderPhysicalTerrainToContext(
-        ctx,
-        doc,
-        assets,
-        layers,
-        directVectorBounds,
-        Math.min(8, zoom * Math.min(window.devicePixelRatio || 1, 2))
-      );
-      ctx.restore();
-    } else {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+    // 1. Physical terrain: fast GPU bilinear during active pan/zoom, crisp high-quality when settled.
+    // Skip drawing base overview underneath if zoomTileCanvas already covers the entire viewport!
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = isInteracting ? 'low' : 'high';
+    const tileCoversViewport =
+      useHighResTile &&
+      this.zoomTileMeta.valid &&
+      visibleBounds !== null &&
+      this.zoomTileMeta.minX <= Math.max(0, visibleBounds.minX) + 0.5 &&
+      this.zoomTileMeta.maxX >= Math.min(gw, visibleBounds.maxX) - 0.5 &&
+      this.zoomTileMeta.minY <= Math.max(0, visibleBounds.minY) + 0.5 &&
+      this.zoomTileMeta.maxY >= Math.min(gh, visibleBounds.maxY) - 0.5;
+
+    if (!tileCoversViewport) {
       ctx.drawImage(this.terrainCanvas, 0, 0, gw, gh);
     }
+    if (useHighResTile && this.zoomTileMeta.valid) {
+      const m = this.zoomTileMeta;
+      ctx.drawImage(this.zoomTileCanvas, m.minX, m.minY, m.maxX - m.minX, m.maxY - m.minY);
+    }
 
-    // 2. Political Regions Fill & Borders (clipped to live land polygons!)
-    if ((layers.politicalFill || layers.borders) && doc.regions.length > 0) {
-      const landPolys = doc.coastlines.filter((c) => c.kind === 'land' && c.points.length >= 3);
-      ctx.save();
-      if (landPolys.length > 0) {
-        ctx.beginPath();
-        for (const poly of landPolys) {
-          traceSmoothClosedPath(ctx, poly.points);
-        }
-        ctx.clip();
-      }
-
-      if (layers.politicalFill) {
-        for (const reg of doc.regions) {
-          const path = this.regionPathCache.get(reg.id);
-          if (!path) continue;
-          const isSelected = !isExport && selection.type === 'region' && selection.id === reg.id;
-          ctx.globalAlpha = isSelected
-            ? Math.min(0.65, layers.politicalOpacity + 0.22)
-            : layers.politicalOpacity;
+    // 2. Selected Political Region Highlight (political fill & 31KB borders are baked in terrain/zoomTile cache!)
+    if (!isExport && selection.type === 'region') {
+      const selPath = this.regionPathCache.get(selection.id);
+      if (selPath) {
+        const reg = doc.regions.find((r) => r.id === selection.id);
+        ctx.save();
+        if (layers.politicalFill && reg) {
+          ctx.globalAlpha = Math.min(0.32, layers.politicalOpacity * 0.65 + 0.14);
           ctx.fillStyle = reg.color || '#66c2a5';
-          ctx.fill(path);
-          if (isSelected) {
-            ctx.globalAlpha = 0.95;
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2.2 / Math.max(0.5, zoom);
-            ctx.stroke(path);
-          }
+          ctx.fill(selPath);
         }
-        ctx.globalAlpha = 1;
-      }
-
-      if (layers.borders) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(24, 20, 16, 0.68)';
-        ctx.lineWidth = Math.max(0.45, 1.05 / Math.pow(Math.max(1, zoom), 0.35));
-        ctx.setLineDash([3.2, 2.4]);
-        for (const bp of this.borderPathCache) {
-          ctx.stroke(bp);
-        }
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2 / Math.max(0.5, zoom);
+        ctx.stroke(selPath);
         ctx.restore();
       }
-      ctx.restore();
     }
 
-    // 3. Illustrated Physical Relief Stamps (Y-sorted 2.5D)
-    // Punto 7: `land-only` stamps (forests, mountains, hills, etc.) are strictly clipped to
-    // land-minus-lakes so they NEVER bleed out into the ocean or lakes; `cave` (`any`) renders unclipped.
+    // 3. Illustrated Physical Relief Stamps (already validated inside land via 9-point full silhouette;
+    // NO expensive per-frame 1,669-bezier clip mask at 60fps!)
     if (layers.stamps && doc.stamps.length > 0) {
-      const sorted = [...doc.stamps].sort((a, b) => a.y - b.y);
-      const landOnlyStamps = sorted.filter((st) => STAMP_BY_KIND[st.kind]?.placement !== 'any');
-      const freeStamps = sorted.filter((st) => STAMP_BY_KIND[st.kind]?.placement === 'any');
+      const sorted = this.getSortedStamps(doc);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = isInteracting ? 'low' : 'high';
+      for (const st of sorted) {
+        const meta = STAMP_BY_KIND[st.kind];
+        if (!meta) continue;
+        const w = meta.baseWidth * st.scale;
+        if (
+          visibleBounds &&
+          (st.x + w < visibleBounds.minX ||
+            st.x - w > visibleBounds.maxX ||
+            st.y + w < visibleBounds.minY ||
+            st.y - w > visibleBounds.maxY)
+        ) {
+          continue;
+        }
+        const img = assets.stamps[st.kind];
+        const isSel = !isExport && selection.type === 'stamp' && selection.id === st.id;
 
-      const drawStampList = (list: typeof sorted) => {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        for (const st of list) {
-          const meta = STAMP_BY_KIND[st.kind];
-          if (!meta) continue;
-          const w = meta.baseWidth * st.scale;
-          if (
-            directVectorBounds &&
-            (st.x + w < directVectorBounds.minX ||
-              st.x - w > directVectorBounds.maxX ||
-              st.y + w < directVectorBounds.minY ||
-              st.y - w > directVectorBounds.maxY)
-          ) {
-            continue;
-          }
-          const img = assets.stamps[st.kind];
-          const isSel = !isExport && selection.type === 'stamp' && selection.id === st.id;
+        if (img && img.naturalWidth > 0) {
+          const h = w * (img.naturalHeight / img.naturalWidth);
+          const drawX = st.x - w * 0.5;
+          const drawY = st.y - h * meta.anchorY;
 
-          if (img && img.naturalWidth > 0) {
-            const h = w * (img.naturalHeight / img.naturalWidth);
-            const drawX = st.x - w * 0.5;
-            const drawY = st.y - h * meta.anchorY;
-
-            // Soft grounded shadow under special forest/landmark stamps so they sit naturally in the terrain
-            if (meta.requiresName) {
-              ctx.save();
-              ctx.beginPath();
-              ctx.ellipse(st.x, st.y + h * 0.04, w * 0.44, h * 0.16, 0, 0, Math.PI * 2);
-              ctx.fillStyle = 'rgba(14, 20, 12, 0.36)';
-              ctx.fill();
-              ctx.restore();
-            }
-
-            ctx.drawImage(img, drawX, drawY, w, h);
-
-            if (isSel) {
-              ctx.save();
-              ctx.strokeStyle = '#fbbf24';
-              ctx.lineWidth = 1.8 / Math.max(0.6, zoom);
-              ctx.strokeRect(drawX - 1.5, drawY - 1.5, w + 3, h + 3);
-              ctx.restore();
-            }
-          } else {
-            ctx.fillStyle = st.kind.startsWith('mountain') ? '#d6dde5' : '#3e6b3a';
+          if (meta.requiresName) {
+            ctx.save();
             ctx.beginPath();
-            ctx.arc(st.x, st.y, w * 0.25, 0, Math.PI * 2);
+            ctx.ellipse(st.x, st.y + h * 0.04, w * 0.44, h * 0.16, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(14, 20, 12, 0.36)';
             ctx.fill();
+            ctx.restore();
           }
-        }
-      };
 
-      if (landOnlyStamps.length > 0) {
-        const landPolys = doc.coastlines.filter((c) => c.kind === 'land' && c.points.length >= 3);
-        const lakePolys = doc.coastlines.filter((c) => c.kind === 'lake' && c.points.length >= 3);
-        ctx.save();
-        if (landPolys.length > 0) {
+          ctx.drawImage(img, drawX, drawY, w, h);
+
+          if (isSel) {
+            ctx.save();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.8 / Math.max(0.6, zoom);
+            ctx.strokeRect(drawX - 1.5, drawY - 1.5, w + 3, h + 3);
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = st.kind.startsWith('mountain') ? '#d6dde5' : '#3e6b3a';
           ctx.beginPath();
-          for (const poly of landPolys) traceSmoothClosedPath(ctx, poly.points);
-          for (const lake of lakePolys) traceSmoothClosedPath(ctx, lake.points);
-          ctx.clip('evenodd');
+          ctx.arc(st.x, st.y, w * 0.25, 0, Math.PI * 2);
+          ctx.fill();
         }
-        drawStampList(landOnlyStamps);
-        ctx.restore();
-      }
-
-      if (freeStamps.length > 0) {
-        drawStampList(freeStamps);
       }
     }
 
-    // 4. Roads & Sea Routes (crisp zoom-compensated stroke widths!)
+    // 4. Roads & Sea Routes (viewport-culled so only visible routes render at deep zoom!)
     if (layers.routes && doc.routes.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const widthScale = 1 / Math.pow(Math.max(1, zoom), 0.42);
+      const routePad = 6;
       for (const route of doc.routes) {
         if (route.points.length < 2) continue;
+        if (visibleBounds) {
+          const bb = this.routeBBoxCache.get(route.id);
+          if (
+            bb &&
+            (bb.maxX + routePad < visibleBounds.minX ||
+              bb.minX - routePad > visibleBounds.maxX ||
+              bb.maxY + routePad < visibleBounds.minY ||
+              bb.minY - routePad > visibleBounds.maxY)
+          ) {
+            continue;
+          }
+        }
         const meta = ROUTE_TYPE_META[route.routeType] ?? ROUTE_TYPE_META.road_secondary;
         const isSel = !isExport && selection.type === 'route' && selection.id === route.id;
         ctx.globalAlpha = isSel ? 1 : layers.routesOpacity;
@@ -1072,9 +1249,17 @@ export class EditableWorldRenderer {
       }
     }
 
-    // 7. In-Map Ornamental Compass Rose + Fantasy Double-Gold Cartographic Frame (Orden 3!)
+    // 7. In-Map Ornamental Compass Rose + Fantasy Double-Gold Cartographic Frame (skip when fully off-screen!)
     if (layers.frameAndCompass) {
-      this.renderInMapCompassAndFrame(ctx, gw, gh);
+      const nearEdgesOrCompass =
+        !visibleBounds ||
+        visibleBounds.minX < 140 ||
+        visibleBounds.minY < 140 ||
+        visibleBounds.maxX > gw - 50 ||
+        visibleBounds.maxY > gh - 50;
+      if (nearEdgesOrCompass) {
+        this.renderInMapCompassAndFrame(ctx, gw, gh, !isInteracting || zoom < 2.2);
+      }
     }
 
     // 8. Interactive Editing Overlays (Coastline Nodes, Draft Polygons, Brush Cursors)
@@ -1087,7 +1272,12 @@ export class EditableWorldRenderer {
    * Draws an ornate cartographic frame around the map and an 8-point fantasy compass rose
    * integrated directly inside the top-left ocean corner of the world map.
    */
-  private renderInMapCompassAndFrame(ctx: CanvasRenderingContext2D, gw: number, gh: number): void {
+  private renderInMapCompassAndFrame(
+    ctx: CanvasRenderingContext2D,
+    gw: number,
+    gh: number,
+    drawRhumbLines = true
+  ): void {
     // Subtle rhumb lines radiating from the compass rose across the sea
     const cx = 82;
     const cy = 86;
@@ -1096,14 +1286,16 @@ export class EditableWorldRenderer {
     ctx.rect(6, 6, gw - 12, gh - 12);
     ctx.clip();
 
-    ctx.strokeStyle = 'rgba(218, 188, 126, 0.08)';
-    ctx.lineWidth = 0.7;
-    for (let i = 0; i < 16; i++) {
-      const ang = (i * Math.PI) / 8;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(ang) * 1500, cy + Math.sin(ang) * 1500);
-      ctx.stroke();
+    if (drawRhumbLines) {
+      ctx.strokeStyle = 'rgba(218, 188, 126, 0.08)';
+      ctx.lineWidth = 0.7;
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * 1500, cy + Math.sin(ang) * 1500);
+        ctx.stroke();
+      }
     }
 
     // Ornate 8-point fantasy compass rose inside the top-left ocean
@@ -1408,10 +1600,12 @@ export class EditableWorldRenderer {
       }
     }
 
-    // 3. Settlements — draw ALL visible markers first, then place labels strictly by hierarchy priority!
+    // 3. Settlements — cull to viewport FIRST so sorting/drawing only touches on-screen settlements!
     const visibleSettlements = doc.settlements.filter((s) => {
       if (!filters.kinds[s.kind]) return false;
       if (filters.statusFilter !== 'todas' && s.status !== filters.statusFilter) return false;
+      const [sx, sy] = toScreen(s.wx, s.wy);
+      if (!onScreen(sx, sy, 85)) return false;
       const isMatch = query.length > 0 && s.name.toLowerCase().includes(query);
       const isSel = !isExport && selection.type === 'settlement' && selection.id === s.id;
       if (filters.smartZoomLabels && !isSel && !isMatch) {
