@@ -296,7 +296,7 @@ export class EditableWorldApp {
 
     const navButtonsHtml = this.onBackToLauncher
       ? `
-          <button type="button" class="btn-secondary" id="btn-back-launcher" title="Volver al selector de Modo Desarrollador">← Desarrollo</button>
+          <button type="button" class="btn-secondary" id="btn-back-launcher" title="Volver al Centro de Desarrollador">← Centro Dev</button>
           ${this.onExitToTitle ? `<button type="button" class="btn-secondary" id="btn-exit-title" title="Volver al menú principal">Menú</button>` : ''}
         `
       : `<a class="btn-secondary btn-icon" href="/" style="text-decoration:none;" title="Volver al juego">←</a>`;

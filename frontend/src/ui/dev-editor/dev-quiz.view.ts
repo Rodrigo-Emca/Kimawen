@@ -229,11 +229,11 @@ export class DevQuizView {
       <div class="dev-chars-screen dev-quiz-screen">
         <header class="dev-chars-topbar">
           <div class="dev-chars-topbar-left">
-            <button type="button" class="dev-hud-btn dev-hud-btn-back" data-dq-action="back-launcher">
+            <button type="button" class="dev-hud-btn dev-hud-btn-back" data-dq-action="back-launcher" title="Volver al Centro de Desarrollador">
               <span aria-hidden="true">←</span>
-              <span>Launcher</span>
+              <span>Centro Dev</span>
             </button>
-            <button type="button" class="dev-hud-btn" data-dq-action="exit-title">
+            <button type="button" class="dev-hud-btn" data-dq-action="exit-title" title="Volver al menú principal de Kimawen">
               <span>Menú</span>
             </button>
             <div class="dev-chars-heading">
