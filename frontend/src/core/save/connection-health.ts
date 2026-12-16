@@ -176,10 +176,9 @@ export function computeConnectionHealthSnapshot(params: {
     tone: 'online',
     platform,
     statusTitle: 'En línea · Autoguardado activo',
-    hoverTooltip: 'En línea · Autoguardado inteligente en la nube activo',
-    autosaveLabel: 'Activo (eventos clave, cada 3 min con cambios y al salir)',
-    guidance:
-      'Tu partida está conectada a la nube de Kimawen. Guardamos automáticamente tus cambios clave, cada 3 minutos si avanzaste y al cerrar o salir al menú.',
+    hoverTooltip: 'En línea · Autoguardado en la nube activo',
+    autosaveLabel: 'Activo en la nube',
+    guidance: 'Tu partida está conectada a la nube de Kimawen. Guardamos periódicamente tu partida.',
     saveVersion,
     lastSavedAt,
     hasPendingLocalChanges,

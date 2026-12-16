@@ -88,7 +88,10 @@ describe('ConnectionHealth — estados del orbe verde/rojo/gris (Web y PC, #018)
     expect(snap.tone).toBe('online');
     expect(snap.saveVersion).toBe(5);
     expect(snap.canSyncCloud).toBe(true);
-    expect(snap.autosaveLabel).toMatch(/3 min/i);
+    expect(snap.autosaveLabel).toMatch(/Activo en la nube/i);
+    expect(snap.guidance).toBe(
+      'Tu partida está conectada a la nube de Kimawen. Guardamos periódicamente tu partida.'
+    );
   });
 
   it('devuelve orbe rojo en Web sin conexión pidiendo guardar manualmente y no cerrar el navegador', () => {
