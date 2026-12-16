@@ -3,7 +3,7 @@
   "description": "Cliente oficial de Kimawen para Navegador Web, Mobile y PC (Electron)",
   "author": "Kimawen",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

@@ -36,6 +36,18 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-16',
+    kind: 'PATCH',
+    title: 'Panel de Ajustes sin scroll e Ícono Oficial en Escritorio PC',
+    summary:
+      'Pulido visual en el panel de Ajustes y actualización de los ejecutables de Windows con el emblema oficial de Kimawen.',
+    highlights: [
+      'El panel «⚙ Ajustes» ahora muestra todas las opciones de Audio y Pantalla en una sola vista limpia sin necesidad de hacer scroll vertical.',
+      'Los ejecutables de escritorio para Windows (versión Portable e Instalador) integran el ícono oficial de Kimawen en la aplicación, instalador y accesos directos.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-16',
     kind: 'PATCH',

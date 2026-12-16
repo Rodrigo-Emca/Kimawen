@@ -6,6 +6,21 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-16
+
+> **Tipo de versión:** Parche / Mejora (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.3.x`.
+
+### Agregado
+- **Centro de Desarrollador renovado (solo `DEV`, `#016`, `docs/16 - Ajustes sin Scroll y Reversion del Centro de Desarrollador.md`):**
+  - Reversión de la portada de Modo Desarrollador (`dev-launcher.ts`, `dev-hub-model.ts`) en 2 pestañas claras (**🧭 Herramientas** `#dev` y **🗺 Escenarios 3D** `#dev-maps`), tarjetas 2×2 con métricas en vivo y botón unificado **`← Centro Dev`** en los 4 editores internos (100 % excluido de Producción).
+
+### Cambiado
+- **Ícono oficial `.ico` en ejecutables de PC (`#017`, `#05`, `docs/17 - Icono Oficial en Ejecutables PC Portable e Instalador.md`):**
+  - Enlazado `public/favicon.ico` multiresolución (`16×16` a `256×256`) en `scripts/build-exe.mjs`, `electron-builder.json` y el hook `scripts/after-pack-icon.cjs` para que tanto **PC-PORTABLE** como **PC-INSTALADOR** (ejecutable, instalador NSIS, desinstalador y accesos directos) muestren el emblema oficial de Kimawen.
+
+### Corregido
+- **`B-008` (`#016`):** Eliminado el scroll vertical innecesario del modal **⚙ Ajustes** (`settings-modal.ts`, `title-settings-modal.css`) reorganizando Audio en 2 columnas y Pantalla en una fila compacta para que toda la configuración entre en una sola vista.
+
 ## [0.3.1] - 2026-12-16
 
 > **Tipo de versión:** Corrección (`PATCH`) · Sincronizada con `Kimawen-Backend v0.3.1`.
