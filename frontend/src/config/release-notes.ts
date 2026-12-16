@@ -36,6 +36,20 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.2.2',
+    date: '2026-12-16',
+    kind: 'PATCH',
+    title: '¡Bienvenidos a Kimawen! y Nuevo Mapamundi del Mundo',
+    summary:
+      'Estrenamos nuestra identidad oficial Kimawen y renovamos el Mapamundi del jugador integrado en la Guía del Viajero y la tecla M.',
+    highlights: [
+      'Identidad oficial renovada: el mundo y todas sus pantallas ahora llevan el nombre Kimawen.',
+      'Nuevo Mapamundi cartográfico integrado en la Guía del Viajero y en la tecla M, con costas definidas, biomas detallados, bosques en tres densidades, Bosques Especiales, ríos y cuatro estilos de cuevas.',
+      'Conserva la niebla de exploración, tus marcadores personales y agrega mejor fluidez al hacer zoom y desplazarte sobre el mapa.',
+      'Alineación pulida del botón de Pantalla Completa y sincronización del mapa por versiones entre entornos.',
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-12-12',
     kind: 'PATCH',
