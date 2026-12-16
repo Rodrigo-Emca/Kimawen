@@ -32,6 +32,9 @@ import {
   type PlayerMapSelection,
 } from './player-world-map-sidebar';
 import { PlayerWorldMapCanvasRenderer } from './player-world-map-renderer';
+import { editableWorldToAtlas } from '../../world-editable/atlas-adapter';
+import { loadEditableWorldForPlayer } from '../../world-editable/repository';
+import type { EditableWorldDocument } from '../../world-editable/types';
 
 const DISCOVERY_STORAGE_KEY = 'kimawen.player.world-discovery.v1';
 const LEGACY_DISCOVERY_STORAGE_KEY = 'kymos.player.world-discovery.v1';
@@ -112,6 +115,7 @@ export class PlayerWorldMapModal {
   private readonly onVisibilityChange?: (open: boolean) => void;
 
   private atlas: WorldAtlasDocument | null = null;
+  private editableDoc: EditableWorldDocument | null = null;
   private discovery: PlayerWorldDiscoveryState | null = null;
   private openState = false;
   private devFullMapMode = false;
@@ -138,6 +142,8 @@ export class PlayerWorldMapModal {
   private viewportHeight = 620;
   private rafId: number | null = null;
   private lastZoomLabel = '';
+  private isCameraInteracting = false;
+  private cameraSettleTimer: number | null = null;
 
   private mapWidth = 7668;
   private mapHeight = 5460;
@@ -342,6 +348,15 @@ export class PlayerWorldMapModal {
   }
 
   private async fetchAtlas(): Promise<WorldAtlasDocument | null> {
+    // Fuente única compartida: el Mapamundi Editable (`dev` -> `develop` -> `main`)
+    const editableDoc = await loadEditableWorldForPlayer();
+    if (editableDoc) {
+      this.editableDoc = editableDoc;
+      return editableWorldToAtlas(editableDoc);
+    }
+
+    // Respaldo heredado únicamente si el Mapamundi Editable no estuviera disponible
+    this.editableDoc = null;
     const apiBase = getBackendApiBaseUrl();
     const scope = import.meta.env.DEV ? 'dev' : 'playable';
 
@@ -600,7 +615,11 @@ export class PlayerWorldMapModal {
     }
 
     const overlay = this.host.querySelector<HTMLElement>('[data-pmap-canvas-loading]');
-    void this.canvasRenderer.ensureLoaded(baseLayer, reliefLayer).then(() => {
+    const mediaLoadPromise = this.editableDoc
+      ? this.canvasRenderer.ensureEditableLoaded(this.editableDoc)
+      : this.canvasRenderer.ensureLoaded(baseLayer, reliefLayer);
+
+    void mediaLoadPromise.then(() => {
       if (this.disposed || !this.openState) return;
       overlay?.classList.add('is-hidden');
       this.scheduleRender();
@@ -1148,8 +1167,14 @@ export class PlayerWorldMapModal {
     );
 
     this.viewportEl.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.button === 1) e.preventDefault();
       this.isDragging = true;
+      this.isCameraInteracting = true;
+      if (this.cameraSettleTimer !== null) {
+        window.clearTimeout(this.cameraSettleTimer);
+        this.cameraSettleTimer = null;
+      }
       this.dragMoved = false;
       this.dragStartX = e.clientX;
       this.dragStartY = e.clientY;
@@ -1216,6 +1241,11 @@ export class PlayerWorldMapModal {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.cameraSettleTimer !== null) {
+      window.clearTimeout(this.cameraSettleTimer);
+      this.cameraSettleTimer = null;
+    }
+    this.isCameraInteracting = false;
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.resizeObserver?.disconnect();
@@ -1236,6 +1266,21 @@ export class PlayerWorldMapModal {
     });
   }
 
+  private markCameraInteracting(settleMs = 240): void {
+    this.isCameraInteracting = true;
+    if (this.cameraSettleTimer !== null) {
+      window.clearTimeout(this.cameraSettleTimer);
+      this.cameraSettleTimer = null;
+    }
+    if (this.isDragging) return;
+    this.cameraSettleTimer = window.setTimeout(() => {
+      this.cameraSettleTimer = null;
+      if (this.isDragging) return;
+      this.isCameraInteracting = false;
+      this.scheduleRender();
+    }, settleMs);
+  }
+
   private readonly handlePointerMove = (e: PointerEvent): void => {
     if (!this.isDragging) return;
     const dx = e.clientX - this.dragStartX;
@@ -1244,11 +1289,19 @@ export class PlayerWorldMapModal {
     this.offsetX = this.dragOriginX + dx;
     this.offsetY = this.dragOriginY + dy;
     this.clampOffsets();
+    this.isCameraInteracting = true;
     this.scheduleRender();
   };
 
   private readonly handlePointerUp = (): void => {
+    if (!this.isDragging) return;
+    const moved = this.dragMoved;
     this.isDragging = false;
+    if (moved) {
+      this.markCameraInteracting(100);
+    } else {
+      this.isCameraInteracting = false;
+    }
   };
 
   private updateMinScale(): void {
@@ -1323,6 +1376,7 @@ export class PlayerWorldMapModal {
     this.offsetY = cursorY - (cursorY - this.offsetY) * ratio;
     this.scale = next;
     this.clampOffsets();
+    this.markCameraInteracting(240);
     this.scheduleRender();
   }
 
@@ -1369,6 +1423,8 @@ export class PlayerWorldMapModal {
       showRevealedRoads: this.filters.showRevealedRoads,
       atlas: this.atlas,
       discovery: this.discovery,
+      editableDoc: this.editableDoc,
+      isInteracting: this.isDragging || this.isCameraInteracting,
     });
 
     if (this.zoomBadgeEl) {

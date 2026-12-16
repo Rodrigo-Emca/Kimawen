@@ -35,15 +35,18 @@ export type MapSaveOutcome = SaveMapResult | SaveMapError;
 
 /**
  * Genera un nombre de archivo `.json` limpio para versionar mapas en `public/maps/`.
+ * Cuando se indica `mapVersion` (ej. `"0.2.2"`), incluye `-vX.Y.Z` en el nombre.
  */
-export function buildMapExportFilename(name: string): string {
+export function buildMapExportFilename(name: string, mapVersion?: string): string {
   const normalized = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${normalized || 'mapa-kimawen'}.json`;
+  const cleanVer = (mapVersion ?? '').trim().replace(/^v/i, '');
+  const versionSuffix = /^\d+\.\d+\.\d+/.test(cleanVer) ? `-v${cleanVer}` : '';
+  return `${normalized || 'mapa-kimawen'}${versionSuffix}.json`;
 }
 
 function toSummary(map: MapDocument): SavedMapSummary {

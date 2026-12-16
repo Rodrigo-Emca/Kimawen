@@ -41,6 +41,8 @@ export interface PlacedObject {
 
 export interface MapDocument {
   formatVersion: typeof MAP_FORMAT_VERSION;
+  /** Versión SemVer sincronizada con la publicación objetivo del juego (ej. "0.2.2"). */
+  mapVersion?: string;
   id: string;
   name: string;
   width: number;

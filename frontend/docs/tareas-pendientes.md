@@ -47,7 +47,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-039 | Libro In-Game + Fixes Post-Release · Igualar tamaño botón `✕` (`B-005`), automatizar versión `vX.Y.Z` desde `package.json` (`B-006`) y agregar botón visible «Salir de la partida» en el libro (`Esc`) | Alta | `#012` | Completada (11/12/2026) |
 | T-040 | Mapamundi Editable · Motor cartográfico multicapa con costas por nodos, biomas/bosques en 3 densidades, sellos con límites, cuevas variadas, paneles plegables e integración en `#dev → Mundo` | Alta | `#013` | Completada (15/12/2026) |
 | T-041 | Mapamundi Editable · Optimizar fluidez de `zoom +` (`>200%`) y paneo, más alineación del botón `⛶` en barra superior | Alta | `#013` | Completada (15/12/2026) |
-| T-042 | Mapa del Jugador (`M` / Libro) · Reemplazar mapa estático por el nuevo Mapamundi Editable conservando niebla de guerra, límites de zoom y versionado sincronizado (`dev → develop → main`) | Alta | `#013` | En curso |
+| T-042 | Mapa del Jugador (`M` / Libro) · Reemplazar mapa estático por el nuevo Mapamundi Editable conservando niebla de guerra, límites de zoom y versionado sincronizado (`dev → develop → main`) | Alta | `#013` | Completada (15/12/2026) |
 
 ---
 
@@ -436,6 +436,6 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 ### T-042 - Integrar el nuevo Mapamundi Editable en el Mapa del Jugador (`M` / Libro) y Versionado de Mapas
 - **Prioridad:** Alta
 - **Rama:** `013-mejora-rebranding-kymos-a-kimawen`
-- **Estado:** En curso
+- **Estado:** Completada el 15/12/2026 (`138/138` tests + build limpio).
 - **Descripción:** Reemplazar el mapa estático en `PlayerWorldMapView` (al abrir con `M` o desde la Guía del Viajero) por el nuevo Mapamundi Editable, conservando las limitaciones de zoom del jugador y el ocultamiento de zonas inexploradas, con versión del mapa sincronizada con la versión del juego (`dev → develop → main`, anunciada en las Notas de la Versión sin mostrarse dentro del mapa in-game).
 - **Criterio de cierre:** El jugador ve el nuevo Mapamundi en partida con niebla de exploración y límites de zoom intactos, sincronizado al flujo de versiones `dev → develop → main`.

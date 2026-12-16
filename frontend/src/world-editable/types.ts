@@ -189,6 +189,8 @@ export interface EditableWorldMeta {
 
 export interface EditableWorldDocument {
   schemaVersion: 'kimawen-editable-world-v1';
+  /** Versión SemVer sincronizada con la publicación objetivo del juego (ej. "0.2.2"). */
+  mapVersion?: string;
   updatedAt: string;
   world: EditableWorldMeta;
   coastlines: CoastlinePolygon[];

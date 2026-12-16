@@ -975,6 +975,218 @@ export class EditableWorldRenderer {
   }
 
   /**
+   * Genera una silueta cartográfica oscurecida y 100% libre de spoilers de costas, islas y lagos
+   * para las zonas aún inexploradas del Mapa del Jugador (M / Guía del Viajero).
+   */
+  public renderUnexploredSilhouetteCanvas(
+    doc: EditableWorldDocument,
+    assets: LoadedArtAssets,
+    scale = 2
+  ): HTMLCanvasElement {
+    const gw = doc.world.graphWidth;
+    const gh = doc.world.graphHeight;
+    const out = document.createElement('canvas');
+    out.width = Math.max(2, Math.round(gw * scale));
+    out.height = Math.max(2, Math.round(gh * scale));
+    const ctx = out.getContext('2d');
+    if (!ctx) return out;
+
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    // 1. Océano nocturno profundo
+    ctx.fillStyle = '#0d1724';
+    ctx.fillRect(0, 0, gw, gh);
+
+    if (assets.oceanTexture) {
+      const pat = ctx.createPattern(assets.oceanTexture, 'repeat');
+      if (pat) {
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.scale(0.55, 0.55);
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, gw / 0.55, gh / 0.55);
+        ctx.restore();
+      }
+    }
+
+    const landPolys = doc.coastlines.filter((c) => c.kind === 'land' && c.points.length >= 3);
+    const lakePolys = doc.coastlines.filter((c) => c.kind === 'lake' && c.points.length >= 3);
+
+    const traceAllLand = () => {
+      ctx.beginPath();
+      for (const poly of landPolys) {
+        traceSmoothClosedPath(ctx, poly.points);
+      }
+    };
+
+    // 2. Halo costero muy sutil en sombras
+    if (landPolys.length > 0) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      traceAllLand();
+      ctx.strokeStyle = 'rgba(42, 82, 106, 0.22)';
+      ctx.lineWidth = 18;
+      ctx.stroke();
+
+      traceAllLand();
+      ctx.strokeStyle = 'rgba(72, 122, 148, 0.24)';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Masa terrestre inexplorada (pizarra apagada sin biomas ni sellos — cero spoilers)
+      ctx.save();
+      traceAllLand();
+      ctx.clip();
+      ctx.fillStyle = '#1b2430';
+      ctx.fillRect(0, 0, gw, gh);
+
+      if (assets.landTexture) {
+        const landPat = ctx.createPattern(assets.landTexture, 'repeat');
+        if (landPat) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'soft-light';
+          ctx.globalAlpha = 0.14;
+          ctx.scale(0.35, 0.35);
+          ctx.fillStyle = landPat;
+          ctx.fillRect(0, 0, gw / 0.35, gh / 0.35);
+          ctx.restore();
+        }
+      }
+
+      traceAllLand();
+      ctx.strokeStyle = 'rgba(6, 10, 16, 0.78)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Lagos interiores oscurecidos
+    for (const lake of lakePolys) {
+      ctx.save();
+      ctx.beginPath();
+      traceSmoothClosedPath(ctx, lake.points);
+      ctx.fillStyle = '#101d2c';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(6, 10, 16, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+    return out;
+  }
+
+  /**
+   * Renderiza la cartografía viva del Mapamundi Editable (terreno, biomas, bosques en 3 densidades,
+   * ríos, lagos, montañas/cuevas/sellos y fronteras sutiles) dentro del viewport del Mapa del Jugador,
+   * sin textos del editor ni overlays de desarrollo.
+   */
+  public renderPlayerWorldLayer(
+    ctx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    dpr: number,
+    doc: EditableWorldDocument,
+    assets: LoadedArtAssets,
+    camera: CameraState,
+    options: { showBorders?: boolean; isInteracting?: boolean } = {}
+  ): void {
+    const isInteracting = Boolean(options.isInteracting);
+    const layers: LayerVisibility = {
+      oceanGlow: true,
+      biomes: true,
+      stamps: true,
+      rivers: true,
+      politicalFill: false,
+      politicalOpacity: 0,
+      borders: options.showBorders ?? true,
+      routes: false, // Las rutas se dibujan en PlayerWorldMapCanvasRenderer respetando reglas anti-spoiler
+      routesOpacity: 0,
+      blockedZones: false,
+      events: false,
+      frameAndCompass: false,
+    };
+
+    this.ensureSvgPathCaches(doc);
+    this.ensureCoastCaches(doc);
+    this.ensureRouteBBoxes(doc);
+
+    const terrainKey = this.buildTerrainKey(layers, assets.ready, this.terrainScale);
+    if (this.terrainDirty || terrainKey !== this.lastTerrainKey) {
+      this.rebuildTerrainCache(doc, assets, layers);
+      this.zoomTileMeta.valid = false;
+    }
+
+    const halfW = viewW / (2 * Math.max(0.1, camera.zoom));
+    const halfH = viewH / (2 * Math.max(0.1, camera.zoom));
+    const visibleBounds: WorldBBox = {
+      minX: camera.cx - halfW,
+      maxX: camera.cx + halfW,
+      minY: camera.cy - halfH,
+      maxY: camera.cy + halfH,
+    };
+
+    const wantsHighResTile = camera.zoom > DIRECT_VECTOR_ZOOM_THRESHOLD && this.terrainScale >= 2;
+    if (wantsHighResTile && !isInteracting) {
+      const m = this.zoomTileMeta;
+      const coversView =
+        m.valid &&
+        m.key === terrainKey &&
+        m.minX <= Math.max(0, visibleBounds.minX) + 0.5 &&
+        m.maxX >= Math.min(doc.world.graphWidth, visibleBounds.maxX) - 0.5 &&
+        m.minY <= Math.max(0, visibleBounds.minY) + 0.5 &&
+        m.maxY >= Math.min(doc.world.graphHeight, visibleBounds.maxY) - 0.5 &&
+        m.zoom >= camera.zoom * 0.78 &&
+        m.zoom <= camera.zoom * 1.35;
+
+      if (!coversView) {
+        this.rebuildZoomTileCache(doc, assets, layers, visibleBounds, camera.zoom, dpr, terrainKey);
+      }
+    }
+
+    const dummyHover: HoverPreviewState = {
+      worldX: 0,
+      worldY: 0,
+      insideCanvas: false,
+      hoveredCoastId: null,
+      hoveredNodeIndex: null,
+      hoveredEdgePoint: null,
+      hoveredEdgeCoastId: null,
+      draftPoints: [],
+      brushRadius: 20,
+      activeTool: 'select',
+      activeStampKind: 'mountain-snow',
+      stampScale: 1,
+    };
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(viewW * 0.5, viewH * 0.5);
+    ctx.scale(camera.zoom, camera.zoom);
+    ctx.translate(-camera.cx, -camera.cy);
+
+    this.renderWorldGeometry(
+      ctx,
+      doc,
+      assets,
+      camera.zoom,
+      layers,
+      { type: 'world' },
+      dummyHover,
+      visibleBounds,
+      wantsHighResTile,
+      isInteracting,
+      true
+    );
+
+    ctx.restore();
+  }
+
+  /**
    * Exports a clean, high-resolution PNG snapshot of the entire map (without UI handles).
    */
   public exportHighResPng(
@@ -2113,4 +2325,5 @@ export class EditableWorldRenderer {
     ctx.fillText(`${niceKm.toLocaleString('es-AR')} km`, bx + barPx * 0.5, by - 6);
     ctx.restore();
   }
+
 }
