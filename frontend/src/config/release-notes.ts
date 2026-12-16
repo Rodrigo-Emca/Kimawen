@@ -36,6 +36,20 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-16',
+    kind: 'MINOR',
+    title: 'Guardado en la Nube, Autoguardado Inteligente y Nombres Únicos',
+    summary:
+      '¡Tu viaje ahora te acompaña a cualquier dispositivo! Sumamos guardado en la nube con autoguardado inteligente, indicador de salud de conexión en el HUD y nombres de personaje únicos globales.',
+    highlights: [
+      'Guardado en la nube y autoguardado inteligente: tu personaje, ubicación, equipamiento y exploración se sincronizan automáticamente con tu cuenta (en eventos clave, cada 3 minutos si avanzaste y al salir), con respaldo offline y selector claro si existen dos versiones de tu partida.',
+      'Nueva tarjeta de viajero en pantalla: acceso directo al libro (📖), a tu perfil desde el nombre, nombre del mapa actual siempre visible y orbe de estado de conexión (verde, rojo o gris) con modal de salud y botón «💾 Guardar» siempre disponible en la Guía del Viajero.',
+      'Nombres de personaje únicos globales (3 a 20 caracteres): validación en tiempo real al crear tu viajero para que tu nombre sea irrepetible en todo Kimawen.',
+      'Acceso guiado para guardar en navegador y móvil: si jugás sin cuenta y pulsás Guardar, podés conectarte con Google o correo verificado para resguardar tu partida al instante (en la app de PC sigue disponible el guardado offline).',
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-12-16',
     kind: 'PATCH',

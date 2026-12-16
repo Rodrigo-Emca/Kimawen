@@ -6,6 +6,24 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.4.0`.
+
+### Agregado
+- **Persistencia de partidas en la nube y autoguardado híbrido inteligente (`#018`, `T-007`, `docs/18 - Persistencia de Partidas en BBDD, SaveManager y Unicidad Global de Nombres.md`):**
+  - Contrato extensible `KimawenSavePayloadV1` (`src/core/save/types.ts`, `save-serializer.ts`) guardando personaje, mapa/posición exacta, equipamiento/bolsa y exploración/marcadores del mapamundi, con secciones tipadas preparadas para economía, cofres, parcela editable (`homestead`), misiones y banderas narrativas (`worldFlags`).
+  - Motor `SaveManager` (`src/core/save/save-manager.ts`) con control de versiones (`saveVersion`), resolución explícita de conflictos multi-dispositivo (`SaveConflictModal`), autoguardado en eventos clave + cada 3 minutos solo con cambios + `keepalive` al cerrar pestaña, Plan B offline en `localStorage`/PC con reconexión automática (`online`) y guardado automático con aviso al volver al menú principal.
+  - Diferenciación Web vs PC en modo invitado (orbe gris): en navegador/móvil los botones **`💾 Guardar`** aparecen en gris y guían al modal de cuenta (`AuthRequiredToSaveModal` → `AccountModal`, con guardado inmediato al volver de Google OAuth y verificación obligatoria de correo en Email/Contraseña); en la app de PC permite jugar y guardar offline recomendando vincular cuenta.
+- **Unicidad global de nombres de personaje (`#018`):**
+  - Validación en tiempo real (`3–20` caracteres) contra `GET /api/characters/check-name` con *debounce* en el Creador de Personaje, degradación offline limpia y liberación en la nube al reiniciar aventura o eliminar la cuenta.
+
+### Cambiado
+- **Rediseño del HUD superior en partida (`#018`):**
+  - Tarjeta superior izquierda unificada (`292 px`) con ícono del libro **`📖`** (portada), nombre del personaje (Perfil y Equipo), mapa actual debajo y **orbe de estado de conexión** (verde / rojo / gris) fijo al borde derecho con tooltip en hover y modal compacto **Salud de Conexión y Guardado** (`ConnectionHealthModal`).
+  - Botón **`💾 Guardar`** siempre visible en la portada y barra superior de todas las secciones de la Guía del Viajero con indicador de carga, confirmación y estado offline.
+  - Esquina superior derecha simplificada con **`🗺`** alineado junto a **`⛶`**.
+
 ## [0.3.2] - 2026-12-16
 
 > **Tipo de versión:** Parche / Mejora (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.3.x`.

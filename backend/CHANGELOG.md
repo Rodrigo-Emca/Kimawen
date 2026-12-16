@@ -6,6 +6,19 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Frontend v0.4.0`.
+
+### Agregado
+- **Migración `public.saves` con RLS e índice único global de nombres (`#018`, `T-003`, `docs/07 - Migracion public.saves, API de Guardado con Conflictos y Nombres Unicos.md`):**
+  - Nueva migración `migrations/20261216190000_player_saves_and_names.sql` con `public.saves` (`1` partida por jugador, FK `ON DELETE CASCADE` → `public.players`, `payload JSONB`, `save_version`, `schema_version`), índice `UNIQUE` global `uq_saves_character_name_normalized`, políticas RLS por `auth.uid()` y `GRANT` mínimos por columna.
+- **API de guardado de partidas con control optimista de conflictos (`#018`, `T-005`):**
+  - Nuevo módulo `src/modules/saves/` (`saves.repository.js`, `saves.service.js`, `saves.routes.js`) exponiendo `GET/PUT/DELETE /api/saves` con transacción PostgreSQL (`FOR UPDATE`), límite `256 KB`, `409 SAVE_CONFLICT` adjuntando `serverSave` y `409 NAME_TAKEN`.
+  - Actualizado `DELETE /api/me` (`auth.service.js`) para borrar `saves` antes de `players`, liberando el nombre de personaje al eliminar la cuenta.
+- **API de unicidad global de nombres de personaje (`#018`, `T-007`):**
+  - Nuevo módulo `src/modules/characters/` (`character-name.validator.js`, `characters.routes.js`) exponiendo `GET /api/characters/check-name?name=...` (`3–20` caracteres, insensible a mayúsculas, tolerando el nombre propio si el jugador está autenticado) y suite de pruebas `tests/saves.test.js`.
+
 ## [0.3.1] - 2026-12-16
 
 > **Tipo de versión:** Corrección (`PATCH`) · Sincronizada en espejo con `Kimawen-Frontend v0.3.1` (sin cambios de esquema SQL ni endpoints).
