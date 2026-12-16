@@ -10,7 +10,9 @@
     "package.json"
   ],
   "asar": true,
+  "afterPack": "./scripts/after-pack-icon.cjs",
   "win": {
+    "icon": "public/favicon.ico",
     "target": [
       {
         "target": "nsis",
@@ -26,6 +28,9 @@
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "Kimawen",
+    "installerIcon": "public/favicon.ico",
+    "uninstallerIcon": "public/favicon.ico",
+    "installerHeaderIcon": "public/favicon.ico",
     "installerLanguages": ["es_ES"],
     "language": "1034",
     "artifactName": "Kimawen Setup ${version}.${ext}"

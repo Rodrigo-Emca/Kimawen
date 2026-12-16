@@ -8,6 +8,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const portableRootDir = path.join(rootDir, 'PC-PORTABLE');
 const tempOutDir = path.join(rootDir, '.pc-portable-tmp');
+const appIconPath = path.join(rootDir, 'public', 'favicon.ico');
 
 // Solo incluye en el paquete ejecutable los archivos estrictamente necesarios (package.json, dist/, electron/)
 const ALLOWED_ROOT_ENTRIES = new Set(['package.json', 'dist', 'electron']);
@@ -46,6 +47,7 @@ async function main() {
   const releaseFolderName = `Kimawen v${version}`;
   const targetDir = path.join(portableRootDir, releaseFolderName);
 
+  await fs.access(appIconPath);
   await fs.rm(tempOutDir, { recursive: true, force: true });
   await fs.mkdir(portableRootDir, { recursive: true });
   await fs.rm(targetDir, { recursive: true, force: true });
@@ -54,6 +56,7 @@ async function main() {
     dir: rootDir,
     name: 'Kimawen',
     executableName: 'Kimawen',
+    icon: appIconPath,
     platform: 'win32',
     arch: 'x64',
     out: tempOutDir,
