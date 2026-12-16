@@ -303,6 +303,85 @@
   background: rgba(182, 58, 58, 0.3);
 }
 
+.kimawen-account-danger-zone {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(242, 128, 128, 0.28);
+}
+
+.kimawen-account-danger-toggle {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(242, 128, 128, 0.28);
+  background: transparent;
+  color: #f0b0b0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kimawen-account-danger-toggle:hover:not(:disabled) {
+  background: rgba(182, 58, 58, 0.16);
+  color: #ffdada;
+}
+
+.kimawen-account-danger-box {
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: rgba(128, 28, 34, 0.24);
+  border: 1.5px solid rgba(242, 114, 114, 0.54);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kimawen-account-danger-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ffcccc;
+}
+
+.kimawen-account-danger-text {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: #ffe2e2;
+}
+
+.kimawen-account-danger-subtext {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.38;
+  color: #dec4c4;
+}
+
+.kimawen-account-danger-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 8px;
+}
+
+.kimawen-account-delete-confirm-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 130, 130, 0.75);
+  background: linear-gradient(180deg, rgba(196, 46, 52, 0.88) 0%, rgba(146, 26, 32, 0.94) 100%);
+  color: #fff6f6;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimawen-account-delete-confirm-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .kimawen-account-profile-box {
   padding: 14px;
   border-radius: 12px;

@@ -7,6 +7,10 @@ import {
   extractBearerToken,
   normalizeAuthUser,
 } from '../src/modules/auth/auth.middleware.js';
+import {
+  createAmplifyAccountDeleter,
+  isValidDeleteConfirmation,
+} from '../src/modules/auth/auth.service.js';
 import { MemoryWorldRepository } from '../src/modules/world/world.repository.js';
 
 describe('Módulo de autenticación Amplify Gen 3 (backend)', () => {
@@ -72,9 +76,53 @@ describe('Módulo de autenticación Amplify Gen 3 (backend)', () => {
     assert.equal(calls[0].init.headers.origin, 'https://kimawen.backend.amplify.app');
   });
 
+  it('valida confirmación ELIMINAR y borra registros de BD + usuario Amplify en createAmplifyAccountDeleter', async () => {
+    assert.equal(isValidDeleteConfirmation('ELIMINAR'), true);
+    assert.equal(isValidDeleteConfirmation(' eliminar '), true);
+    assert.equal(isValidDeleteConfirmation('borrar'), false);
+    assert.equal(isValidDeleteConfirmation(''), false);
+
+    const sqlCalls = [];
+    const mockPool = {
+      async query(sql, params) {
+        sqlCalls.push({ sql, params });
+        return { rows: [] };
+      },
+    };
+    const deletedUsers = [];
+    const mockAdminFactory = (opts) => {
+      assert.equal(opts.baseUrl, 'https://kimawen.backend.amplify.app/auth');
+      return {
+        async deleteUser({ userId }) {
+          deletedUsers.push(userId);
+          return { data: { success: true }, error: null };
+        },
+      };
+    };
+
+    const config = loadConfig(
+      {
+        AMPLIFY_BACKEND_URL: 'https://kimawen.backend.amplify.app',
+        AMPLIFY_BACKEND_PUBLISHABLE_KEY: 'hpk_test_key',
+        DB_SCHEMA: 'public',
+      },
+      { loadDotEnv: false }
+    );
+    const deleter = createAmplifyAccountDeleter({
+      config,
+      dbPool: mockPool,
+      adminFactory: mockAdminFactory,
+    });
+    const res = await deleter({ user: { id: 'usr-del-1' } });
+    assert.equal(res.deleted, true);
+    assert.equal(sqlCalls.length, 2);
+    assert.deepEqual(deletedUsers, ['usr-del-1']);
+  });
+
   describe('Endpoints HTTP /api/auth/status y /api/me', () => {
     let server;
     let baseUrl;
+    const deletedIds = [];
 
     before(async () => {
       const config = loadConfig({}, { loadDotEnv: false });
@@ -102,6 +150,10 @@ describe('Módulo de autenticación Amplify Gen 3 (backend)', () => {
         config,
         worldRepository: new MemoryWorldRepository(null),
         authVerifier,
+        accountDeleter: async ({ user }) => {
+          deletedIds.push(user.id);
+          return { deleted: true, userId: user.id };
+        },
       });
 
       await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -143,6 +195,40 @@ describe('Módulo de autenticación Amplify Gen 3 (backend)', () => {
         name: 'Rodrigo',
         emailVerified: true,
       });
+    });
+
+    it('DELETE /api/me exige autenticación (401) y palabra ELIMINAR (400) antes de borrar (200)', async () => {
+      const unauth = await fetch(`${baseUrl}/api/me`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: 'ELIMINAR' }),
+      });
+      assert.equal(unauth.status, 401);
+
+      const badConfirm = await fetch(`${baseUrl}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer token-valido',
+        },
+        body: JSON.stringify({ confirmation: 'NO' }),
+      });
+      assert.equal(badConfirm.status, 400);
+
+      const ok = await fetch(`${baseUrl}/api/me`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer token-valido',
+        },
+        body: JSON.stringify({ confirmation: 'ELIMINAR' }),
+      });
+      assert.equal(ok.status, 200);
+      const body = await ok.json();
+      assert.equal(body.ok, true);
+      assert.equal(body.deleted, true);
+      assert.equal(body.userId, 'usr-7');
+      assert.deepEqual(deletedIds, ['usr-7']);
     });
   });
 

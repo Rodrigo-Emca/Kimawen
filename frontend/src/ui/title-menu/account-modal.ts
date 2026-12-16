@@ -7,6 +7,7 @@ export interface AccountModalOptions {
   authService: KimawenAuthService;
   onNotify?: (message: string) => void;
   onPasswordResetCompleted?: () => void;
+  onAccountDeleted?: () => void;
 }
 
 interface NoticeState {
@@ -36,6 +37,7 @@ export class AccountModal {
   private readonly authService: KimawenAuthService;
   private readonly onNotify?: (message: string) => void;
   private readonly onPasswordResetCompleted?: () => void;
+  private readonly onAccountDeleted?: () => void;
 
   private backdropEl: HTMLDivElement | null = null;
   private unsubscribeAuth: (() => void) | null = null;
@@ -46,11 +48,14 @@ export class AccountModal {
   private notice: NoticeState | null = null;
   private pendingVerificationEmail = '';
   private resetToken = '';
+  private showDeleteConfirm = false;
+  private deleteConfirmText = '';
 
   constructor(options: AccountModalOptions) {
     this.authService = options.authService;
     this.onNotify = options.onNotify;
     this.onPasswordResetCompleted = options.onPasswordResetCompleted;
+    this.onAccountDeleted = options.onAccountDeleted;
     this.authState = this.authService.getState();
   }
 
@@ -69,6 +74,8 @@ export class AccountModal {
     }
 
     this.notice = null;
+    this.showDeleteConfirm = false;
+    this.deleteConfirmText = '';
     if (this.opened) {
       this.render();
       return;
@@ -162,6 +169,64 @@ export class AccountModal {
       >
         ${this.busy ? 'Cerrando sesión...' : 'Cerrar sesión'}
       </button>
+
+      <div class="kimawen-account-danger-zone">
+        ${
+          this.showDeleteConfirm
+            ? `
+          <div class="kimawen-account-danger-box" role="alert">
+            <p class="kimawen-account-danger-title">⚠ Eliminar cuenta de Kimawen</p>
+            <p class="kimawen-account-danger-text">
+              Esta acción es <strong>permanente e irreversible</strong>. Perderás definitivamente tu
+              cuenta vinculada (Google o Email), tus partidas guardadas, tu personaje, progreso en
+              el mapa, ítems y cualquier dinero o moneda acumulada en la cuenta.
+            </p>
+            <p class="kimawen-account-danger-subtext">
+              Solo se elimina tu cuenta dentro de Kimawen; tu cuenta personal de Google/Gmail no se
+              verá afectada.
+            </p>
+            <form class="kimawen-account-form" data-account-form="delete-account">
+              <label class="kimawen-account-field">
+                <span>Para confirmar, escribí <strong>ELIMINAR</strong></span>
+                <input
+                  type="text"
+                  name="deleteConfirmation"
+                  autocomplete="off"
+                  placeholder="ELIMINAR"
+                  value="${escapeHtml(this.deleteConfirmText)}"
+                  data-account-input="delete-confirmation"
+                  ${this.busy ? 'disabled' : ''}
+                />
+              </label>
+              <div class="kimawen-account-danger-actions">
+                <button
+                  type="button"
+                  class="kimawen-account-secondary-btn"
+                  data-account-action="cancel-delete"
+                  ${this.busy ? 'disabled' : ''}
+                >Cancelar</button>
+                <button
+                  type="submit"
+                  class="kimawen-account-delete-confirm-btn"
+                  data-account-action="confirm-delete-submit"
+                  ${this.busy || this.deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR' ? 'disabled' : ''}
+                >${this.busy ? 'Eliminando...' : 'Eliminar definitivamente'}</button>
+              </div>
+            </form>
+          </div>
+        `
+            : `
+          <button
+            type="button"
+            class="kimawen-account-danger-toggle"
+            data-account-action="open-delete"
+            ${this.busy ? 'disabled' : ''}
+          >
+            🗑 Eliminar mi cuenta de Kimawen
+          </button>
+        `
+        }
+      </div>
     `;
   }
 
@@ -470,29 +535,65 @@ export class AccountModal {
         void this.handleResendVerification();
       });
 
-    const form = this.backdropEl.querySelector<HTMLFormElement>('[data-account-form]');
-    form?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const formType = form.dataset.accountForm;
-      const formData = new FormData(form);
-      if (formType === 'sign-in') {
-        void this.handleEmailSignIn(
-          String(formData.get('email') ?? ''),
-          String(formData.get('password') ?? '')
-        );
-      } else if (formType === 'sign-up') {
-        void this.handleEmailSignUp(
-          String(formData.get('name') ?? ''),
-          String(formData.get('email') ?? ''),
-          String(formData.get('password') ?? '')
-        );
-      } else if (formType === 'forgot') {
-        void this.handleForgotPassword(String(formData.get('email') ?? ''));
-      } else if (formType === 'reset-password') {
-        void this.handleResetPassword(String(formData.get('newPassword') ?? ''));
-      } else if (formType === 'update-name') {
-        void this.handleUpdateDisplayName(String(formData.get('displayName') ?? ''));
+    this.backdropEl
+      .querySelector<HTMLButtonElement>('[data-account-action="open-delete"]')
+      ?.addEventListener('click', () => {
+        if (this.busy) return;
+        this.showDeleteConfirm = true;
+        this.deleteConfirmText = '';
+        this.notice = null;
+        this.render();
+      });
+
+    this.backdropEl
+      .querySelector<HTMLButtonElement>('[data-account-action="cancel-delete"]')
+      ?.addEventListener('click', () => {
+        if (this.busy) return;
+        this.showDeleteConfirm = false;
+        this.deleteConfirmText = '';
+        this.render();
+      });
+
+    const deleteInput = this.backdropEl.querySelector<HTMLInputElement>(
+      '[data-account-input="delete-confirmation"]'
+    );
+    const deleteSubmitBtn = this.backdropEl.querySelector<HTMLButtonElement>(
+      '[data-account-action="confirm-delete-submit"]'
+    );
+    deleteInput?.addEventListener('input', () => {
+      this.deleteConfirmText = deleteInput.value;
+      if (deleteSubmitBtn) {
+        deleteSubmitBtn.disabled =
+          this.busy || this.deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR';
       }
+    });
+
+    this.backdropEl.querySelectorAll<HTMLFormElement>('[data-account-form]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const formType = form.dataset.accountForm;
+        const formData = new FormData(form);
+        if (formType === 'sign-in') {
+          void this.handleEmailSignIn(
+            String(formData.get('email') ?? ''),
+            String(formData.get('password') ?? '')
+          );
+        } else if (formType === 'sign-up') {
+          void this.handleEmailSignUp(
+            String(formData.get('name') ?? ''),
+            String(formData.get('email') ?? ''),
+            String(formData.get('password') ?? '')
+          );
+        } else if (formType === 'forgot') {
+          void this.handleForgotPassword(String(formData.get('email') ?? ''));
+        } else if (formType === 'reset-password') {
+          void this.handleResetPassword(String(formData.get('newPassword') ?? ''));
+        } else if (formType === 'update-name') {
+          void this.handleUpdateDisplayName(String(formData.get('displayName') ?? ''));
+        } else if (formType === 'delete-account') {
+          void this.handleDeleteAccount(String(formData.get('deleteConfirmation') ?? ''));
+        }
+      });
     });
   }
 
@@ -661,6 +762,35 @@ export class AccountModal {
     if (result.ok) {
       this.onNotify?.(result.message ?? 'Sesión cerrada.');
     }
+    this.render();
+  }
+
+  private async handleDeleteAccount(confirmation: string): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.notice = null;
+    this.render();
+
+    const result = await this.authService.deleteAccount(confirmation);
+    this.busy = false;
+
+    if (!result.ok) {
+      this.notice = { tone: 'error', text: result.message };
+      this.render();
+      return;
+    }
+
+    this.showDeleteConfirm = false;
+    this.deleteConfirmText = '';
+    this.activeTab = 'sign-in';
+    this.onAccountDeleted?.();
+    this.notice = {
+      tone: 'info',
+      text:
+        result.message ??
+        'Tu cuenta de Kimawen fue eliminada definitivamente.',
+    };
+    this.onNotify?.(result.message ?? 'Cuenta de Kimawen eliminada definitivamente.');
     this.render();
   }
 }

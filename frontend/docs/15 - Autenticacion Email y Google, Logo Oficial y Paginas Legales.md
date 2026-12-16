@@ -30,11 +30,11 @@ Integrar acceso de cuentas con **Email + contraseña** (con verificación obliga
   - Registro por email con `callbackURL` y flujo `requireEmailVerification: true`, reenvío de confirmación, login email/contraseña, login social con Google (`signIn.social`), recuperación y restablecimiento de contraseña (`?auth_action=reset-password&token=...`), edición de nombre visible y cierre de sesión.
   - Mapeo completo de códigos de error a mensajes claros en español y degradación limpia a modo invitado offline cuando no hay backend configurado localmente.
 - Creado `frontend/src/ui/title-menu/account-modal.ts` + `frontend/src/styles/account-modal.css`:
-  - Modal Pixel Art / madera-dorado con el logo oficial de Kimawen, botón **Continuar con Google**, solapas **Iniciar sesión / Crear cuenta / Recuperar**, vista de perfil conectado y enlaces a Privacidad y Condiciones del Servicio.
+  - Modal Pixel Art / madera-dorado con el logo oficial de Kimawen, botón **Continuar con Google**, solapas **Iniciar sesión / Crear cuenta / Recuperar**, vista de perfil conectado, **eliminación definitiva de cuenta** con advertencia irreversible y confirmación escribiendo `ELIMINAR` (limpiando sesión y partida local), y enlaces a Privacidad y Condiciones del Servicio.
 - Integrado en `frontend/src/main.ts` y `frontend/src/ui/title-menu/title-menu.controller.ts`, actualizando dinámicamente el botón `Cuenta · Google / Email` al estado conectado sin bloquear el modo invitado.
 
 ---
 
 ## 3. Validación
-- `npm --prefix frontend test`: **20/20 archivos, 146/146 pruebas en verde** (incluyendo 8 nuevos tests en `frontend/tests/auth-service.test.ts`).
+- `npm --prefix frontend test`: **20/20 archivos, 147/147 pruebas en verde** (incluyendo 9 tests en `frontend/tests/auth-service.test.ts`).
 - `npm --prefix frontend run build`: `tsc --noEmit && vite build --base=./` exitoso (`0` chunks de desarrollo en `frontend/dist/`; confirmada presencia de `privacidad.html`, `terminos.html`, `favicon.ico` y `assets/brand/kimawen-logo-120.png`).

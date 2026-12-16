@@ -81,6 +81,14 @@ function bootstrap(): void {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
       }
     },
+    onAccountDeleted: () => {
+      const saved = profileStore.loadActiveProfile();
+      clearSavedAdventureLocalData(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        saved
+      );
+      syncTitleSavedProfileUi();
+    },
   });
 
   let releaseManifest: ReleaseStatusManifest = DEFAULT_RELEASE_STATUS_MANIFEST;
