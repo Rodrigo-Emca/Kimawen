@@ -11,6 +11,7 @@ function createWindow() {
     minWidth: 836,
     minHeight: 596,
     title: 'Kimawen',
+    icon: path.join(__dirname, '..', 'dist', 'favicon.ico'),
     backgroundColor: '#2b243b',
     autoHideMenuBar: true,
     fullscreenable: true,

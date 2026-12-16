@@ -7,7 +7,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | ID | Tarea | Prioridad | Rama | Estado |
 | :-: | :--- | :---: | :---: | :--- |
 | T-001 | Definir arquitectura modular por capas y sistema de seguimiento en `docs/` | Alta | `#002` | Completada (03/12/2026) |
-| T-002 | Integrar pantalla de acceso (Login Google / Email) conectada a Supabase Auth | Alta | Pendiente | Pendiente |
+| T-002 | Integrar pantalla de acceso (Login Google / Email) conectada a AWS Amplify Gen 3 Auth + logo oficial y páginas legales | Alta | `#014` | Completada (16/12/2026) |
 | T-003 | Configurar Three.js HD-2D Isométrico (escena jugable `src/scenes/world/`, luz cálida y cámara de seguimiento) | Alta | `#005` | Completada (06/12/2026) |
 | T-004 | Implementar personaje jugable, colisiones reales, teclado/móvil, click-to-move A\* y menú contextual | Alta | `#005` | Completada (06/12/2026) |
 | T-005 | Crear primer módulo de granja (parcelas interactivas en `src/core/farm/`) | Media | Pendiente | Pendiente |
@@ -60,12 +60,12 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 
 ---
 
-### T-002 - Integrar pantalla de acceso (Login Google / Email) conectada a Supabase Auth
+### T-002 - Integrar pantalla de acceso (Login Google / Email) conectada a AWS Amplify Gen 3 Auth
 - **Prioridad:** Alta
-- **Rama:** Por asignar
-- **Estado:** Pendiente
-- **Descripción:** Conectar el botón **Cuenta · Google / Email** del menú inicial con Supabase Auth (usando únicamente `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`) y mostrar sesión activa.
-- **Criterio de cierre:** Inicio y cierre de sesión funcionales con Email y Google en navegador/móvil, con pruebas unitarias del servicio de sesión.
+- **Rama:** `014-feature-auth-email-y-google`
+- **Estado:** Completada el 16/12/2026 (`146/146` tests + build limpio sin chunks dev)
+- **Descripción:** Conectado el botón **Cuenta · Google / Email** del menú inicial con `@aws-amplifygen3/backend-client-js` (`auth-service.ts` + `account-modal.ts`), con verificación de email obligatoria, recuperación de contraseña, acceso con Google OAuth 2.0, modo invitado local opcional, logotipo oficial (`120×120` PNG + favicon) y páginas públicas `/privacidad.html` y `/terminos.html`.
+- **Criterio de cierre:** Inicio/cierre de sesión con Email y Google, flujo de verificación y recuperación cubiertos con tests unitarios (`tests/auth-service.test.ts`) y build limpio.
 
 ---
 

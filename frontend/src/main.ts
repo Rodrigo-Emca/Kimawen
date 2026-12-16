@@ -10,6 +10,11 @@ import {
 import { CharacterProfileStore, type PlayerCharacterProfile } from './core/characters';
 import type { MapDocument } from './core/map-editor';
 import {
+  extractPasswordResetTokenFromSearch,
+  getAuthService,
+  type AuthState,
+} from './core/services/auth-service';
+import {
   ReleaseNotesSeenStore,
   evaluateMaintenanceWindow,
   fetchReleaseStatusManifest,
@@ -30,6 +35,7 @@ import type { DevEditorView } from './ui/dev-editor/dev-editor.view';
 import type { DevLauncherView } from './ui/dev-editor/dev-launcher';
 import type { DevQuizView } from './ui/dev-editor/dev-quiz.view';
 import type { EditableWorldApp } from './world-editable/editor-app';
+import { AccountModal } from './ui/title-menu/account-modal';
 import { NewAdventureConfirmModal } from './ui/title-menu/new-adventure-confirm-modal';
 import { ReleaseNotesModal } from './ui/title-menu/release-notes-modal';
 import { TitleSettingsModal } from './ui/title-menu/settings-modal';
@@ -64,8 +70,18 @@ function bootstrap(): void {
 
   const profileStore = new CharacterProfileStore();
   const releaseSeenStore = new ReleaseNotesSeenStore();
+  const authService = getAuthService();
   const newAdventureConfirmModal = new NewAdventureConfirmModal();
   const releaseNotesModal = new ReleaseNotesModal();
+  const accountModal = new AccountModal({
+    authService,
+    onNotify: (msg) => titleMenuHandle?.showToast(msg),
+    onPasswordResetCompleted: () => {
+      if (window.location.search) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+      }
+    },
+  });
 
   let releaseManifest: ReleaseStatusManifest = DEFAULT_RELEASE_STATUS_MANIFEST;
   let releaseBannerDismissed = false;
@@ -281,6 +297,36 @@ function bootstrap(): void {
   syncReleaseNotificationUi();
   syncTitleSavedProfileUi();
 
+  const syncAccountMenuButtonUi = (state: AuthState): void => {
+    const accountBtn = document.querySelector<HTMLButtonElement>('[data-menu-action="cuenta"]');
+    if (!accountBtn) return;
+    const textEl = accountBtn.querySelector<HTMLElement>('.menu-btn-text');
+    let chipEl = accountBtn.querySelector<HTMLSpanElement>('.menu-btn-account-chip');
+
+    if (state.status === 'authenticated' && state.user) {
+      if (textEl) textEl.textContent = 'Cuenta conectada';
+      if (!chipEl) {
+        chipEl = document.createElement('span');
+        chipEl.className = 'menu-btn-account-chip';
+        accountBtn.append(chipEl);
+      }
+      chipEl.textContent = state.user.name;
+      accountBtn.title = `Conectado como ${state.user.name} (${state.user.email})`;
+    } else {
+      if (textEl) textEl.textContent = 'Cuenta · Google / Email';
+      chipEl?.remove();
+      accountBtn.title = 'Iniciar sesión con Google o Email (opcional)';
+    }
+  };
+
+  authService.subscribe(syncAccountMenuButtonUi);
+  void authService.initialize();
+
+  const initialResetToken = extractPasswordResetTokenFromSearch(window.location.search);
+  if (initialResetToken) {
+    accountModal.open({ resetToken: initialResetToken });
+  }
+
   void fetchReleaseStatusManifest().then((loaded) => {
     releaseManifest = loaded;
     syncReleaseNotificationUi();
@@ -361,6 +407,7 @@ function bootstrap(): void {
 
     const mountWorld = async (): Promise<void> => {
       titleSettingsModal?.close();
+      accountModal.close();
       newAdventureConfirmModal.close();
       releaseNotesModal.close();
       disposeCharacterCreatorView();
@@ -425,6 +472,7 @@ function bootstrap(): void {
 
     const mountCreator = async (): Promise<void> => {
       titleSettingsModal?.close();
+      accountModal.close();
       newAdventureConfirmModal.close();
       releaseNotesModal.close();
       disposeDevViewsRef();
@@ -482,6 +530,7 @@ function bootstrap(): void {
     isActive: () =>
       activeView === 'title' &&
       !titleSettingsModal?.isOpen() &&
+      !accountModal.isOpen() &&
       !newAdventureConfirmModal.isOpen() &&
       !releaseNotesModal.isOpen(),
     onAction: (action) => {
@@ -522,6 +571,10 @@ function bootstrap(): void {
           void showWorldView(saved);
           return true;
         }
+        return true;
+      }
+      if (action === 'cuenta') {
+        accountModal.open();
         return true;
       }
       if (action === 'ajustes') {
