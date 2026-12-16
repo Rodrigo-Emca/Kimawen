@@ -4,6 +4,7 @@ import { getSharedDbPool } from './db/pool.js';
 import { sendPreflight } from './http/cors.js';
 import { sendError } from './http/responses.js';
 import { Router } from './http/router.js';
+import { registerAuthRoutes } from './modules/auth/auth.routes.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
 import { MemoryWorldRepository, PostgresWorldRepository } from './modules/world/world.repository.js';
 import { registerWorldRoutes } from './modules/world/world.routes.js';
@@ -17,9 +18,10 @@ function createDefaultWorldRepository(config) {
   return new MemoryWorldRepository(null);
 }
 
-export function buildRouter(config, { worldRepository } = {}) {
+export function buildRouter(config, { worldRepository, authVerifier } = {}) {
   const router = new Router();
   registerHealthRoutes(router, config);
+  registerAuthRoutes(router, config, { authVerifier });
 
   const repo = worldRepository ?? createDefaultWorldRepository(config);
   const worldService = new WorldService(repo);
@@ -31,7 +33,8 @@ export function buildRouter(config, { worldRepository } = {}) {
 export function createRequestHandler({
   config = loadConfig(),
   worldRepository,
-  router = buildRouter(config, { worldRepository }),
+  authVerifier,
+  router = buildRouter(config, { worldRepository, authVerifier }),
 } = {}) {
   return async (req, res) => {
     const method = req.method ?? 'GET';
@@ -60,7 +63,8 @@ export function createRequestHandler({
 export function createAppServer({
   config = loadConfig(),
   worldRepository,
-  router = buildRouter(config, { worldRepository }),
+  authVerifier,
+  router = buildRouter(config, { worldRepository, authVerifier }),
 } = {}) {
   return createServer(createRequestHandler({ config, router }));
 }

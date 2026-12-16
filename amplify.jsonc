@@ -5,5 +5,44 @@
     "build": "npm --prefix frontend run build && npx --yes @aws-amplifygen3/adapter-nodejs build --entrypoint backend/src/index.js --route /api --static-dir frontend/dist",
     "output_directory": ".amplify"
   },
-  "backend": {}
+  "backend": {
+    "auth": {
+      "appName": "Kimawen",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 8
+      },
+      "trustedOrigins": [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+      ],
+      "socialProviders": {
+        "google": {
+          "clientId": "194283637601-5is20cod5ob3e0m6mjhn4fd3ieqfir2c.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      }
+    }
+  },
+  "env": {
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "Kimawen",
+          "emailAndPassword": {
+            "enabled": true,
+            "requireEmailVerification": true,
+            "minPasswordLength": 8
+          },
+          "socialProviders": {
+            "google": {
+              "clientId": "194283637601-5is20cod5ob3e0m6mjhn4fd3ieqfir2c.apps.googleusercontent.com",
+              "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+            }
+          }
+        }
+      }
+    }
+  }
 }

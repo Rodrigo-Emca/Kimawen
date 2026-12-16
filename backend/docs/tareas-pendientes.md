@@ -8,8 +8,8 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 | :-: | :--- | :---: | :---: | :--- |
 | T-001 | Definir arquitectura modular por capas y sistema de seguimiento en `docs/` | Alta | `#002` | Completada (03/12/2026) |
 | T-002 | Crear módulo `src/db/` con pool PostgreSQL (`pg`) y soporte de `DB_SCHEMA` | Alta | `#008` | Completada (08/12/2026) |
-| T-003 | Definir migraciones SQL iniciales (`players` y `saves`) en `supabase/migrations/` | Alta | Pendiente | Pendiente |
-| T-004 | Implementar middleware de verificación de JWT de Supabase Auth (`src/modules/auth/`) | Alta | Pendiente | Pendiente |
+| T-003 | Definir migraciones SQL iniciales (`players` y `saves`) en `migrations/` con RLS | Alta | `#014` | Parcial (`players` creada el 16/12/2026 · `saves` pendiente) |
+| T-004 | Implementar middleware de verificación de sesión/JWT Amplify Gen 3 (`src/modules/auth/` + `GET /api/me`) | Alta | `#014` | Completada (16/12/2026) |
 | T-005 | Implementar endpoints de guardado y sincronización (`GET/PUT /api/saves`) con `saveVersion` | Alta | Pendiente | Pendiente |
 | T-006 | Preparar módulo inicial de misiones y progreso del Libro de Tareas (`src/modules/quests/`) | Media | Pendiente | Pendiente |
 | T-007 | Implementar unicidad global de nombres de personaje (`GET /api/characters/check-name` + índice `UNIQUE (lower(name))`) | Alta | `#006` | Pendiente *(depende de T-003)* |
@@ -37,21 +37,21 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 
 ---
 
-### T-003 - Definir migraciones SQL iniciales (`players` y `saves`) en `supabase/migrations/`
+### T-003 - Definir migraciones SQL iniciales (`players` y `saves`) en `migrations/` con RLS
 - **Prioridad:** Alta
-- **Rama:** Por asignar
-- **Estado:** Pendiente
+- **Rama:** `014-feature-auth-email-y-google` (parcial)
+- **Estado:** Parcial el 16/12/2026 — `migrations/20261216150000_players_auth.sql` creada con `public.players`, `auth.uid()` (`text`), `GRANT` mínimos por columna y políticas RLS; pendiente tabla `public.saves` junto con `T-005`.
 - **Descripción:** Escribir migraciones SQL idempotentes con RLS habilitado para perfiles de jugador y partidas guardadas (`save_version`, `updated_at`, `payload jsonb`).
-- **Criterio de cierre:** Migración aplicada y validada primero en schema `dev` sin afectar `public`.
+- **Criterio de cierre:** Migraciones aplicadas y validadas en Amplify Gen 3 (`preview` y luego `production`).
 
 ---
 
-### T-004 - Implementar middleware de verificación de JWT de Supabase Auth (`src/modules/auth/`)
+### T-004 - Implementar middleware de verificación de sesión/JWT Amplify Gen 3 (`src/modules/auth/`)
 - **Prioridad:** Alta
-- **Rama:** Por asignar
-- **Estado:** Pendiente
-- **Descripción:** Validar tokens Bearer emitidos por Supabase Auth (Google / Email) antes de acceder a rutas privadas de jugador o guardado.
-- **Criterio de cierre:** Tests unitarios cubriendo token válido, ausente, malformado y expirado (`401 Unauthorized`).
+- **Rama:** `014-feature-auth-email-y-google`
+- **Estado:** Completada el 16/12/2026 (`16/16` tests en verde)
+- **Descripción:** Implementado `src/modules/auth/auth.middleware.js` (`createAmplifyAuthVerifier`, `requireAuth`) con `@aws-amplifygen3/auth-js/server` y `src/modules/auth/auth.routes.js` (`GET /api/auth/status` y `GET /api/me`).
+- **Criterio de cierre:** Tests unitarios en `tests/auth.test.js` cubriendo sesión válida (`200`), credenciales ausentes/inválidas (`401`) y entorno sin auth configurado (`503`).
 
 ---
 

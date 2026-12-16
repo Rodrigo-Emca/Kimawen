@@ -1,0 +1,376 @@
+/* Modal de Cuenta · Google / Email (estilo cálido Soft Pixel Art de Kimawen) */
+.kimawen-account-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(14, 10, 19, 0.76);
+  backdrop-filter: blur(6px);
+}
+
+.kimawen-account-card {
+  position: relative;
+  width: min(460px, 94vw);
+  max-height: min(94vh, 800px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(124, 232, 255, 0.12), transparent 52%),
+    linear-gradient(180deg, rgba(50, 34, 30, 0.97) 0%, rgba(28, 20, 26, 0.99) 100%);
+  border: 2px solid rgba(243, 199, 132, 0.56);
+  box-shadow:
+    inset 0 0 0 1px rgba(250, 241, 223, 0.14),
+    0 24px 60px rgba(8, 5, 10, 0.72);
+  color: var(--parchment);
+  overflow: hidden;
+}
+
+.kimawen-account-corner {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--honey-gold);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.kimawen-account-corner.corner-tl { top: 6px; left: 6px; }
+.kimawen-account-corner.corner-tr { top: 6px; right: 6px; }
+.kimawen-account-corner.corner-bl { bottom: 6px; left: 6px; }
+.kimawen-account-corner.corner-br { bottom: 6px; right: 6px; }
+
+.kimawen-account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px 11px;
+  border-bottom: 1px solid rgba(243, 199, 132, 0.22);
+}
+
+.kimawen-account-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kimawen-account-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(243, 199, 132, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.kimawen-account-eyebrow {
+  display: block;
+  font-family: var(--font-pixel-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--lantern-warm);
+}
+
+.kimawen-account-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  color: var(--parchment);
+}
+
+.kimawen-account-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(243, 199, 132, 0.36);
+  background: rgba(250, 241, 223, 0.08);
+  color: var(--parchment);
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimawen-account-close:hover {
+  border-color: var(--lantern-warm);
+  background: rgba(232, 168, 90, 0.22);
+}
+
+.kimawen-account-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 13px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(243, 199, 132, 0.35) transparent;
+}
+
+.kimawen-account-guest-hint {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(24, 16, 22, 0.56);
+  border: 1px solid rgba(243, 199, 132, 0.2);
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: #dfd2bc;
+}
+
+.kimawen-account-notice {
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.kimawen-account-notice.is-error {
+  background: rgba(182, 58, 58, 0.2);
+  border: 1px solid rgba(242, 128, 128, 0.52);
+  color: #ffd6d6;
+}
+
+.kimawen-account-notice.is-success {
+  background: rgba(74, 138, 86, 0.22);
+  border: 1px solid rgba(148, 224, 158, 0.52);
+  color: #dffbe2;
+}
+
+.kimawen-account-notice.is-info {
+  background: rgba(74, 158, 198, 0.18);
+  border: 1px solid rgba(124, 232, 255, 0.45);
+  color: #ddf8ff;
+}
+
+.kimawen-account-google-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: linear-gradient(180deg, #fffdf8 0%, #f1e9dc 100%);
+  color: #241b16;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 140ms ease;
+}
+
+.kimawen-account-google-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
+}
+
+.kimawen-account-google-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kimawen-account-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: #baa890;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.kimawen-account-divider::before,
+.kimawen-account-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(243, 199, 132, 0.2);
+}
+
+.kimawen-account-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kimawen-account-tab {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(243, 199, 132, 0.24);
+  background: rgba(24, 16, 20, 0.5);
+  color: #d6c8b2;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kimawen-account-tab.is-active {
+  background: rgba(242, 199, 104, 0.22);
+  border-color: rgba(242, 199, 104, 0.72);
+  color: #fff6e2;
+}
+
+.kimawen-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.kimawen-account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: #e4d7c1;
+}
+
+.kimawen-account-field input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(243, 199, 132, 0.28);
+  background: rgba(18, 12, 18, 0.72);
+  color: #faf2e3;
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.kimawen-account-field input:focus {
+  border-color: var(--lantern-warm);
+  box-shadow: 0 0 0 2px rgba(242, 199, 104, 0.2);
+}
+
+.kimawen-account-submit {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(242, 199, 104, 0.7);
+  background: linear-gradient(180deg, rgba(232, 168, 90, 0.34) 0%, rgba(168, 108, 48, 0.38) 100%);
+  color: #fff8ea;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimawen-account-submit:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(242, 199, 104, 0.44) 0%, rgba(186, 122, 56, 0.46) 100%);
+}
+
+.kimawen-account-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kimawen-account-secondary-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(243, 199, 132, 0.32);
+  background: rgba(250, 241, 223, 0.07);
+  color: var(--parchment);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kimawen-account-secondary-btn:hover:not(:disabled) {
+  background: rgba(243, 199, 132, 0.16);
+}
+
+.kimawen-account-danger-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 128, 128, 0.45);
+  background: rgba(182, 58, 58, 0.18);
+  color: #ffd8d8;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kimawen-account-danger-btn:hover:not(:disabled) {
+  background: rgba(182, 58, 58, 0.3);
+}
+
+.kimawen-account-profile-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(22, 15, 22, 0.64);
+  border: 1px solid rgba(124, 232, 255, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kimawen-account-profile-name {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #fff6e2;
+}
+
+.kimawen-account-profile-email {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #cbbba5;
+  word-break: break-word;
+}
+
+.kimawen-account-badge {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.kimawen-account-badge.is-verified {
+  background: rgba(74, 152, 92, 0.24);
+  border: 1px solid rgba(148, 224, 158, 0.5);
+  color: #d9f9dd;
+}
+
+.kimawen-account-badge.is-pending {
+  background: rgba(232, 168, 90, 0.2);
+  border: 1px solid rgba(242, 199, 104, 0.5);
+  color: #ffe5b3;
+}
+
+.kimawen-account-footer {
+  padding: 12px 20px 14px;
+  border-top: 1px solid rgba(243, 199, 132, 0.2);
+  font-size: 0.79rem;
+  color: #b7a58d;
+  text-align: center;
+}
+
+.kimawen-account-footer a {
+  color: var(--lantern-warm);
+  text-decoration: underline;
+}
+
+.menu-btn-account-chip {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(124, 232, 255, 0.16);
+  border: 1px solid rgba(124, 232, 255, 0.45);
+  color: #d8f8ff;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
