@@ -24,13 +24,15 @@ Configurar el bloque `backend.auth` nativo de **AWS Amplify Gen 3** para autenti
 - Instalado `@aws-amplifygen3/auth-js` en `backend/package.json`.
 - Extendido `backend/src/config/index.js` con `config.amplifyAuth` (`AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY`).
 - Creado `backend/src/modules/auth/auth.middleware.js` (`createAmplifyAuthVerifier`, `requireAuth`, `extractBearerToken`, `normalizeAuthUser`) utilizando `createServerAuth` de `@aws-amplifygen3/auth-js/server` para cookies de sesión y validación contra `/auth/get-session` para tokens Bearer.
+- Creado `backend/src/modules/auth/auth.service.js` (`createAmplifyAccountDeleter`, `isValidDeleteConfirmation`) que borra las filas del jugador en PostgreSQL (`player_world_discovery`, `players`) y elimina definitivamente el usuario, sesiones y cuentas vinculadas vía `createServerAdmin(...).deleteUser({ userId })`.
 - Creado `backend/src/modules/auth/auth.routes.js`:
   - `GET /api/auth/status` (estado público sin exponer claves ni URLs internas).
   - `GET /api/me` (protegido con `requireAuth`, devuelve `200` con el usuario autenticado o `401`/`503`).
+  - `DELETE /api/me` (protegido con `requireAuth`, exige confirmación `ELIMINAR`, elimina datos del jugador y cuenta en Amplify Auth).
 - Registrado el módulo en `backend/src/app.js` y agregado a `npm --prefix backend run check`.
 
 ---
 
 ## 3. Validación
 - `npm --prefix backend run check`: exit `0`.
-- `npm --prefix backend test`: **16/16 pruebas en verde** (incluyendo 6 nuevos tests en `backend/tests/auth.test.js`).
+- `npm --prefix backend test`: **18/18 pruebas en verde** (incluyendo 8 tests en `backend/tests/auth.test.js`).

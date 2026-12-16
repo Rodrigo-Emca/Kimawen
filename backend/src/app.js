@@ -18,10 +18,11 @@ function createDefaultWorldRepository(config) {
   return new MemoryWorldRepository(null);
 }
 
-export function buildRouter(config, { worldRepository, authVerifier } = {}) {
+export function buildRouter(config, { worldRepository, authVerifier, accountDeleter } = {}) {
   const router = new Router();
+  const dbPool = getSharedDbPool(config);
   registerHealthRoutes(router, config);
-  registerAuthRoutes(router, config, { authVerifier });
+  registerAuthRoutes(router, config, { authVerifier, accountDeleter, dbPool });
 
   const repo = worldRepository ?? createDefaultWorldRepository(config);
   const worldService = new WorldService(repo);
@@ -34,7 +35,8 @@ export function createRequestHandler({
   config = loadConfig(),
   worldRepository,
   authVerifier,
-  router = buildRouter(config, { worldRepository, authVerifier }),
+  accountDeleter,
+  router = buildRouter(config, { worldRepository, authVerifier, accountDeleter }),
 } = {}) {
   return async (req, res) => {
     const method = req.method ?? 'GET';
@@ -64,7 +66,8 @@ export function createAppServer({
   config = loadConfig(),
   worldRepository,
   authVerifier,
-  router = buildRouter(config, { worldRepository, authVerifier }),
+  accountDeleter,
+  router = buildRouter(config, { worldRepository, authVerifier, accountDeleter }),
 } = {}) {
   return createServer(createRequestHandler({ config, router }));
 }

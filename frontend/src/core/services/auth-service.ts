@@ -109,6 +109,7 @@ export interface KimawenAuthServiceOptions {
   publishableKey?: string;
   clientFactory?: (url: string, key: string) => AuthClientLike;
   getOrigin?: () => string;
+  fetchImpl?: typeof fetch;
 }
 
 const DEFAULT_ERROR_MESSAGE = 'No pudimos completar la operación de cuenta. Intentá nuevamente.';
@@ -252,6 +253,7 @@ export class KimawenAuthService {
   private readonly publishableKey: string;
   private readonly clientFactory: (url: string, key: string) => AuthClientLike;
   private readonly getOrigin: () => string;
+  private readonly fetchImpl: typeof fetch;
 
   private client: AuthClientLike | null = null;
   private state: AuthState;
@@ -268,6 +270,7 @@ export class KimawenAuthService {
     this.getOrigin =
       options.getOrigin ??
       (() => (typeof window !== 'undefined' ? window.location.origin : ''));
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
 
     this.state = {
       status: this.isConfigured() ? 'loading' : 'unavailable',
@@ -624,6 +627,83 @@ export class KimawenAuthService {
       ok: true,
       message: 'Cerraste sesión. Seguís pudiendo jugar como invitado local.',
     };
+  }
+
+  public async deleteAccount(confirmation: string): Promise<AuthActionResult> {
+    const cleanConfirmation = confirmation.trim().toUpperCase();
+    if (cleanConfirmation !== 'ELIMINAR') {
+      return {
+        ok: false,
+        code: 'CONFIRMATION_REQUIRED',
+        message: 'Debés escribir ELIMINAR para confirmar el borrado definitivo de tu cuenta.',
+      };
+    }
+
+    const client = this.ensureClient();
+    if (!client) {
+      return {
+        ok: false,
+        code: 'AUTH_UNAVAILABLE',
+        message: 'La eliminación de cuentas requiere conexión con el backend de AWS Amplify.',
+      };
+    }
+
+    let accessToken = this.state.accessToken;
+    try {
+      const { data } = await client.auth.getSession();
+      if (data?.session?.access_token) {
+        accessToken = data.session.access_token;
+      }
+    } catch {
+      // Continuar con la cookie de sesión / token actual
+    }
+
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
+      const response = await this.fetchImpl('/api/me', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({ confirmation: cleanConfirmation }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        return {
+          ok: false,
+          code: `HTTP_${response.status}`,
+          message:
+            payload.error?.trim() ||
+            payload.message?.trim() ||
+            'No pudimos eliminar tu cuenta en este momento. Intentá nuevamente.',
+        };
+      }
+
+      await client.auth.signOut().catch(() => {});
+      this.setState({ status: 'guest', user: null, accessToken: null });
+      return {
+        ok: true,
+        message:
+          payload.message?.trim() ||
+          'Tu cuenta de Kimawen y todos tus datos asociados fueron eliminados definitivamente.',
+      };
+    } catch {
+      return {
+        ok: false,
+        code: 'NETWORK_ERROR',
+        message: 'No pudimos conectar con el servidor para eliminar tu cuenta. Intentá nuevamente.',
+      };
+    }
   }
 }
 

@@ -214,4 +214,61 @@ describe('KimawenAuthService y utilidades de autenticación', () => {
       newPassword: 'NewPassword123!',
     });
   });
+
+  it('exige escribir ELIMINAR y borra la cuenta vía DELETE /api/me volviendo a modo invitado', async () => {
+    const mockClient = createMockAuthClient({
+      getSession: vi.fn(async () => ({
+        data: {
+          session: {
+            access_token: 'jwt-del',
+            user: {
+              id: 'usr-9',
+              email: 'test@kimawen.app',
+              name: 'Viajero',
+              emailVerified: true,
+            },
+          },
+        },
+        error: null,
+      })),
+    });
+
+    const mockFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          deleted: true,
+          message: 'Cuenta eliminada definitivamente.',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const service = new KimawenAuthService({
+      backendUrl: 'https://kimawen.backend.amplify.app',
+      publishableKey: 'hpk_test',
+      clientFactory: () => mockClient,
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    await service.initialize();
+    expect(service.getState().status).toBe('authenticated');
+
+    const bad = await service.deleteAccount('otra-cosa');
+    expect(bad.ok).toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    const deleted = await service.deleteAccount(' eliminar ');
+    expect(deleted.ok).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/me',
+      expect.objectContaining({
+        method: 'DELETE',
+        credentials: 'same-origin',
+      })
+    );
+    expect(mockClient.auth.signOut).toHaveBeenCalled();
+    expect(service.getState().status).toBe('guest');
+    expect(service.getState().user).toBeNull();
+  });
 });
