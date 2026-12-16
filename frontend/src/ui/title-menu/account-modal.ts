@@ -1,5 +1,7 @@
 import '../../styles/account-modal.css';
+import type { LegalDocId } from '../../config/legal-documents';
 import type { AuthState, KimawenAuthService } from '../../core/services/auth-service';
+import { LegalDocumentModal } from './legal-document-modal';
 
 export type AccountModalTab = 'sign-in' | 'sign-up' | 'forgot' | 'reset';
 
@@ -40,6 +42,7 @@ export class AccountModal {
   private readonly onAccountDeleted?: () => void;
 
   private backdropEl: HTMLDivElement | null = null;
+  private readonly legalModal = new LegalDocumentModal();
   private unsubscribeAuth: (() => void) | null = null;
   private authState: AuthState;
   private opened = false;
@@ -108,6 +111,7 @@ export class AccountModal {
   public close(): void {
     if (!this.opened) return;
     this.opened = false;
+    this.legalModal.close();
     window.removeEventListener('keydown', this.handleKeyDown);
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
@@ -117,6 +121,7 @@ export class AccountModal {
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
+      if (this.legalModal.isOpen()) return;
       event.preventDefault();
       this.close();
     }
@@ -490,9 +495,9 @@ export class AccountModal {
 
         <footer class="kimawen-account-footer">
           Al crear una cuenta o iniciar sesión aceptás las
-          <a href="./terminos.html" target="_blank" rel="noopener">Condiciones del Servicio</a>
+          <a href="./terminos.html" data-account-legal="terminos" target="_blank" rel="noopener">Condiciones del Servicio</a>
           y la
-          <a href="./privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.
+          <a href="./privacidad.html" data-account-legal="privacidad" target="_blank" rel="noopener">Política de Privacidad</a>.
         </footer>
       </div>
     `;
@@ -506,6 +511,18 @@ export class AccountModal {
     this.backdropEl
       .querySelector<HTMLButtonElement>('[data-account-action="close"]')
       ?.addEventListener('click', () => this.close());
+
+    this.backdropEl.querySelectorAll<HTMLAnchorElement>('[data-account-legal]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+          return;
+        }
+        const docId = link.dataset.accountLegal as LegalDocId | undefined;
+        if (!docId) return;
+        event.preventDefault();
+        this.legalModal.open(docId);
+      });
+    });
 
     this.backdropEl.querySelectorAll<HTMLButtonElement>('[data-account-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
