@@ -27,7 +27,7 @@ function formatSavedDate(iso: string): string {
 
 /**
  * Pantalla previa al Editor 3D (Modo Desarrollador):
- * lista los mapas `.json` guardados en `Kymos-Frontend/public/maps/`,
+ * lista los mapas `.json` guardados en `frontend/public/maps/`,
  * permite crear nuevos mapas, importar `.json` o abrir la parcela demo.
  */
 export class DevLauncherView {
@@ -124,7 +124,7 @@ export class DevLauncherView {
               type="button"
               class="dev-hud-btn dev-hud-btn-back"
               data-launcher-exit
-              title="Volver al menú principal de Kymos"
+              title="Volver al menú principal de Kimawen"
             >
               <span aria-hidden="true">←</span>
               <span>Menú</span>
@@ -172,10 +172,10 @@ export class DevLauncherView {
               type="button"
               class="dev-hud-btn dev-btn-accent"
               data-launcher-world
-              title="Explorar el Mapa Mundi, editar nombres de continentes/regiones/pueblos, estados de lanzamiento y planos Watabou"
+              title="Abrir el Editor del Mapamundi Editable (costas, biomas, sellos, regiones, caminos, bloqueos y eventos)"
             >
               <span aria-hidden="true">🌍</span>
-              <span>Mundo y Regiones</span>
+              <span>Mundo</span>
             </button>
           </div>
 

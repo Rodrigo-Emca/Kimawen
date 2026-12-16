@@ -3,7 +3,7 @@
 ## 1. Estructura de Carpetas Oficial
 
 ```text
-Kymos-Frontend/
+frontend/
 ├── public/assets/library/
 │   ├── terrenos/          # Tiles opacos 256×256 (sin transparencia)
 │   ├── arboles/           # Props billboard 256×256 PNG transparente (anclaje inferior)
@@ -60,5 +60,5 @@ Cada recurso nuevo debe registrar todos estos campos:
 Antes de dar por terminado un recurso nuevo:
 - [ ] **Inspección visual directa (`read_file`):** el PNG no tiene halo magenta, no tiene cortes accidentales y respeta el estilo Soft Pixel Art / HD-2D (no cartón, no Paint, no voxel).
 - [ ] **Prueba sobre pasto:** se ve integrado de forma natural en `http://localhost:5173/concepts/library.html` con la opción **"Previsualizar objetos sobre pasto"**.
-- [ ] **Integridad automatizada:** ejecutar `npm --prefix Kymos-Frontend test` confirmando que `tests/asset-library.test.ts` pasa sin errores (ID único, categoría válida, archivo existente y > 500 bytes).
-- [ ] **Compilación limpia:** ejecutar `npm --prefix Kymos-Frontend run build`.
+- [ ] **Integridad automatizada:** ejecutar `npm --prefix frontend test` confirmando que `tests/asset-library.test.ts` pasa sin errores (ID único, categoría válida, archivo existente y > 500 bytes).
+- [ ] **Compilación limpia:** ejecutar `npm --prefix frontend run build`.

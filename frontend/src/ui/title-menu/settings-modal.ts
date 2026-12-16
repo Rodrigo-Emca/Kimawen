@@ -53,10 +53,10 @@ export class TitleSettingsModal {
     this.opened = true;
 
     const backdrop = document.createElement('div');
-    backdrop.className = 'kymos-settings-backdrop';
+    backdrop.className = 'kimawen-settings-backdrop';
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-label', 'Ajustes de Kymos');
+    backdrop.setAttribute('aria-label', 'Ajustes de Kimawen');
 
     const audio = this.audioStore.getSettings();
     const camera = this.cameraStore.getSettings();
@@ -67,18 +67,18 @@ export class TitleSettingsModal {
     const devSectionHtml =
       import.meta.env.DEV && this.onOpenDevMode
         ? `
-        <section class="kymos-settings-section kymos-settings-dev-box">
-          <div class="kymos-settings-section-head">
+        <section class="kimawen-settings-section kimawen-settings-dev-box">
+          <div class="kimawen-settings-section-head">
             <h3>🛠 Modo Desarrollador</h3>
-            <span class="kymos-settings-dev-badge">Solo local DEV</span>
+            <span class="kimawen-settings-dev-badge">Solo local DEV</span>
           </div>
-          <p class="kymos-settings-note">
+          <p class="kimawen-settings-note">
             Herramientas internas para editar Mapas, Personajes, Test del Viajero y el Atlas del Mundo.
             Excluido automáticamente de <code>develop</code>, <code>main</code> y compilaciones de Producción.
           </p>
           <button
             type="button"
-            class="kymos-settings-btn kymos-settings-btn-dev"
+            class="kimawen-settings-btn kimawen-settings-btn-dev"
             data-settings-action="open-dev-mode"
           >
             <span>🛠</span>
@@ -89,37 +89,37 @@ export class TitleSettingsModal {
       : '';
 
     backdrop.innerHTML = `
-      <div class="kymos-settings-card">
-        <span class="kymos-settings-corner corner-tl" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-tr" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-bl" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-br" aria-hidden="true"></span>
+      <div class="kimawen-settings-card">
+        <span class="kimawen-settings-corner corner-tl" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-tr" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-bl" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-br" aria-hidden="true"></span>
 
-        <header class="kymos-settings-header">
+        <header class="kimawen-settings-header">
           <div>
-            <span class="kymos-settings-eyebrow">KYMOS · PREFERENCIAS</span>
-            <h2 class="kymos-settings-title">⚙ Ajustes</h2>
+            <span class="kimawen-settings-eyebrow">KIMAWEN · PREFERENCIAS</span>
+            <h2 class="kimawen-settings-title">⚙ Ajustes</h2>
           </div>
           <button
             type="button"
-            class="kymos-settings-close"
+            class="kimawen-settings-close"
             data-settings-action="close"
             title="Cerrar Ajustes (Esc)"
             aria-label="Cerrar Ajustes"
           >✕</button>
         </header>
 
-        <div class="kymos-settings-body">
-          <section class="kymos-settings-section">
-            <div class="kymos-settings-section-head">
+        <div class="kimawen-settings-body">
+          <section class="kimawen-settings-section">
+            <div class="kimawen-settings-section-head">
               <h3>🔊 Audio</h3>
-              <button type="button" class="kymos-settings-mini-btn" data-settings-action="reset-audio">
+              <button type="button" class="kimawen-settings-mini-btn" data-settings-action="reset-audio">
                 Restaurar
               </button>
             </div>
 
-            <label class="kymos-settings-slider-row">
-              <div class="kymos-settings-slider-top">
+            <label class="kimawen-settings-slider-row">
+              <div class="kimawen-settings-slider-top">
                 <span>Volumen de música</span>
                 <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
               </div>
@@ -133,8 +133,8 @@ export class TitleSettingsModal {
               />
             </label>
 
-            <label class="kymos-settings-slider-row">
-              <div class="kymos-settings-slider-top">
+            <label class="kimawen-settings-slider-row">
+              <div class="kimawen-settings-slider-top">
                 <span>Volumen de efectos (SFX)</span>
                 <strong data-settings-audio-value="sfx">${Math.round(audio.sfxVolume * 100)}%</strong>
               </div>
@@ -149,16 +149,16 @@ export class TitleSettingsModal {
             </label>
           </section>
 
-          <section class="kymos-settings-section">
-            <div class="kymos-settings-section-head">
+          <section class="kimawen-settings-section">
+            <div class="kimawen-settings-section-head">
               <h3>🎥 Cámara y HUD</h3>
-              <button type="button" class="kymos-settings-mini-btn" data-settings-action="reset-camera">
+              <button type="button" class="kimawen-settings-mini-btn" data-settings-action="reset-camera">
                 Restaurar
               </button>
             </div>
 
-            <label class="kymos-settings-slider-row">
-              <div class="kymos-settings-slider-top">
+            <label class="kimawen-settings-slider-row">
+              <div class="kimawen-settings-slider-top">
                 <span>Velocidad de rotación (Q/E y rueda)</span>
                 <strong data-settings-cam-value="rotation">${camera.rotationSpeed.toFixed(1)}×</strong>
               </div>
@@ -172,8 +172,8 @@ export class TitleSettingsModal {
               />
             </label>
 
-            <label class="kymos-settings-slider-row">
-              <div class="kymos-settings-slider-top">
+            <label class="kimawen-settings-slider-row">
+              <div class="kimawen-settings-slider-top">
                 <span>Movimiento de cámara (clic derecho)</span>
                 <strong data-settings-cam-value="pan">${camera.panSpeed.toFixed(1)}×</strong>
               </div>
@@ -187,8 +187,8 @@ export class TitleSettingsModal {
               />
             </label>
 
-            <label class="kymos-settings-slider-row">
-              <div class="kymos-settings-slider-top">
+            <label class="kimawen-settings-slider-row">
+              <div class="kimawen-settings-slider-top">
                 <span>Velocidad de zoom</span>
                 <strong data-settings-cam-value="zoom">${camera.zoomSpeed.toFixed(1)}×</strong>
               </div>
@@ -202,7 +202,7 @@ export class TitleSettingsModal {
               />
             </label>
 
-            <label class="kymos-settings-toggle">
+            <label class="kimawen-settings-toggle">
               <input
                 type="checkbox"
                 data-settings-nameplate
@@ -215,14 +215,14 @@ export class TitleSettingsModal {
           ${
             fsSupported
               ? `
-            <section class="kymos-settings-section">
-              <div class="kymos-settings-section-head">
+            <section class="kimawen-settings-section">
+              <div class="kimawen-settings-section-head">
                 <h3>🖥 Pantalla</h3>
-                <span class="kymos-settings-hint">Atajo: <kbd>F</kbd></span>
+                <span class="kimawen-settings-hint">Atajo: <kbd>F</kbd></span>
               </div>
               <button
                 type="button"
-                class="kymos-settings-btn"
+                class="kimawen-settings-btn"
                 data-settings-action="toggle-fullscreen"
               >
                 <span aria-hidden="true">⛶</span>
@@ -238,10 +238,10 @@ export class TitleSettingsModal {
           ${devSectionHtml}
         </div>
 
-        <footer class="kymos-settings-footer">
+        <footer class="kimawen-settings-footer">
           <button
             type="button"
-            class="kymos-settings-btn kymos-settings-btn-primary"
+            class="kimawen-settings-btn kimawen-settings-btn-primary"
             data-settings-action="close"
           >
             ✦ Listo

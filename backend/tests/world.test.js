@@ -7,7 +7,7 @@ import { computeTravelQuote } from '../src/modules/world/world.travel.js';
 
 function createFixtureAtlas() {
   return {
-    schemaVersion: 'kymos-world-atlas-v1',
+    schemaVersion: 'kimawen-world-atlas-v1',
     updatedAt: '2026-12-08T00:00:00.000Z',
     world: {
       name: 'Mundo de Prueba',

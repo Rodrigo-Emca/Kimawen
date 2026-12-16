@@ -2,7 +2,8 @@ import type { AudioSettings, StorageLike } from '../types';
 
 export type { AudioSettings, StorageLike };
 
-const AUDIO_SETTINGS_STORAGE_KEY = 'kymos_audio_settings';
+const AUDIO_SETTINGS_STORAGE_KEY = 'kimawen_audio_settings';
+const LEGACY_AUDIO_SETTINGS_STORAGE_KEY = 'kymos_audio_settings';
 
 export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   sfxVolume: 0.7,
@@ -57,7 +58,9 @@ export class AudioSettingsStore {
     }
 
     try {
-      const raw = this.storage.getItem(AUDIO_SETTINGS_STORAGE_KEY);
+      const raw =
+        this.storage.getItem(AUDIO_SETTINGS_STORAGE_KEY) ??
+        this.storage.getItem(LEGACY_AUDIO_SETTINGS_STORAGE_KEY);
       if (!raw) return { ...DEFAULT_AUDIO_SETTINGS };
 
       const parsed: unknown = JSON.parse(raw);

@@ -9,7 +9,7 @@ description: >-
 
 # Skill: Crear Documentación y Seguimiento del Proyecto
 
-Esta skill estandariza cómo documentamos cada hito de **Kymos** y cómo mantenemos actualizados los registros de **tareas pendientes**, **bugs/errores**, **mejoras/deuda técnica** y **arquitectura modular** en `Kymos-Frontend/docs/` y `Kymos-Backend/docs/`.
+Esta skill estandariza cómo documentamos cada hito de **Kimawen** y cómo mantenemos actualizados los registros de **tareas pendientes**, **bugs/errores**, **mejoras/deuda técnica** y **arquitectura modular** en `frontend/docs/` y `backend/docs/`.
 
 ## Mapa de Archivos en `docs/` (de cada repositorio)
 

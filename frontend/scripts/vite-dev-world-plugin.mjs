@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const API_PREFIX = '/__dev/world';
-const EXPECTED_SCHEMA = 'kymos-world-atlas-v1';
+const EXPECTED_SCHEMA = 'kimawen-world-atlas-v1';
+const ACCEPTED_SCHEMAS = new Set([EXPECTED_SCHEMA, 'kymos-world-atlas-v1']);
 
 function readJsonBody(req) {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -43,7 +44,7 @@ function validateAtlasPayload(atlas) {
   if (!atlas || typeof atlas !== 'object') {
     return 'El payload del atlas es inválido.';
   }
-  if (atlas.schemaVersion !== EXPECTED_SCHEMA) {
+  if (!ACCEPTED_SCHEMAS.has(atlas.schemaVersion)) {
     return `schemaVersion inválido (esperado "${EXPECTED_SCHEMA}").`;
   }
   if (!atlas.world || typeof atlas.world.name !== 'string' || !atlas.world.name.trim()) {
@@ -62,7 +63,7 @@ function validateAtlasPayload(atlas) {
  */
 export function createDevWorldPlugin(atlasFilePath) {
   return {
-    name: 'kymos-dev-world-fs',
+    name: 'kimawen-dev-world-fs',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url ?? '';

@@ -123,7 +123,7 @@ function validateQuizPayload(quiz) {
  */
 export function createDevQuizPlugin(quizFilePath) {
   return {
-    name: 'kymos-dev-quiz-fs',
+    name: 'kimawen-dev-quiz-fs',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url ?? '';

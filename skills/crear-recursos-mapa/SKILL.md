@@ -2,7 +2,7 @@
 name: crear-recursos-mapa
 description: >-
   Guía oficial de dirección de arte, paleta de colores, prompts y pipeline
-  técnico para crear y ampliar la Biblioteca de Recursos de mapas de Kymos
+  técnico para crear y ampliar la Biblioteca de Recursos de mapas de Kimawen
   (terrenos por tiles, árboles, plantas, piedras, maderas, muelles, cultivos y
   estructuras) manteniendo estrictamente el estilo aprobado Soft Pixel Art /
   HD-2D Isométrico 3/4. Usar esta skill cada vez que se diseñen, generen,
@@ -10,15 +10,15 @@ description: >-
   juego.
 ---
 
-# Skill: Crear Recursos para Mapas de Kymos (Estilo Soft Pixel Art / HD-2D)
+# Skill: Crear Recursos para Mapas de Kimawen (Estilo Soft Pixel Art / HD-2D)
 
-Esta skill garantiza que **todo recurso nuevo** agregado a la Biblioteca de Recursos (`Kymos-Frontend/public/assets/library/` y `Kymos-Frontend/src/assets/library/catalog.ts`) mantenga **100 % coherencia visual, técnica y temática** con la dirección de arte oficial de **Kymos**, evitando mezclas accidentales con otros estilos (cartón/maqueta, cartoon plano, voxel cúbico o trazos tipo Paint).
+Esta skill garantiza que **todo recurso nuevo** agregado a la Biblioteca de Recursos (`frontend/public/assets/library/` y `frontend/src/assets/library/catalog.ts`) mantenga **100 % coherencia visual, técnica y temática** con la dirección de arte oficial de **Kimawen**, evitando mezclas accidentales con otros estilos (cartón/maqueta, cartoon plano, voxel cúbico o trazos tipo Paint).
 
 ---
 
 ## 1. Identidad Visual Obligatoria (Biblia de Estilo)
 
-* **Estilo oficial:** **Soft Pixel Art / HD-2D** *(referencia maestra: `Kymos-Frontend/public/concepts/escenarios/01-soft-pixel-hd2d-isometrica.jpg` y los assets HD-2D en `public/assets/library/arboles/` y `piedras-madera/`)*.
+* **Estilo oficial:** **Soft Pixel Art / HD-2D** *(referencia maestra: `frontend/public/concepts/escenarios/01-soft-pixel-hd2d-isometrica.jpg` y los assets HD-2D en `public/assets/library/arboles/` y `piedras-madera/`)*.
 * **Cómo debe verse:**
   * Pixel art moderno de alta definición (*hi-bit*, pictórico y orgánico), inspirado en *Sea of Stars*, *Eastward* y *Octopath Traveler*.
   * **Siluetas suaves y orgánicas** con sombreado cálido por grupos de píxeles/pinceladas sutiles.
@@ -70,7 +70,7 @@ Dado que el motor del Editor y del juego usa **HD-2D Isométrico en Three.js** (
 ## 4. Flujo Paso a Paso para Crear y Agregar Nuevos Recursos
 
 1. **Definir temática y contrato antes de generar:**
-   * Elegir categoría existente en `Kymos-Frontend/src/assets/library/categories.ts` (`terrenos`, `arboles`, `plantas`, `piedras-madera`, `agua-muelles`, `estructuras`) o agregar una nueva categoría temática (ej. `talleres`, `cultivos`, `vehiculos`, `decoracion`).
+   * Elegir categoría existente en `frontend/src/assets/library/categories.ts` (`terrenos`, `arboles`, `plantas`, `piedras-madera`, `agua-muelles`, `estructuras`) o agregar una nueva categoría temática (ej. `talleres`, `cultivos`, `vehiculos`, `decoracion`).
    * Definir `id` en `kebab-case` (prefijo por tipo: `terrain-*`, `tree-*`, `plant-*`, `res-*`, `dock-*`, `struct-*`, `farm-*`), `footprint` en tiles (`1×1`, `2×1`, `2×2`, `3×2`, `4×3`), `walkable` y `heightTiles`.
 2. **Generar láminas con las plantillas oficiales:**
    * Usar **siempre** los prompts estandarizados de [resources/plantillas-prompts-hd2d.md](./resources/plantillas-prompts-hd2d.md).
@@ -80,10 +80,10 @@ Dado que el motor del Editor y del juego usa **HD-2D Isométrico en Three.js** (
    * Verificar visualmente con `read_file` que no haya estilos ajenos (cartón, Paint, voxel), texto, sombras proyectadas en el `#FF00FF` ni objetos tocándose entre sí.
 4. **Recortar, limpiar transparencia y normalizar tamaño:**
    * Seguir el pipeline técnico de [resources/pipeline-recorte-y-registro.md](./resources/pipeline-recorte-y-registro.md) (recorte 2×2 con inset para terrenos; flood-fill + despill `#FF00FF` + anclaje inferior centrado para props).
-   * Guardar el PNG final en `Kymos-Frontend/public/assets/library/<categoria>/<id>.png`.
+   * Guardar el PNG final en `frontend/public/assets/library/<categoria>/<id>.png`.
 5. **Inspección visual obligatoria de cada PNG final:**
    * Revisar con `read_file` los PNG recortados comprobando: bordes `#2b1e1b` nítidos, **cero halo rosado/magenta**, proporción natural y coherencia con `tree-pine-deep.png` y `struct-cabin-ruined.png`.
 6. **Registrar y validar automáticamente:**
-   * Añadir la entrada en `Kymos-Frontend/src/assets/library/catalog.ts` y actualizar el visor `Kymos-Frontend/public/concepts/library.html` si corresponde.
-   * Ejecutar `npm --prefix Kymos-Frontend test` (la suite `tests/asset-library.test.ts` verifica IDs únicos y existencia real de cada `.png` en `public/`).
+   * Añadir la entrada en `frontend/src/assets/library/catalog.ts` y actualizar el visor `frontend/public/concepts/library.html` si corresponde.
+   * Ejecutar `npm --prefix frontend test` (la suite `tests/asset-library.test.ts` verifica IDs únicos y existencia real de cada `.png` en `public/`).
    * Comprobar visualmente en `http://localhost:5173/concepts/library.html` activando **"Previsualizar objetos sobre pasto"**.

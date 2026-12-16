@@ -175,7 +175,7 @@ function buildAtlasFromAzgaarMap(rawText) {
       status: isStarter ? 'en_desarrollo' : 'planificada',
       releaseOrder: isStarter ? 1 : null,
       history: isStarter
-        ? 'Región inicial del viaje del protagonista. Aquí comenzará la exploración progresiva del mundo de Kymos.'
+        ? 'Región inicial del viaje del protagonista. Aquí comenzará la exploración progresiva del mundo de Kimawen.'
         : '',
       resources: isStarter ? ['Madera', 'Trigo', 'Agua dulce', 'Piedra'] : [],
       relevantData: isStarter ? 'Fase 1 · Zona de inicio sugerida.' : '',
@@ -337,10 +337,10 @@ function buildAtlasFromAzgaarMap(rawText) {
   ];
 
   return {
-    schemaVersion: 'kymos-world-atlas-v1',
+    schemaVersion: 'kimawen-world-atlas-v1',
     updatedAt: new Date().toISOString(),
     world: {
-      name: 'Mundo de Kymos (Pendiente de nombre)',
+      name: 'Mundo de Kimawen (Pendiente de nombre)',
       subtitle: 'Mapa mundi maestro (Escala 6) · Liberación progresiva región por región',
       history:
         'Un vasto mundo oceánico con seis grandes masas continentales, 35 regiones históricas y más de 100.000 km de rutas terrestres y marítimas.',

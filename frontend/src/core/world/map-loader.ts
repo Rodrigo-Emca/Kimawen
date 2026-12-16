@@ -65,7 +65,7 @@ export function sortPublishedMaps(entries: readonly PublishedMapEntry[]): Publis
 }
 
 /**
- * Lee el catálogo de mapas publicados en `public/maps/index.json` (`kymos-maps-index-v1`).
+ * Lee el catálogo de mapas publicados en `public/maps/index.json` (`kimawen-maps-index-v1`).
  */
 export async function fetchPublishedMapsIndex(
   options: Pick<LoadWorldMapOptions, 'baseUrl' | 'fetchImpl'> = {}
@@ -87,7 +87,7 @@ export async function fetchPublishedMapsIndex(
 }
 
 /**
- * Carga y valida un mapa oficial de Kymos (`kymos-map-v1`) desde `public/maps/` para el juego real.
+ * Carga y valida un mapa oficial de Kimawen (`kimawen-map-v1`) desde `public/maps/` para el juego real.
  * Si no hay mapas en disco o el archivo falla/es inválido, recurre automáticamente al mapa inicial
  * de respaldo (`createStarterValleyMap()`) sin bloquear el inicio de la aventura.
  */

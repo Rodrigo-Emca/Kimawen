@@ -254,8 +254,9 @@ export class WorldService {
   }
 
   async replaceAtlas(atlas) {
-    if (!atlas || typeof atlas !== 'object' || atlas.schemaVersion !== 'kymos-world-atlas-v1') {
-      throw httpError(400, 'Documento de Atlas inválido (schemaVersion esperado: kymos-world-atlas-v1).');
+    const validSchemas = new Set(['kimawen-world-atlas-v1', 'kymos-world-atlas-v1']);
+    if (!atlas || typeof atlas !== 'object' || !validSchemas.has(atlas.schemaVersion)) {
+      throw httpError(400, 'Documento de Atlas inválido (schemaVersion esperado: kimawen-world-atlas-v1).');
     }
     if (!atlas.world?.name?.trim()) {
       throw httpError(400, 'El mundo debe tener un nombre válido.');

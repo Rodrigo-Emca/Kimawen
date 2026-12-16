@@ -117,7 +117,7 @@ describe('MapLoader (T-013)', () => {
     addProp(customMap, 'struct-cabin-ruined', 6, 6);
 
     const indexJson = JSON.stringify({
-      formatVersion: 'kymos-maps-index-v1',
+      formatVersion: 'kimawen-maps-index-v1',
       updatedAt: customMap.updatedAt,
       maps: [
         {
@@ -151,7 +151,7 @@ describe('MapLoader (T-013)', () => {
       './maps/index.json': {
         status: 200,
         body: JSON.stringify({
-          formatVersion: 'kymos-maps-index-v1',
+          formatVersion: 'kimawen-maps-index-v1',
           updatedAt: '2026-12-06T00:00:00.000Z',
           maps: [
             {

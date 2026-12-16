@@ -13,10 +13,10 @@ description: >-
 
 Esta skill estandariza el empaquetado del videojuego web (Vite + TypeScript + HTML5 Canvas) en **dos distribuciones para Windows x64**:
 
-1. **`Kymos-Frontend/PC-PORTABLE/`**: contiene la subcarpeta versionada `Kymos v<version>/` con `Kymos.exe` y su runtime embebido (`resources/app/` sin `.asar`, para evitar bloqueos `EBUSY` en Windows). No requiere instalación; el usuario abre la carpeta y hace doble clic en el `.exe`.
-2. **`Kymos-Frontend/PC-INSTALADOR/`**: contiene el instalador clásico `Kymos Setup <version>.exe` (NSIS en español) que muestra el asistente paso a paso, permite elegir carpeta de instalación, crea acceso directo en el Escritorio y en el Menú Inicio, y registra el desinstalador en Windows.
+1. **`frontend/PC-PORTABLE/`**: contiene la subcarpeta versionada `Kimawen v<version>/` con `Kimawen.exe` y su runtime embebido (`resources/app/` sin `.asar`, para evitar bloqueos `EBUSY` en Windows). No requiere instalación; el usuario abre la carpeta y hace doble clic en el `.exe`.
+2. **`frontend/PC-INSTALADOR/`**: contiene el instalador clásico `Kimawen Setup <version>.exe` (NSIS en español) que muestra el asistente paso a paso, permite elegir carpeta de instalación, crea acceso directo en el Escritorio y en el Menú Inicio, y registra el desinstalador en Windows.
 
-> **Directorio de trabajo:** todos los comandos de esta skill se ejecutan dentro de **`Kymos-Frontend/`** (o usando `npm --prefix Kymos-Frontend ...`). Consulta también `Kymos-Frontend/docs/guia-plataformas-web-mobile-pc.md`.
+> **Directorio de trabajo:** todos los comandos de esta skill se ejecutan dentro de **`frontend/`** (o usando `npm --prefix frontend ...`). Consulta también `frontend/docs/guia-plataformas-web-mobile-pc.md`.
 
 ## Requisitos previos del proyecto
 
@@ -27,7 +27,7 @@ Esta skill estandariza el empaquetado del videojuego web (Vite + TypeScript + HT
 ## Pasos
 
 0. **Confirmar versión (skill `gestionar-versiones`)**
-   * Verificar `"version"` en `Kymos-Frontend/package.json`: `electron-builder.json` usa automáticamente `${version}` para nombrar `PC-INSTALADOR/Kymos Setup <version>.exe`. Si corresponde un nuevo release (`patch`/`minor`/`major`), aplicar primero la skill `gestionar-versiones`.
+   * Verificar `"version"` en `frontend/package.json`: `electron-builder.json` usa automáticamente `${version}` para nombrar `PC-INSTALADOR/Kimawen Setup <version>.exe`. Si corresponde un nuevo release (`patch`/`minor`/`major`), aplicar primero la skill `gestionar-versiones`.
 
 1. **Validar la lógica antes de empaquetar**
    * Ejecutar `npm test` y confirmar que todas las pruebas unitarias pasan.
@@ -43,8 +43,8 @@ Esta skill estandariza el empaquetado del videojuego web (Vite + TypeScript + HT
    * *Nota de entorno:* en Windows sandbox, `vite build` y las descargas/empaquetado de Electron/NSIS pueden requerir ejecución fuera del sandbox por permisos de red o borrado/creación de carpetas.
 
 4. **Verificar los artefactos generados**
-   * Comprobar que existe `Kymos-Frontend/PC-PORTABLE/Kymos v<version>/Kymos.exe` y `Kymos-Frontend/PC-PORTABLE/Kymos v<version>/resources/app/dist/index.html`.
-   * Comprobar que existe `Kymos-Frontend/PC-INSTALADOR/Kymos Setup <version>.exe`.
+   * Comprobar que existe `frontend/PC-PORTABLE/Kimawen v<version>/Kimawen.exe` y `frontend/PC-PORTABLE/Kimawen v<version>/resources/app/dist/index.html`.
+   * Comprobar que existe `frontend/PC-INSTALADOR/Kimawen Setup <version>.exe`.
    * Reportar al usuario ambas rutas, tamaños aproximados y recordar que las carpetas `PC-PORTABLE/` y `PC-INSTALADOR/` están ignoradas en `.gitignore`.
 
 ## Consideraciones de distribución

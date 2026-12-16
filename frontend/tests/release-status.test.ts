@@ -32,13 +32,13 @@ function createMemoryStorage(): StorageLike {
 describe('Versión automática desde package.json (B-006 / #04)', () => {
   it('sincroniza APP_VERSION directamente con package.json', () => {
     expect(APP_VERSION).toBe(packageJson.version);
-    expect(formatAppVersionLabel()).toBe(`Kymos · v${packageJson.version}`);
+    expect(formatAppVersionLabel()).toBe(`Kimawen · v${packageJson.version}`);
   });
 
   it('normaliza prefijos v/V al formatear la etiqueta', () => {
-    expect(formatAppVersionLabel('0.3.1')).toBe('Kymos · v0.3.1');
-    expect(formatAppVersionLabel('v1.0.0')).toBe('Kymos · v1.0.0');
-    expect(formatAppVersionLabel('  V0.2.5  ')).toBe('Kymos · v0.2.5');
+    expect(formatAppVersionLabel('0.3.1')).toBe('Kimawen · v0.3.1');
+    expect(formatAppVersionLabel('v1.0.0')).toBe('Kimawen · v1.0.0');
+    expect(formatAppVersionLabel('  V0.2.5  ')).toBe('Kimawen · v0.2.5');
   });
 });
 

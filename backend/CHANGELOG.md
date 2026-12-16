@@ -1,10 +1,20 @@
-# Changelog — Kymos Backend
+# Changelog — Kimawen Backend
 
 Todos los cambios relevantes de este repositorio se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
-> **Sincronización con Frontend:** este repositorio comparte prefijo `MAJOR.MINOR` con `Kymos-Frontend` (skill `gestionar-versiones` y `gestionar-repositorios`).
+> **Sincronización con Frontend:** este repositorio comparte prefijo `MAJOR.MINOR` con `Kimawen-Frontend` (skill `gestionar-versiones` y `gestionar-repositorios`).
 
 ## [Unreleased]
+
+## [0.2.2] - 2026-12-16
+
+> **Tipo de versión:** Mejora (`PATCH`) · Sincronizada con `Kimawen-Frontend v0.2.2`.
+
+### Agregado
+- **Configuración AWS Amplify Gen 3 full-stack y PostgreSQL 17 (`#013`):** soporte para despliegue full-stack con `@aws-amplifygen3/db-js`, adaptador Node.js y automatizaciones operativas (`iniciar-jornada`, `monitorear-aws`, tarea pre-release `T-010`).
+
+### Cambiado
+- **Rebranding completo de Kymos a Kimawen (`#013`, `docs/05 - Rebranding Completo de Kymos a Kimawen.md`):** nombre del paquete (`kimawen-backend`), respuestas del servicio (`GET /`, `GET /api/health`) y documentación actualizados a **Kimawen**.
 
 ## [0.2.1] - 2026-12-12
 

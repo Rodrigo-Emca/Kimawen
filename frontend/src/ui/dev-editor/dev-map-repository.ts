@@ -21,7 +21,7 @@ export type DiskSaveOutcome =
 
 /**
  * Repositorio de mapas del Modo Desarrollador:
- * guarda y lee directamente archivos `.json` físicos en `Kymos-Frontend/public/maps/`
+ * guarda y lee directamente archivos `.json` físicos en `frontend/public/maps/`
  * a través del middleware solo-dev de Vite (`/__dev/maps`), usando `localStorage`
  * como respaldo automático y para recordar el último mapa abierto.
  */

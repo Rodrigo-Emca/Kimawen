@@ -2,7 +2,8 @@ import type { StorageLike } from '../types';
 import type { CharacterGender, PlayerCharacterProfile } from './types';
 import { createPlayerCharacterProfile, getCharacterSpeciesById } from './catalog';
 
-const ACTIVE_CHARACTER_STORAGE_KEY = 'kymos_active_character_v1';
+const ACTIVE_CHARACTER_STORAGE_KEY = 'kimawen_active_character_v1';
+const LEGACY_ACTIVE_CHARACTER_STORAGE_KEY = 'kymos_active_character_v1';
 
 const VALID_GENDERS = new Set<CharacterGender>(['femenino', 'masculino', 'no-binario']);
 
@@ -28,7 +29,9 @@ export class CharacterProfileStore {
   public loadActiveProfile(): PlayerCharacterProfile | null {
     if (!this.storage) return null;
     try {
-      const raw = this.storage.getItem(ACTIVE_CHARACTER_STORAGE_KEY);
+      const raw =
+        this.storage.getItem(ACTIVE_CHARACTER_STORAGE_KEY) ??
+        this.storage.getItem(LEGACY_ACTIVE_CHARACTER_STORAGE_KEY);
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
@@ -64,8 +67,10 @@ export class CharacterProfileStore {
     try {
       if (this.storage.removeItem) {
         this.storage.removeItem(ACTIVE_CHARACTER_STORAGE_KEY);
+        this.storage.removeItem(LEGACY_ACTIVE_CHARACTER_STORAGE_KEY);
       } else {
         this.storage.setItem(ACTIVE_CHARACTER_STORAGE_KEY, '');
+        this.storage.setItem(LEGACY_ACTIVE_CHARACTER_STORAGE_KEY, '');
       }
     } catch {
       // Ignora errores de almacenamiento restringido

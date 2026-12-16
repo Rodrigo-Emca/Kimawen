@@ -148,7 +148,7 @@ export class PostgresWorldRepository {
     const cfgRow = cfgRes.rows[0];
 
     return {
-      schemaVersion: 'kymos-world-atlas-v1',
+      schemaVersion: 'kimawen-world-atlas-v1',
       updatedAt: cfgRow.updated_at ? new Date(cfgRow.updated_at).toISOString() : new Date().toISOString(),
       world: mapConfigRow(cfgRow),
       layers: Array.isArray(cfgRow.layers) ? cfgRow.layers : [],

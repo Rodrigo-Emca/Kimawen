@@ -38,7 +38,7 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Vista jugable principal de Kymos:
+ * Vista jugable principal de Kimawen:
  * monta el visor HD-2D `WorldViewport`, un HUD limpio (`🗺` y `📖` junto al botón global `⛶`),
  * el joystick táctil en móvil/tablet, el panel rápido contextual de personaje y el
  * **Menú General In-Game («Guía del Viajero», `T-037`)** estilo libro antiguo Pixel Art

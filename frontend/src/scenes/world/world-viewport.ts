@@ -65,7 +65,7 @@ export interface WorldViewportOptions {
 }
 
 /**
- * Escena HD-2D jugable de Kymos en Three.js (sin herramientas del Editor de Mapas).
+ * Escena HD-2D jugable de Kimawen en Three.js (sin herramientas del Editor de Mapas).
  * Soporta movimiento manual (`WASD`/Flechas + Joystick táctil), caminata automática con
  * clic izquierdo (A* + `Shift` para correr durante la ruta), diagnóstico de obstáculos
  * e interacción contextual estilo Los Sims al hacer clic en objetos del entorno.

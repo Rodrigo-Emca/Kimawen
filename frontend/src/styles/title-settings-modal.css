@@ -1,5 +1,5 @@
-/* Modal de Ajustes en Pantalla Inicial (estilo libro antiguo / Soft Pixel Art Kymos) */
-.kymos-settings-backdrop {
+/* Modal de Ajustes en Pantalla Inicial (estilo libro antiguo / Soft Pixel Art Kimawen) */
+.kimawen-settings-backdrop {
   position: fixed;
   inset: 0;
   z-index: 120;
@@ -11,7 +11,7 @@
   backdrop-filter: blur(6px);
 }
 
-.kymos-settings-card {
+.kimawen-settings-card {
   position: relative;
   width: min(500px, 94vw);
   max-height: min(86vh, 690px);
@@ -29,7 +29,7 @@
   overflow: hidden;
 }
 
-.kymos-settings-corner {
+.kimawen-settings-corner {
   position: absolute;
   width: 6px;
   height: 6px;
@@ -38,12 +38,12 @@
   pointer-events: none;
 }
 
-.kymos-settings-corner.corner-tl { top: 6px; left: 6px; }
-.kymos-settings-corner.corner-tr { top: 6px; right: 6px; }
-.kymos-settings-corner.corner-bl { bottom: 6px; left: 6px; }
-.kymos-settings-corner.corner-br { bottom: 6px; right: 6px; }
+.kimawen-settings-corner.corner-tl { top: 6px; left: 6px; }
+.kimawen-settings-corner.corner-tr { top: 6px; right: 6px; }
+.kimawen-settings-corner.corner-bl { bottom: 6px; left: 6px; }
+.kimawen-settings-corner.corner-br { bottom: 6px; right: 6px; }
 
-.kymos-settings-header {
+.kimawen-settings-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -52,7 +52,7 @@
   border-bottom: 1px solid rgba(243, 199, 132, 0.22);
 }
 
-.kymos-settings-eyebrow {
+.kimawen-settings-eyebrow {
   display: block;
   font-family: var(--font-pixel-soft);
   font-size: 0.72rem;
@@ -60,14 +60,14 @@
   color: var(--lantern-warm);
 }
 
-.kymos-settings-title {
+.kimawen-settings-title {
   margin: 2px 0 0;
   font-family: var(--font-display);
   font-size: 1.38rem;
   color: var(--parchment);
 }
 
-.kymos-settings-close {
+.kimawen-settings-close {
   width: 34px;
   height: 34px;
   border-radius: 10px;
@@ -80,12 +80,12 @@
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.kymos-settings-close:hover {
+.kimawen-settings-close:hover {
   border-color: var(--lantern-warm);
   background: rgba(232, 168, 90, 0.22);
 }
 
-.kymos-settings-body {
+.kimawen-settings-body {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: 16px 20px;
@@ -94,7 +94,7 @@
   gap: 14px;
 }
 
-.kymos-settings-section {
+.kimawen-settings-section {
   padding: 12px 14px;
   border-radius: 11px;
   background: rgba(24, 16, 20, 0.56);
@@ -104,14 +104,14 @@
   gap: 10px;
 }
 
-.kymos-settings-section-head {
+.kimawen-settings-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.kymos-settings-section-head h3 {
+.kimawen-settings-section-head h3 {
   margin: 0;
   font-family: var(--font-pixel-soft);
   font-size: 0.92rem;
@@ -119,12 +119,12 @@
   letter-spacing: 0.03em;
 }
 
-.kymos-settings-hint {
+.kimawen-settings-hint {
   font-size: 0.78rem;
   color: rgba(239, 224, 194, 0.72);
 }
 
-.kymos-settings-hint kbd {
+.kimawen-settings-hint kbd {
   padding: 1px 6px;
   border-radius: 5px;
   background: rgba(250, 241, 223, 0.12);
@@ -134,7 +134,7 @@
   color: var(--parchment);
 }
 
-.kymos-settings-mini-btn {
+.kimawen-settings-mini-btn {
   padding: 4px 10px;
   border-radius: 7px;
   border: 1px solid rgba(243, 199, 132, 0.3);
@@ -146,12 +146,12 @@
   cursor: pointer;
 }
 
-.kymos-settings-mini-btn:hover {
+.kimawen-settings-mini-btn:hover {
   border-color: var(--lantern-warm);
   background: rgba(232, 168, 90, 0.18);
 }
 
-.kymos-settings-slider-row {
+.kimawen-settings-slider-row {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -159,26 +159,26 @@
   color: var(--linen);
 }
 
-.kymos-settings-slider-top {
+.kimawen-settings-slider-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.kymos-settings-slider-top strong {
+.kimawen-settings-slider-top strong {
   font-family: var(--font-pixel-soft);
   color: var(--lantern-warm);
   font-size: 0.86rem;
 }
 
-.kymos-settings-slider-row input[type='range'] {
+.kimawen-settings-slider-row input[type='range'] {
   width: 100%;
   accent-color: var(--honey-gold);
   cursor: pointer;
 }
 
-.kymos-settings-toggle {
+.kimawen-settings-toggle {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -188,20 +188,20 @@
   cursor: pointer;
 }
 
-.kymos-settings-toggle input {
+.kimawen-settings-toggle input {
   width: 16px;
   height: 16px;
   accent-color: var(--honey-gold);
   cursor: pointer;
 }
 
-.kymos-settings-dev-box {
+.kimawen-settings-dev-box {
   background:
     linear-gradient(180deg, rgba(84, 52, 34, 0.42) 0%, rgba(36, 22, 24, 0.72) 100%);
   border: 1.5px solid rgba(243, 199, 132, 0.46);
 }
 
-.kymos-settings-dev-badge {
+.kimawen-settings-dev-badge {
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(232, 168, 90, 0.22);
@@ -211,14 +211,14 @@
   color: var(--lantern-warm);
 }
 
-.kymos-settings-note {
+.kimawen-settings-note {
   margin: 0;
   font-size: 0.78rem;
   line-height: 1.45;
   color: rgba(239, 224, 194, 0.8);
 }
 
-.kymos-settings-note code {
+.kimawen-settings-note code {
   padding: 1px 5px;
   border-radius: 4px;
   background: rgba(16, 10, 14, 0.55);
@@ -226,7 +226,7 @@
   font-size: 0.74rem;
 }
 
-.kymos-settings-btn {
+.kimawen-settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -242,19 +242,19 @@
   transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
-.kymos-settings-btn:hover {
+.kimawen-settings-btn:hover {
   transform: translateY(-1px);
   border-color: var(--lantern-warm);
   background: rgba(232, 168, 90, 0.2);
 }
 
-.kymos-settings-btn-dev {
+.kimawen-settings-btn-dev {
   border-color: rgba(255, 216, 138, 0.62);
   background: linear-gradient(180deg, rgba(162, 102, 54, 0.52) 0%, rgba(104, 62, 36, 0.68) 100%);
   color: #fff6e4;
 }
 
-.kymos-settings-btn-primary {
+.kimawen-settings-btn-primary {
   width: 100%;
   border-color: rgba(255, 216, 138, 0.72);
   background: linear-gradient(180deg, rgba(226, 158, 86, 0.85) 0%, rgba(182, 114, 54, 0.92) 100%);
@@ -262,26 +262,26 @@
   font-weight: 700;
 }
 
-.kymos-settings-btn-primary:hover {
+.kimawen-settings-btn-primary:hover {
   background: linear-gradient(180deg, rgba(240, 178, 104, 0.94) 0%, rgba(198, 128, 62, 0.98) 100%);
   color: #1b0f0a;
 }
 
-.kymos-settings-footer {
+.kimawen-settings-footer {
   padding: 12px 20px 16px;
   border-top: 1px solid rgba(243, 199, 132, 0.2);
 }
 
 /* ── Modal de confirmación de sobrescritura (#29 / T-038) ─────────────── */
-.kymos-confirm-card {
+.kimawen-confirm-card {
   width: min(470px, 94vw);
 }
 
-.kymos-confirm-eyebrow {
+.kimawen-confirm-eyebrow {
   color: #f4a48a;
 }
 
-.kymos-confirm-profile-card {
+.kimawen-confirm-profile-card {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -291,7 +291,7 @@
   border: 1px solid rgba(243, 199, 132, 0.28);
 }
 
-.kymos-confirm-portrait {
+.kimawen-confirm-portrait {
   width: 48px;
   height: 48px;
   border-radius: 10px;
@@ -302,13 +302,13 @@
   flex-shrink: 0;
 }
 
-.kymos-confirm-profile-meta {
+.kimawen-confirm-profile-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.kymos-confirm-profile-label {
+.kimawen-confirm-profile-label {
   font-family: var(--font-pixel-soft);
   font-size: 0.7rem;
   letter-spacing: 0.06em;
@@ -316,37 +316,37 @@
   color: var(--lantern-warm);
 }
 
-.kymos-confirm-profile-meta strong {
+.kimawen-confirm-profile-meta strong {
   font-size: 1rem;
   color: #fff8ea;
 }
 
-.kymos-confirm-profile-meta span:last-child {
+.kimawen-confirm-profile-meta span:last-child {
   font-size: 0.78rem;
   color: rgba(239, 224, 194, 0.76);
 }
 
-.kymos-confirm-text {
+.kimawen-confirm-text {
   margin: 0;
   font-size: 0.88rem;
   line-height: 1.5;
   color: var(--parchment);
 }
 
-.kymos-confirm-subtext {
+.kimawen-confirm-subtext {
   margin: 0;
   font-size: 0.82rem;
   color: rgba(244, 184, 162, 0.92);
   font-weight: 600;
 }
 
-.kymos-confirm-actions {
+.kimawen-confirm-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.kymos-confirm-actions .kymos-settings-btn {
+.kimawen-confirm-actions .kimawen-settings-btn {
   width: 100%;
   padding: 9px 12px;
   font-size: 0.86rem;
@@ -354,30 +354,30 @@
 }
 
 @media (max-width: 440px) {
-  .kymos-confirm-actions {
+  .kimawen-confirm-actions {
     grid-template-columns: 1fr;
   }
 }
 
-.kymos-settings-btn-danger {
+.kimawen-settings-btn-danger {
   border-color: rgba(244, 136, 114, 0.74);
   background: linear-gradient(180deg, rgba(168, 56, 48, 0.92) 0%, rgba(120, 34, 30, 0.96) 100%);
   color: #fff6f2;
   font-weight: 700;
 }
 
-.kymos-settings-btn-danger:hover {
+.kimawen-settings-btn-danger:hover {
   border-color: #ffb8a4;
   background: linear-gradient(180deg, rgba(196, 68, 56, 0.96) 0%, rgba(142, 42, 36, 0.98) 100%);
   color: #ffffff;
 }
 
 /* ── Modal de Notas de la Versión y Mantenimiento (#28 / T-030) ───────── */
-.kymos-release-card {
+.kimawen-release-card {
   width: min(540px, 94vw);
 }
 
-.kymos-release-maintenance-box {
+.kimawen-release-maintenance-box {
   padding: 12px 14px;
   border-radius: 11px;
   display: flex;
@@ -385,36 +385,36 @@
   gap: 8px;
 }
 
-.kymos-release-maintenance-box.is-upcoming {
+.kimawen-release-maintenance-box.is-upcoming {
   background: linear-gradient(180deg, rgba(84, 54, 28, 0.56) 0%, rgba(44, 30, 22, 0.78) 100%);
   border: 1.5px solid rgba(243, 199, 132, 0.62);
 }
 
-.kymos-release-maintenance-box.is-active {
+.kimawen-release-maintenance-box.is-active {
   background: linear-gradient(180deg, rgba(108, 36, 30, 0.66) 0%, rgba(56, 22, 22, 0.84) 100%);
   border: 1.5px solid rgba(244, 138, 114, 0.78);
 }
 
-.kymos-release-phase-badge {
+.kimawen-release-phase-badge {
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--font-pixel-soft);
   font-size: 0.72rem;
 }
 
-.kymos-release-phase-badge.is-upcoming {
+.kimawen-release-phase-badge.is-upcoming {
   background: rgba(243, 199, 132, 0.22);
   border: 1px solid rgba(255, 216, 138, 0.54);
   color: var(--lantern-warm);
 }
 
-.kymos-release-phase-badge.is-active {
+.kimawen-release-phase-badge.is-active {
   background: rgba(244, 138, 114, 0.24);
   border: 1px solid rgba(255, 178, 158, 0.62);
   color: #ffd0c2;
 }
 
-.kymos-release-schedule-chip {
+.kimawen-release-schedule-chip {
   align-self: flex-start;
   padding: 4px 10px;
   border-radius: 8px;
@@ -425,19 +425,19 @@
   color: #fff3d8;
 }
 
-.kymos-release-date {
+.kimawen-release-date {
   font-size: 0.75rem;
   color: rgba(239, 224, 194, 0.68);
 }
 
-.kymos-release-summary {
+.kimawen-release-summary {
   margin: 0;
   font-size: 0.84rem;
   line-height: 1.48;
   color: var(--parchment);
 }
 
-.kymos-release-list {
+.kimawen-release-list {
   margin: 0;
   padding-left: 18px;
   display: flex;
@@ -448,28 +448,28 @@
   color: rgba(245, 232, 206, 0.92);
 }
 
-.kymos-release-history {
+.kimawen-release-history {
   padding: 10px 14px;
   border-radius: 11px;
   background: rgba(24, 16, 20, 0.42);
   border: 1px solid rgba(243, 199, 132, 0.2);
 }
 
-.kymos-release-history summary {
+.kimawen-release-history summary {
   cursor: pointer;
   font-family: var(--font-pixel-soft);
   font-size: 0.84rem;
   color: var(--lantern-warm);
 }
 
-.kymos-release-history-list {
+.kimawen-release-history-list {
   margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.kymos-release-history-item {
+.kimawen-release-history-item {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -477,7 +477,7 @@
   border-top: 1px solid rgba(243, 199, 132, 0.16);
 }
 
-.kymos-release-history-head {
+.kimawen-release-history-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -486,7 +486,7 @@
   color: var(--parchment);
 }
 
-.kymos-release-history-head span {
+.kimawen-release-history-head span {
   font-size: 0.74rem;
   color: rgba(239, 224, 194, 0.65);
 }

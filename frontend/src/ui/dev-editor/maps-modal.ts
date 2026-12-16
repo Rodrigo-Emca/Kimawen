@@ -44,9 +44,9 @@ function formatSavedDate(iso: string): string {
 }
 
 /**
- * Modal gestor de mapas guardados directamente en `Kymos-Frontend/public/maps/`,
+ * Modal gestor de mapas guardados directamente en `frontend/public/maps/`,
  * con buscador por nombre, abrir, renombrar en línea, duplicar, eliminar,
- * exportar e importar archivos `.json` (`kymos-map-v1`).
+ * exportar e importar archivos `.json` (`kimawen-map-v1`).
  */
 export class MapsModal {
   private readonly host: HTMLElement;
@@ -168,7 +168,7 @@ export class MapsModal {
                 class="hidden"
                 data-maps-file-input
               />
-              <button type="button" class="dev-hud-btn" data-maps-import title="Importar un archivo .json (kymos-map-v1) a public/maps/">
+              <button type="button" class="dev-hud-btn" data-maps-import title="Importar un archivo .json (kimawen-map-v1) a public/maps/">
                 ↑ Importar .json
               </button>
               <button type="button" class="dev-hud-btn dev-btn-accent" data-maps-export-active title="Descargar el mapa activo como archivo .json">
@@ -187,7 +187,7 @@ export class MapsModal {
 
           <div class="dev-modal-footer dev-maps-footer">
             <span class="dev-maps-tip">
-              Sincronizado en vivo con <code>Kymos-Frontend/public/maps/</code> (listo para Git y Producción).
+              Sincronizado en vivo con <code>frontend/public/maps/</code> (listo para Git y Producción).
             </span>
             <button type="button" class="dev-hud-btn" data-maps-close>Cerrar</button>
           </div>

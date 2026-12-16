@@ -1,10 +1,26 @@
-# Changelog — Kymos Frontend
+# Changelog — Kimawen Frontend
 
 Todos los cambios relevantes de este repositorio se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
-> **Sincronización con Backend:** este repositorio comparte prefijo `MAJOR.MINOR` con `Kymos-Backend` (skill `gestionar-versiones` y `gestionar-repositorios`).
+> **Sincronización con Backend:** este repositorio comparte prefijo `MAJOR.MINOR` con `Kimawen-Backend` (skill `gestionar-versiones` y `gestionar-repositorios`).
 
 ## [Unreleased]
+
+## [0.2.2] - 2026-12-16
+
+> **Tipo de versión:** Mejora (`PATCH`) · Sincronizada con `Kimawen-Backend v0.2.2` y `editable-world.json` (`mapVersion: "0.2.2"`).
+
+### Agregado
+- **Mapamundi Editable integrado en Mapa del Jugador (`M` / Libro) y en `#dev → Mundo` (`#013`, `T-040`, `T-041`, `T-042`, `docs/14 - Mapamundi Editable, Integración en Modo Desarrollador y Versionado de Mapas.md`):**
+  - Motor cartográfico multicapa con costas vectoriales por nodos, texturas nítidas de tierra por bioma, bosques pintados en 3 densidades, Bosques Especiales con nombre, ríos/lagos sin solapamiento, 4 variedades de cuevas y sellos terrestres restringidos a los límites de costa.
+  - Paneles laterales plegables, deselección rápida con `Esc` y optimización de fluidez para `zoom +` (`>200%`) y paneo, más alineación del botón de Pantalla Completa (`⛶`) en barra superior.
+  - Reemplazo del mapa estático del jugador por el nuevo Mapamundi Editable dentro de la Guía del Viajero y tecla `M`, preservando la niebla de guerra, los filtros anti-spoiler, los marcadores personales y el versionado sincronizado de mapas (`dev → develop → main`).
+
+### Cambiado
+- **Rebranding completo de Kymos a Kimawen (`#013`, `docs/13 - Rebranding Completo de Kymos a Kimawen.md`):** identidad visual, títulos, paquetes, etiquetas de versión (`Kimawen · vX.Y.Z`), skills y documentación unificados bajo la marca **Kimawen**.
+
+### Eliminado
+- Editor anterior de mapas estáticos de `#dev-world`, reemplazado integralmente por el Mapamundi Editable.
 
 ## [0.2.1] - 2026-12-12
 

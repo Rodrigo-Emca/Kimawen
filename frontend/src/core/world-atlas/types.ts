@@ -131,7 +131,7 @@ export interface SettlementPlan {
 }
 
 export interface WorldAtlasDocument {
-  schemaVersion: 'kymos-world-atlas-v1';
+  schemaVersion: 'kimawen-world-atlas-v1' | 'kymos-world-atlas-v1';
   updatedAt: string;
   world: WorldMetadata;
   layers: WorldLayerEntry[];

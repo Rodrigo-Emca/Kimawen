@@ -4,7 +4,8 @@ import type { CharacterNameCheckResult, RemoteNameAvailabilityChecker } from './
 export const CHARACTER_NAME_MIN_LENGTH = 3;
 export const CHARACTER_NAME_MAX_LENGTH = 18;
 
-const CHARACTER_NAMES_STORAGE_KEY = 'kymos_character_names_v1';
+const CHARACTER_NAMES_STORAGE_KEY = 'kimawen_character_names_v1';
+const LEGACY_CHARACTER_NAMES_STORAGE_KEY = 'kymos_character_names_v1';
 
 /**
  * Caracteres permitidos: letras (incluyendo acentos y ñ/ü), números, espacio interno,
@@ -23,7 +24,7 @@ const RESERVED_SYSTEM_NAMES = new Set<string>([
   'root',
   'null',
   'undefined',
-  'kymos',
+  'kimawen',
   'gm',
 ]);
 
@@ -33,7 +34,7 @@ export function sanitizeCharacterName(raw: string): string {
 
 /**
  * Normaliza un nombre para comparaciones de unicidad insensibles a mayúsculas
- * (equivalente al índice PostgreSQL `UNIQUE (lower(name))` previsto en Kymos-Backend `T-007`).
+ * (equivalente al índice PostgreSQL `UNIQUE (lower(name))` previsto en Kimawen-Backend `T-007`).
  */
 export function normalizeCharacterName(raw: string): string {
   return sanitizeCharacterName(raw).normalize('NFKC').toLowerCase();
@@ -94,7 +95,7 @@ export function validateCharacterNameFormat(raw: string): CharacterNameCheckResu
       code: 'reserved',
       sanitized,
       normalized,
-      message: 'Ese nombre está reservado por el mundo de Kymos.',
+      message: 'Ese nombre está reservado por el mundo de Kimawen.',
     };
   }
 
@@ -117,7 +118,7 @@ export interface CharacterNameRegistryOptions {
 /**
  * Servicio de validación y unicidad de nombres de personaje (sin DOM).
  * Opera localmente con persistencia en `StorageLike` durante `#006` y expone el
- * contrato asíncrono `remoteChecker` listo para conectarse a Kymos-Backend (`T-007`).
+ * contrato asíncrono `remoteChecker` listo para conectarse a Kimawen-Backend (`T-007`).
  */
 export class CharacterNameRegistry {
   private readonly storage: StorageLike | null;
@@ -213,7 +214,9 @@ export class CharacterNameRegistry {
   private loadFromStorage(): void {
     if (!this.storage) return;
     try {
-      const raw = this.storage.getItem(CHARACTER_NAMES_STORAGE_KEY);
+      const raw =
+        this.storage.getItem(CHARACTER_NAMES_STORAGE_KEY) ??
+        this.storage.getItem(LEGACY_CHARACTER_NAMES_STORAGE_KEY);
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return;

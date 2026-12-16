@@ -10,7 +10,8 @@ import type { StorageLike } from '../types';
 
 export const ARGENTINA_TIMEZONE = 'America/Argentina/Buenos_Aires';
 export const DEFAULT_MAINTENANCE_BLOCK_MESSAGE = 'Actualización de versión en progreso';
-export const LAST_SEEN_VERSION_STORAGE_KEY = 'kymos_last_seen_version_v1';
+export const LAST_SEEN_VERSION_STORAGE_KEY = 'kimawen_last_seen_version_v1';
+const LEGACY_LAST_SEEN_VERSION_STORAGE_KEY = 'kymos_last_seen_version_v1';
 
 export type MaintenancePhase = 'none' | 'upcoming' | 'active' | 'ended';
 
@@ -140,7 +141,7 @@ export function evaluateMaintenanceWindow(
       bannerTitle: `${blockMessage}${versionSuffix}`,
       bannerText:
         windowConfig.notice?.trim() ||
-        `Estamos desplegando mejoras en Kymos (${formattedWindowArt}). El acceso a las partidas volverá al finalizar.`,
+        `Estamos desplegando mejoras en Kimawen (${formattedWindowArt}). El acceso a las partidas volverá al finalizar.`,
       formattedWindowArt,
       window: windowConfig,
     };
@@ -239,7 +240,9 @@ export class ReleaseNotesSeenStore {
   public getLastSeenVersion(): string | null {
     if (!this.storage) return null;
     try {
-      const value = this.storage.getItem(LAST_SEEN_VERSION_STORAGE_KEY);
+      const value =
+        this.storage.getItem(LAST_SEEN_VERSION_STORAGE_KEY) ??
+        this.storage.getItem(LEGACY_LAST_SEEN_VERSION_STORAGE_KEY);
       return value && value.trim().length > 0 ? value.trim() : null;
     } catch {
       return null;

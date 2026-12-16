@@ -195,7 +195,7 @@ describe('characters core — validación y registro de nombres únicos', () => 
     expect(validateCharacterNameFormat('12345').code).toBe('invalid-chars');
     expect(validateCharacterNameFormat('-Lira').code).toBe('invalid-chars');
     expect(validateCharacterNameFormat('Admin').code).toBe('reserved');
-    expect(validateCharacterNameFormat('  KYMOS  ').code).toBe('reserved');
+    expect(validateCharacterNameFormat('  KIMAWEN  ').code).toBe('reserved');
 
     expect(validateCharacterNameFormat('Sofía').valid).toBe(true);
     expect(validateCharacterNameFormat('Peña-Sol').valid).toBe(true);
@@ -229,7 +229,7 @@ describe('characters core — validación y registro de nombres únicos', () => 
     expect(reloaded.isTakenLocally('rowan')).toBe(false);
   });
 
-  it('delega verificación global al remoteChecker asíncrono (contrato futuro Kymos-Backend T-007)', async () => {
+  it('delega verificación global al remoteChecker asíncrono (contrato futuro Kimawen-Backend T-007)', async () => {
     const remoteChecker = vi.fn(async (normalized: string) => normalized !== 'bruma');
     const registry = new CharacterNameRegistry({
       storage: createMemoryStorage(),
@@ -288,8 +288,18 @@ describe('characters core — generador aleatorio y almacenamiento de perfil', (
     store.clearActiveProfile();
     expect(store.loadActiveProfile()).toBeNull();
 
-    storage.setItem('kymos_active_character_v1', '{invalid-json');
+    storage.setItem('kimawen_active_character_v1', '{invalid-json');
     expect(store.loadActiveProfile()).toBeNull();
+
+    // Compatibilidad de lectura con clave legacy
+    storage.setItem('kimawen_active_character_v1', '');
+    storage.setItem('kymos_active_character_v1', JSON.stringify(profile));
+    const legacyStorage = createMemoryStorage();
+    legacyStorage.setItem('kymos_active_character_v1', JSON.stringify(profile));
+    const legacyStore = new CharacterProfileStore(legacyStorage);
+    expect(legacyStore.loadActiveProfile()?.name).toBe('Naiara');
+    legacyStore.clearActiveProfile();
+    expect(legacyStore.loadActiveProfile()).toBeNull();
   });
 
   it('valida presupuesto de 25 puntos y actualiza el catálogo vivo al editar stats en modo dev', () => {

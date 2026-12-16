@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "kymos-world-atlas-v1",
+  "schemaVersion": "kimawen-world-atlas-v1",
   "updatedAt": "2026-12-09T02:09:59.468Z",
   "world": {
-    "name": "Mundo de Kymos (Pendiente de nombre)",
+    "name": "Mundo de Kimawen (Pendiente de nombre)",
     "subtitle": "Mapa mundi maestro (Escala 6) · Liberación progresiva región por región",
     "history": "Un vasto mundo oceánico con seis grandes masas continentales, 35 regiones históricas y más de 100.000 km de rutas terrestres y marítimas.",
     "notes": "Terreno generado en Azgaar (seed 889299812, 7668×5460 WebP). Los nombres, historia, recursos, regiones, pueblos y estados de lanzamiento se editan sin tocar la geografía base.",
@@ -454,7 +454,7 @@
       "capitalSettlementId": "settlement-14",
       "status": "en_desarrollo",
       "releaseOrder": 1,
-      "history": "Región inicial del viaje del protagonista. Aquí comenzará la exploración progresiva del mundo de Kymos.",
+      "history": "Región inicial del viaje del protagonista. Aquí comenzará la exploración progresiva del mundo de Kimawen.",
       "resources": [
         "Madera",
         "Trigo",

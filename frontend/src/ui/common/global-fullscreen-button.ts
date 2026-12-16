@@ -35,7 +35,7 @@ function isLikelyTouchDevice(): boolean {
 
 /**
  * Monta un único botón global discreto y accesible de Pantalla Completa (`⛶`)
- * en la esquina superior derecha de TODAS las pantallas de Kymos (`T-035`),
+ * en la esquina superior derecha de TODAS las pantallas de Kimawen (`T-035`),
  * sincronizado con el atajo `F` y el estado real del navegador.
  */
 export function mountGlobalFullscreenButton(
@@ -45,11 +45,11 @@ export function mountGlobalFullscreenButton(
     return { dispose: () => {} };
   }
 
-  const existing = doc.getElementById('kymos-global-fullscreen-btn');
+  const existing = doc.getElementById('kimawen-global-fullscreen-btn');
   existing?.remove();
 
   const btn = doc.createElement('button');
-  btn.id = 'kymos-global-fullscreen-btn';
+  btn.id = 'kimawen-global-fullscreen-btn';
   btn.type = 'button';
   btn.className = 'global-fullscreen-btn';
 

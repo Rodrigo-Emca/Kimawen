@@ -1,0 +1,9 @@
+{
+  "name": "kimawen",
+  "deploy": {
+    "install": "ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm --prefix frontend ci && npm --prefix backend ci",
+    "build": "npm --prefix frontend run build && npx --yes @aws-amplifygen3/adapter-nodejs build --entrypoint backend/src/index.js --route /api --static-dir frontend/dist",
+    "output_directory": ".amplify"
+  },
+  "backend": {}
+}

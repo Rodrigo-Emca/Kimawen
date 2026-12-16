@@ -1,6 +1,7 @@
 import type { TileFootprint } from '../../assets/library/types';
 
-export const MAP_FORMAT_VERSION = 'kymos-map-v1' as const;
+export const MAP_FORMAT_VERSION = 'kimawen-map-v1' as const;
+export const LEGACY_MAP_FORMAT_VERSION = 'kymos-map-v1' as const;
 
 export const MIN_MAP_SIZE = 16;
 export const MAX_MAP_SIZE = 160;
@@ -40,6 +41,8 @@ export interface PlacedObject {
 
 export interface MapDocument {
   formatVersion: typeof MAP_FORMAT_VERSION;
+  /** Versión SemVer sincronizada con la publicación objetivo del juego (ej. "0.2.2"). */
+  mapVersion?: string;
   id: string;
   name: string;
   width: number;

@@ -60,7 +60,7 @@ export function escapeMenuHtml(text: string): string {
 }
 
 /**
- * Portada radial estilo libro antiguo de cuero (inspirada en Hogwarts Legacy en clave Soft Pixel Art Kymos).
+ * Portada radial estilo libro antiguo de cuero (inspirada en Hogwarts Legacy en clave Soft Pixel Art Kimawen).
  */
 export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
   const unreadMailCount = ctx.progress.letters.filter((l) => !ctx.readMailIds.has(l.id)).length;
@@ -189,7 +189,7 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
               <rect x="6" y="16" width="12" height="2" fill="#b77e4b" />
               <rect x="8" y="18" width="8" height="2" fill="#2d1a14" />
             </svg>
-            <span class="gmenu-hub-seal-word">KYMOS</span>
+            <span class="gmenu-hub-seal-word">KIMAWEN</span>
           </div>
         </div>
 
@@ -711,7 +711,7 @@ export function renderCollectionsPage(ctx: GameMenuRenderContext): string {
   const leftPageHtml = `
     <div class="gmenu-page-head">
       <div>
-        <span class="gmenu-page-kicker">COMPENDIO DE KYMOS</span>
+        <span class="gmenu-page-kicker">COMPENDIO DE KIMAWEN</span>
         <h2>📚 Colecciones del Valle</h2>
         <p class="gmenu-page-sub">Registro encuadernado de tierras exploradas y linajes conocidos.</p>
       </div>
@@ -788,7 +788,7 @@ export function renderChallengesPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">DESAFÍOS E HITOS</span>
         <h2>✦ Progreso del Viajero</h2>
-        <p class="gmenu-page-sub">Registro acumulativo de metas alcanzadas en tu recorrido por Kymos.</p>
+        <p class="gmenu-page-sub">Registro acumulativo de metas alcanzadas en tu recorrido por Kimawen.</p>
       </div>
     </div>
 
@@ -921,7 +921,7 @@ export function renderQuestsPage(ctx: GameMenuRenderContext): string {
       <div class="gmenu-quest-detail-header">
         <div class="gmenu-quest-detail-kicker-row">
           <span class="gmenu-page-kicker">
-            ${escapeMenuHtml((questChapterMeta?.continentName ?? 'KYMOS').toUpperCase())} · ${activeQuest.kind === 'principal' ? 'HISTORIA PRINCIPAL' : 'ENCARGO SECUNDARIO'}
+            ${escapeMenuHtml((questChapterMeta?.continentName ?? 'KIMAWEN').toUpperCase())} · ${activeQuest.kind === 'principal' ? 'HISTORIA PRINCIPAL' : 'ENCARGO SECUNDARIO'}
           </span>
           <span class="gmenu-quest-badge is-${activeQuest.completed ? 'completed' : activeQuest.status === 'upcoming' ? 'upcoming' : activeQuest.kind}">
             ${activeQuest.completed ? '✓ Completada' : activeQuest.status === 'upcoming' ? '🔒 Próximo capítulo' : '✦ En curso'}
@@ -937,7 +937,7 @@ export function renderQuestsPage(ctx: GameMenuRenderContext): string {
 
       ${renderQuestIllustrationSvg(
         activeQuest.illustrationTheme,
-        `${questChapterMeta?.continentName ?? 'Kymos'} — ${activeQuest.location}`
+        `${questChapterMeta?.continentName ?? 'Kimawen'} — ${activeQuest.location}`
       )}
 
       <div class="gmenu-quest-detail-meta-strip">
@@ -1032,7 +1032,7 @@ export function renderMailPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">CORREO DEL VALLE</span>
         <h2>✉️ Correspondencia</h2>
-        <p class="gmenu-page-sub">Cartas de vecinos, gremios y viajeros de Kymos.</p>
+        <p class="gmenu-page-sub">Cartas de vecinos, gremios y viajeros de Kimawen.</p>
       </div>
     </div>
     <div class="gmenu-mail-list">${listHtml}</div>

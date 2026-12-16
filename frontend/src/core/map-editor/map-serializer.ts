@@ -1,6 +1,7 @@
 import { isInBounds, isValidMapDimension } from './map-factory';
 import { getRotatedFootprint } from './map-operations';
 import {
+  LEGACY_MAP_FORMAT_VERSION,
   MAP_FORMAT_VERSION,
   type DiagonalTileOverlay,
   type MapDocument,
@@ -90,7 +91,10 @@ export function parseMapDocument(rawJson: string): MapParseResult {
     return { ok: false, error: 'El contenido raíz del mapa debe ser un objeto JSON.' };
   }
 
-  if (parsed.formatVersion !== MAP_FORMAT_VERSION) {
+  if (
+    parsed.formatVersion !== MAP_FORMAT_VERSION &&
+    parsed.formatVersion !== LEGACY_MAP_FORMAT_VERSION
+  ) {
     return {
       ok: false,
       error: `Versión de formato no soportada (se esperaba ${MAP_FORMAT_VERSION}).`,
