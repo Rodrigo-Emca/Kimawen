@@ -29,7 +29,7 @@ export interface CharacterCreatorViewOptions {
   initialSpeciesId?: string;
   backLabel?: string;
   onBack: () => void;
-  onConfirm: (profile: PlayerCharacterProfile) => void;
+  onConfirm: (profile: PlayerCharacterProfile) => Promise<string | null | void> | void;
 }
 
 function escapeHtml(text: string): string {
@@ -50,7 +50,9 @@ export class CharacterCreatorView {
   private readonly registry: CharacterNameRegistry;
   private readonly profileStore: CharacterProfileStore;
   private readonly onBack: () => void;
-  private readonly onConfirm: (profile: PlayerCharacterProfile) => void;
+  private readonly onConfirm: (
+    profile: PlayerCharacterProfile
+  ) => Promise<string | null | void> | void;
   private readonly mode: CharacterCreatorMode;
   private readonly backLabel: string;
   private readonly playableCharacters: readonly CharacterSpeciesDefinition[];
@@ -79,6 +81,7 @@ export class CharacterCreatorView {
   private selectedSpecies: CharacterSpeciesDefinition;
   private lastNameCheck: CharacterNameCheckResult | null = null;
   private checkSequence = 0;
+  private nameCheckTimer: number | undefined;
   private isSubmitting = false;
   private disposed = false;
 
@@ -148,6 +151,10 @@ export class CharacterCreatorView {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.nameCheckTimer !== undefined) {
+      window.clearTimeout(this.nameCheckTimer);
+      this.nameCheckTimer = undefined;
+    }
     window.removeEventListener('keydown', this.handleKeyDownBound);
     this.spritePreview.dispose();
     this.root.innerHTML = '';
@@ -403,7 +410,7 @@ export class CharacterCreatorView {
 
     this.nameInputEl.addEventListener('input', () => {
       this.syncPreviewName();
-      void this.runNameValidation(this.nameInputEl.value);
+      this.scheduleNameValidation(this.nameInputEl.value);
     });
 
     this.randomNameBtnEl.addEventListener('click', () => {
@@ -541,7 +548,37 @@ export class CharacterCreatorView {
     this.walkToggleBtnEl.classList.toggle('is-active', walking);
   }
 
+  private scheduleNameValidation(rawName: string): void {
+    if (this.nameCheckTimer !== undefined) {
+      window.clearTimeout(this.nameCheckTimer);
+      this.nameCheckTimer = undefined;
+    }
+
+    const formatCheck = this.registry.checkFormat(rawName);
+    if (!formatCheck.valid) {
+      this.checkSequence += 1;
+      this.lastNameCheck = formatCheck;
+      this.renderNameFeedback(formatCheck);
+      this.confirmBtnEl.disabled = true;
+      return;
+    }
+
+    this.nameFeedbackEl.classList.remove('is-valid', 'is-error');
+    this.nameFeedbackEl.classList.add('is-neutral');
+    this.nameFeedbackEl.textContent = '⏳ Comprobando disponibilidad...';
+    this.confirmBtnEl.disabled = true;
+
+    this.nameCheckTimer = window.setTimeout(() => {
+      this.nameCheckTimer = undefined;
+      void this.runNameValidation(rawName);
+    }, 240);
+  }
+
   private async runNameValidation(rawName: string): Promise<void> {
+    if (this.nameCheckTimer !== undefined) {
+      window.clearTimeout(this.nameCheckTimer);
+      this.nameCheckTimer = undefined;
+    }
     const seq = ++this.checkSequence;
     const result = await this.registry.checkAvailability(rawName);
     if (this.disposed || seq !== this.checkSequence) return;
@@ -594,8 +631,21 @@ export class CharacterCreatorView {
         speciesId: this.selectedSpecies.id,
       });
 
+      const serverError = await this.onConfirm(profile);
+      if (this.disposed) return;
+
+      if (typeof serverError === 'string' && serverError.trim()) {
+        this.registry.releaseName(registration.sanitized);
+        this.nameFeedbackEl.classList.remove('is-valid', 'is-neutral');
+        this.nameFeedbackEl.classList.add('is-error');
+        this.nameFeedbackEl.textContent = `✕ ${serverError}`;
+        this.isSubmitting = false;
+        this.confirmBtnEl.disabled = true;
+        this.nameInputEl.focus();
+        return;
+      }
+
       this.profileStore.saveActiveProfile(profile);
-      this.onConfirm(profile);
     } catch {
       this.isSubmitting = false;
       this.confirmBtnEl.disabled = !(this.lastNameCheck?.available ?? false);

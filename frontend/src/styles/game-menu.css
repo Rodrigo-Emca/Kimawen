@@ -146,6 +146,114 @@
   color: #fff8f4;
 }
 
+/* Botón «Guardar» siempre visible en el libro con estados de carga / éxito / offline (#018) */
+.gmenu-top-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(140, 214, 166, 0.56);
+  background: rgba(28, 62, 44, 0.88);
+  color: #e9faef;
+  font-family: var(--font-pixel-soft);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 0 0 1px rgba(196, 255, 220, 0.14),
+    0 6px 18px rgba(12, 8, 14, 0.42);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.gmenu-top-save-btn:hover:not(:disabled),
+.gmenu-top-save-btn:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  border-color: #9bf0ba;
+  background: rgba(38, 86, 60, 0.95);
+  color: #ffffff;
+}
+
+.gmenu-top-save-btn:disabled {
+  cursor: wait;
+  opacity: 0.85;
+}
+
+.gmenu-top-save-btn.is-saving {
+  border-color: rgba(243, 199, 132, 0.72);
+  background: rgba(74, 54, 28, 0.92);
+  color: #fff2d4;
+}
+
+.gmenu-top-save-btn.is-saved {
+  border-color: #7ee7a8;
+  background: rgba(30, 88, 56, 0.95);
+  color: #effff5;
+}
+
+.gmenu-top-save-btn.is-offline {
+  border-color: #f4b96b;
+  background: rgba(94, 58, 22, 0.94);
+  color: #fff0d6;
+}
+
+.gmenu-top-save-btn.is-error {
+  border-color: #f28d7d;
+  background: rgba(98, 34, 34, 0.94);
+  color: #ffe8e4;
+}
+
+.gmenu-save-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 240, 210, 0.28);
+  border-top-color: #f7ce85;
+  animation: gmenu-spin 0.75s linear infinite;
+}
+
+@keyframes gmenu-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.world-exiting-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(14, 10, 14, 0.82);
+  backdrop-filter: blur(6px);
+  color: #fff3da;
+  font-family: var(--font-pixel-soft);
+  text-align: center;
+  padding: 24px;
+}
+
+.world-exiting-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.08rem;
+  letter-spacing: 0.03em;
+}
+
+.world-exiting-sub {
+  font-size: 0.86rem;
+  color: rgba(243, 226, 198, 0.84);
+}
+
 /* Barra superior derecha en la Portada radial del libro (junto a ⛶) */
 .gmenu-hub-top-actions {
   position: fixed;

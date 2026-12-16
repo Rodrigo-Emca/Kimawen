@@ -115,7 +115,9 @@ describe('Módulo de autenticación Amplify Gen 3 (backend)', () => {
     });
     const res = await deleter({ user: { id: 'usr-del-1' } });
     assert.equal(res.deleted, true);
-    assert.equal(sqlCalls.length, 2);
+    assert.equal(sqlCalls.length, 3);
+    assert.match(sqlCalls[0].sql, /"public"\."saves"/);
+    assert.match(sqlCalls[2].sql, /"public"\."players"/);
     assert.deepEqual(deletedUsers, ['usr-del-1']);
   });
 

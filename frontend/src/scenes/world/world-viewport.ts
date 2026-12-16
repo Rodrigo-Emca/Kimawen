@@ -14,6 +14,7 @@ import {
   findWorldPath,
   getSurfaceElevationAt,
   isInteractiveWorldAsset,
+  isTileWalkable,
   resetIdleEmoteState,
   stepIdleEmoteState,
   stepPlayerJump,
@@ -55,6 +56,7 @@ export interface WorldViewportOptions {
   characterFaceRig?: CharacterFaceRig;
   playerName?: string | null;
   showNameplate?: boolean;
+  initialPlayerPosition?: { x: number; z: number; facingRad?: number } | null;
   cameraSettings?: Readonly<WorldCameraSettings>;
   onCameraChange?: (snapshot: WorldCameraSnapshot) => void;
   onPauseToggle?: () => void;
@@ -217,6 +219,27 @@ export class WorldViewport {
 
     this.collisionMap = buildWorldCollisionMap(this.map);
     this.playerState = createInitialPlayerState(this.map, this.collisionMap);
+    if (
+      options.initialPlayerPosition &&
+      Number.isFinite(options.initialPlayerPosition.x) &&
+      Number.isFinite(options.initialPlayerPosition.z)
+    ) {
+      const rx = options.initialPlayerPosition.x;
+      const rz = options.initialPlayerPosition.z;
+      if (isTileWalkable(this.collisionMap, Math.floor(rx), Math.floor(rz))) {
+        this.playerState = {
+          ...this.playerState,
+          x: rx,
+          z: rz,
+          y: getSurfaceElevationAt(this.collisionMap, rx, rz),
+          facingRad:
+            typeof options.initialPlayerPosition.facingRad === 'number' &&
+            Number.isFinite(options.initialPlayerPosition.facingRad)
+              ? options.initialPlayerPosition.facingRad
+              : 0,
+        };
+      }
+    }
 
     this.followCamera = new WorldFollowCamera({
       domElement: this.renderer.domElement,
@@ -239,6 +262,14 @@ export class WorldViewport {
 
   public getCanvasElement(): HTMLCanvasElement {
     return this.renderer.domElement;
+  }
+
+  public getPlayerLocationSnapshot(): { x: number; z: number; facingRad: number } {
+    return {
+      x: Math.round(this.playerState.x * 100) / 100,
+      z: Math.round(this.playerState.z * 100) / 100,
+      facingRad: Math.round(this.playerState.facingRad * 1000) / 1000,
+    };
   }
 
   public setMap(map: MapDocument): void {

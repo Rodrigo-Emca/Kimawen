@@ -93,6 +93,7 @@ export {
   computeEffectiveStats,
   createStarterEquipmentState,
   equipItemFromBag,
+  findInventoryItemById,
   formatItemModifiersSummary,
   getBagCapacity,
   unequipSlotToBag,
