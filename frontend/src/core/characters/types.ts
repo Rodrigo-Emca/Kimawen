@@ -113,7 +113,7 @@ export interface CharacterNameCheckResult {
 }
 
 /**
- * Contrato asíncrono preparado para conectar con Kymos-Backend (`T-007`: índice
+ * Contrato asíncrono preparado para conectar con Kimawen-Backend (`T-007`: índice
  * PostgreSQL `UNIQUE (lower(name))`) sin cambiar la UI ni la lógica de validación.
  * Devuelve `true` si el nombre está disponible globalmente y `false` si ya existe.
  */

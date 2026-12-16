@@ -1,8 +1,8 @@
-# Kymos-Frontend
+# Kimawen — Frontend
 
-Cliente oficial de **Kymos** desarrollado con **Vite + TypeScript + HTML5 Canvas** y soporte de empaquetado para **Navegador Web**, **Mobile** y **PC (Windows x64 Portable e Instalador NSIS)**.
+Cliente oficial de **Kimawen** desarrollado con **Vite + TypeScript + HTML5 Canvas** y soporte de empaquetado para **Navegador Web**, **Mobile** y **PC (Windows x64 Portable e Instalador NSIS)**.
 
-> Este repositorio es independiente de `Kymos-Backend`, pero ambos trabajan de forma sincronizada por correlativo de hitos (`XX`) y versión `MAJOR.MINOR` (ver `../skills/gestionar-repositorios/SKILL.md`).
+> Forma parte del monorepo unificado **`Kimawen`** junto a `backend/`, sincronizado por correlativo de hitos (`XX`) y versión `MAJOR.MINOR` (ver `../skills/gestionar-repositorios/SKILL.md`).
 
 ## Requisitos
 
@@ -18,8 +18,8 @@ Cliente oficial de **Kymos** desarrollado con **Vite + TypeScript + HTML5 Canvas
 | `npm run preview` | Previsualiza el build compilado de `dist/`. |
 | `npm test` | Ejecuta la suite de pruebas unitarias con Vitest. |
 | `npm run desktop:dev` | Compila `dist/` y abre el juego en ventana **Electron** (PC). |
-| `npm run build:pc:portable` | Genera el ejecutable portable en `PC-PORTABLE/Kymos v<version>/Kymos.exe`. |
-| `npm run build:pc:installer` | Genera el instalador clásico NSIS en `PC-INSTALADOR/Kymos Setup <version>.exe`. |
+| `npm run build:pc:portable` | Genera el ejecutable portable en `PC-PORTABLE/Kimawen v<version>/Kimawen.exe`. |
+| `npm run build:pc:installer` | Genera el instalador clásico NSIS en `PC-INSTALADOR/Kimawen Setup <version>.exe`. |
 | `npm run build:pc` | Compila y genera **ambas** distribuciones de PC (Portable + Instalador). |
 
 ## Documentación y Seguimiento

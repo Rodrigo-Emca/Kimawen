@@ -25,11 +25,14 @@ export function loadConfig(env = process.env, { loadDotEnv = true } = {}) {
   const supabasePublishableKey = merged.SUPABASE_PUBLISHABLE_KEY?.trim() || '';
   const supabaseSecretKey = merged.SUPABASE_SECRET_KEY?.trim() || '';
   const databaseUrl = merged.DATABASE_URL?.trim() || '';
-  const dbSchema = merged.DB_SCHEMA?.trim() || 'dev';
+  const amplifyDatabaseHost = merged.AMPLIFY_DATABASE_HOST?.trim() || '';
+  const amplifyBackendBranchArn = merged.AMPLIFY_BACKEND_BRANCH_ARN?.trim() || '';
+  const amplifyManaged = Boolean(amplifyDatabaseHost || amplifyBackendBranchArn);
+  const dbSchema = merged.DB_SCHEMA?.trim() || (amplifyManaged ? 'public' : 'dev');
 
   return {
     nodeEnv: merged.NODE_ENV?.trim() || 'development',
-    serviceName: 'kymos-backend',
+    serviceName: 'kimawen-backend',
     version: readPackageVersion(),
     host: merged.HOST?.trim() || '127.0.0.1',
     port,
@@ -43,7 +46,8 @@ export function loadConfig(env = process.env, { loadDotEnv = true } = {}) {
     database: {
       url: databaseUrl,
       schema: dbSchema,
-      configured: Boolean(databaseUrl),
+      amplifyManaged,
+      configured: Boolean(databaseUrl || amplifyManaged),
     },
   };
 }

@@ -47,16 +47,25 @@ describe('AudioSettingsStore', () => {
 
   it('tolera JSON corrupto o valores fuera de rango en storage', () => {
     const storage = new MemoryStorage();
-    storage.setItem('kymos_audio_settings', '{invalido');
+    storage.setItem('kimawen_audio_settings', '{invalido');
     expect(new AudioSettingsStore(storage).getSettings()).toEqual(DEFAULT_AUDIO_SETTINGS);
 
     storage.setItem(
-      'kymos_audio_settings',
+      'kimawen_audio_settings',
       JSON.stringify({ sfxVolume: 2.5, musicVolume: -1 })
     );
     expect(new AudioSettingsStore(storage).getSettings()).toEqual({
       sfxVolume: 1,
       musicVolume: 0,
+    });
+  });
+
+  it('conserva compatibilidad de lectura con clave legacy kymos_audio_settings', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('kymos_audio_settings', JSON.stringify({ sfxVolume: 0.5, musicVolume: 0.25 }));
+    expect(new AudioSettingsStore(storage).getSettings()).toEqual({
+      sfxVolume: 0.5,
+      musicVolume: 0.25,
     });
   });
 });

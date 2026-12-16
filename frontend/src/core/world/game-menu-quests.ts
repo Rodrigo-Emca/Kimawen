@@ -117,7 +117,7 @@ export function buildGuideQuestChapters(
           giver: 'Maestra Brisa · Gremio de Cartógrafos',
           location: 'Mapa del Mundo (M)',
           summary:
-            'El mundo de Kymos es demasiado vasto para confiar solo en la memoria. La cartógrafa del pueblo te pide estrenar tu atlas colocando un marcador personal.',
+            'El mundo de Kimawen es demasiado vasto para confiar solo en la memoria. La cartógrafa del pueblo te pide estrenar tu atlas colocando un marcador personal.',
           objective: 'Abre el Mapa del Mundo y guarda al menos 1 marcador propio.',
           progressText: mapMarkerDone
             ? `${input.customMarkersCount} marcador(es) guardados`
@@ -292,7 +292,7 @@ export function buildGuideQuestChapters(
       accent: '#3e7a96',
       unlocked: false,
       summary:
-        'Islas puente en el corazón oceánico de Kymos: encrucijada de mercaderes, ruinas sumergidas y leyendas marineras.',
+        'Islas puente en el corazón oceánico de Kimawen: encrucijada de mercaderes, ruinas sumergidas y leyendas marineras.',
       quests: [
         {
           id: 'quest-trident',
@@ -352,7 +352,7 @@ export function buildGuideQuestChapters(
       accent: '#7a5c8f',
       unlocked: false,
       summary:
-        'La mayor masa continental de Kymos, hogar de antiguos principados, pasos de alta montaña y observatorios tallados en la roca.',
+        'La mayor masa continental de Kimawen, hogar de antiguos principados, pasos de alta montaña y observatorios tallados en la roca.',
       quests: [
         {
           id: 'quest-grigoz-roads',
@@ -397,7 +397,7 @@ export function buildGuideQuestChapters(
             { label: 'Encuentra los 2 lentes de cristal tallado.', done: false },
             { label: 'Alinea el astrolabio con las estrellas del atardecer.', done: false },
           ],
-          rewards: ['+2 Puntos de Habilidad (Sabiduría)', 'Carta celeste de Kymos'],
+          rewards: ['+2 Puntos de Habilidad (Sabiduría)', 'Carta celeste de Kimawen'],
         },
       ],
     },
@@ -425,7 +425,7 @@ export function buildGuideQuestChapters(
           giver: 'Guardabosques del Sur',
           location: 'Bosque Profundo · Isla Austral',
           summary:
-            'En lo hondo del pinar austral se alzan monumentos cubiertos de musgo y escarcha que narran el origen de los linajes de Kymos.',
+            'En lo hondo del pinar austral se alzan monumentos cubiertos de musgo y escarcha que narran el origen de los linajes de Kimawen.',
           objective: 'Sigue el sendero de linternas hasta el claro ancestral.',
           progressText: 'Se desbloquea al explorar la Isla Austral',
           completed: false,
@@ -448,7 +448,7 @@ export function buildGuideQuestChapters(
           giver: 'Archivo del Gremio',
           location: 'Cabaña del Confín',
           summary:
-            'Un célebre explorador dejó su cuaderno inconcluso en la cabaña más austral. Completarlo cerrará el gran atlas de Kymos.',
+            'Un célebre explorador dejó su cuaderno inconcluso en la cabaña más austral. Completarlo cerrará el gran atlas de Kimawen.',
           objective: 'Encuentra la cabaña del confín y añade tus propias páginas.',
           progressText: 'Encargo regional futuro',
           completed: false,

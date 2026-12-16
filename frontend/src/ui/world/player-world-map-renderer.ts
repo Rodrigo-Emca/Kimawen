@@ -3,6 +3,9 @@ import type {
   WorldAtlasDocument,
   WorldRoute,
 } from '../../core/world-atlas';
+import { loadEditableWorldArtAssets, type LoadedArtAssets } from '../../world-editable/art-assets';
+import { EditableWorldRenderer } from '../../world-editable/renderer';
+import type { EditableWorldDocument } from '../../world-editable/types';
 
 export interface MapCanvasRenderParams {
   canvas: HTMLCanvasElement;
@@ -17,6 +20,8 @@ export interface MapCanvasRenderParams {
   showRevealedRoads: boolean;
   atlas: WorldAtlasDocument;
   discovery: PlayerWorldDiscoveryState;
+  editableDoc?: EditableWorldDocument | null;
+  isInteracting?: boolean;
 }
 
 function loadHtmlImage(url: string): Promise<HTMLImageElement | null> {
@@ -30,11 +35,21 @@ function loadHtmlImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * Renderizador 2D acelerado por `<canvas>` del tamaño del viewport visible para el Mapa del Jugador.
- * Reemplaza el antiguo DOM `<svg mask>` de 7668×5460 (41,8 MP) que provocaba re-rasterización en CPU
- * al arrastrar, logrando 60 FPS constantes durante paneo y zoom.
+ * Renderizador 2D acelerado por `<canvas>` del tamaño del viewport visible para el Mapa del Jugador (`M` / Libro).
+ *
+ * Usa directamente el Mapamundi Editable (`EditableWorldRenderer` + `editable-world.json`) como
+ * fuente única de cartografía (biomas, bosques en 3 densidades, montañas, cuevas, ríos y lagos),
+ * manteniendo la silueta oscurecida anti-spoiler y la niebla radial de exploración estilo Genshin Impact.
+ * Conserva respaldo automático a capas WebP heredadas únicamente si el documento editable no está disponible.
  */
 export class PlayerWorldMapCanvasRenderer {
+  private readonly editableRenderer = new EditableWorldRenderer();
+  private artAssets: LoadedArtAssets | null = null;
+  private editableLoadedKey = '';
+  private editableLoadPromise: Promise<void> | null = null;
+  private darkSilhouetteCanvas: HTMLCanvasElement | null = null;
+
+  // Fallback heredado WebP (solo si fallase la carga de editable-world.json)
   private baseUrl = '';
   private reliefUrl = '';
   private baseImg: HTMLImageElement | null = null;
@@ -49,11 +64,35 @@ export class PlayerWorldMapCanvasRenderer {
   private lastDpr = 1;
 
   public isReady(): boolean {
+    if (this.artAssets?.ready && this.darkSilhouetteCanvas) {
+      return true;
+    }
     return Boolean(this.reliefImg && (this.darkBaseCanvas || this.baseImg));
   }
 
+  public async ensureEditableLoaded(doc: EditableWorldDocument): Promise<void> {
+    const key = `${doc.updatedAt}|${doc.coastlines.length}`;
+    if (this.editableLoadedKey === key && this.artAssets?.ready && this.darkSilhouetteCanvas) {
+      return;
+    }
+    if (this.editableLoadedKey === key && this.editableLoadPromise) {
+      return this.editableLoadPromise;
+    }
+
+    this.editableLoadedKey = key;
+    this.editableLoadPromise = (async () => {
+      const assets = await loadEditableWorldArtAssets();
+      this.artAssets = assets;
+      this.editableRenderer.invalidatePaths();
+      this.editableRenderer.invalidateTerrain(false);
+      this.darkSilhouetteCanvas = this.editableRenderer.renderUnexploredSilhouetteCanvas(doc, assets, 2);
+    })();
+
+    return this.editableLoadPromise;
+  }
+
   public async ensureLoaded(baseUrl: string, reliefUrl: string): Promise<void> {
-    if (this.baseUrl === baseUrl && this.reliefUrl === reliefUrl && this.isReady()) {
+    if (this.baseUrl === baseUrl && this.reliefUrl === reliefUrl && this.reliefImg) {
       return;
     }
     if (this.baseUrl === baseUrl && this.reliefUrl === reliefUrl && this.loadPromise) {
@@ -77,10 +116,6 @@ export class PlayerWorldMapCanvasRenderer {
     return this.loadPromise;
   }
 
-  /**
-   * Pre-hornea una sola vez la silueta oscurecida estilo Genshin sobre un canvas optimizado
-   * (<= 3834 px de ancho) para evitar recalcular filtros CSS en cada frame de arrastre.
-   */
   private buildDarkenedBaseCanvas(baseImg: HTMLImageElement): HTMLCanvasElement {
     const maxW = 3834;
     const ratio = Math.min(1, maxW / Math.max(1, baseImg.naturalWidth));
@@ -157,6 +192,8 @@ export class PlayerWorldMapCanvasRenderer {
       showRevealedRoads,
       atlas,
       discovery,
+      editableDoc,
+      isInteracting = false,
     } = params;
 
     if (vw <= 0 || vh <= 0 || scale <= 0) return;
@@ -166,27 +203,50 @@ export class PlayerWorldMapCanvasRenderer {
     if (!ctx) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#121c2d';
+    ctx.fillStyle = '#0d1724';
     ctx.fillRect(0, 0, vw, vh);
 
+    const useEditable = Boolean(editableDoc && this.artAssets?.ready && this.darkSilhouetteCanvas);
+
     if (isFullDev) {
-      if (this.reliefImg) {
+      if (useEditable && editableDoc && this.artAssets) {
+        const camera = this.computeWorldCamera(editableDoc, mapWidth, scale, offsetX, offsetY, vw, vh);
+        this.editableRenderer.renderPlayerWorldLayer(ctx, vw, vh, dpr, editableDoc, this.artAssets, camera, {
+          showBorders: true,
+          isInteracting,
+        });
+      } else if (this.reliefImg) {
         this.drawVisibleSlice(ctx, this.reliefImg, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
       }
       if (showRevealedRoads) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.drawRoutes(ctx, atlas, discovery, true, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
       }
       return;
     }
 
-    // 1. Capa base oscurecida (silueta limpia de costas y océanos)
-    const darkSource = this.darkBaseCanvas ?? this.baseImg;
+    // 1. Capa base oscurecida (silueta limpia de costas y océanos sin spoilers)
+    const darkSource = useEditable
+      ? this.darkSilhouetteCanvas
+      : (this.darkBaseCanvas ?? this.baseImg);
     if (darkSource) {
-      this.drawVisibleSlice(ctx, darkSource, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
+      this.drawVisibleSlice(
+        ctx,
+        darkSource,
+        mapWidth,
+        mapHeight,
+        scale,
+        offsetX,
+        offsetY,
+        vw,
+        vh,
+        isInteracting
+      );
     }
 
-    // 2. Zonas reveladas con relieve colorido + rutas recortadas por la niebla suave
-    if (!this.reliefImg || !this.revealScratchCanvas || !this.maskScratchCanvas) return;
+    // 2. Zonas reveladas con la cartografía viva + rutas recortadas por la niebla suave
+    if (!this.revealScratchCanvas || !this.maskScratchCanvas) return;
+    if (!useEditable && !this.reliefImg) return;
 
     const discoveredSet = new Set(discovery.discoveredSettlementIds);
     const visibleCircles: Array<{ cx: number; cy: number; r: number }> = [];
@@ -220,12 +280,23 @@ export class PlayerWorldMapCanvasRenderer {
       mctx.fill();
     }
 
-    // Dibujar porción visible del mapa a color + caminos y aplicar máscara suave
+    // Dibujar porción visible del Mapamundi Editable + caminos revelados y aplicar máscara suave
     rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     rctx.globalCompositeOperation = 'source-over';
     rctx.clearRect(0, 0, vw, vh);
-    this.drawVisibleSlice(rctx, this.reliefImg, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
+
+    if (useEditable && editableDoc && this.artAssets) {
+      const camera = this.computeWorldCamera(editableDoc, mapWidth, scale, offsetX, offsetY, vw, vh);
+      this.editableRenderer.renderPlayerWorldLayer(rctx, vw, vh, dpr, editableDoc, this.artAssets, camera, {
+        showBorders: true,
+        isInteracting,
+      });
+    } else if (this.reliefImg) {
+      this.drawVisibleSlice(rctx, this.reliefImg, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
+    }
+
     if (showRevealedRoads) {
+      rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.drawRoutes(rctx, atlas, discovery, false, mapWidth, mapHeight, scale, offsetX, offsetY, vw, vh);
     }
 
@@ -237,6 +308,24 @@ export class PlayerWorldMapCanvasRenderer {
     // Volcar resultado recortado sobre el canvas principal
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.revealScratchCanvas, 0, 0);
+  }
+
+  private computeWorldCamera(
+    doc: EditableWorldDocument,
+    mapWidth: number,
+    scale: number,
+    offsetX: number,
+    offsetY: number,
+    vw: number,
+    vh: number
+  ): { cx: number; cy: number; zoom: number } {
+    const gw = Math.max(1, doc.world.graphWidth || 1278);
+    const worldZoom = (mapWidth / gw) * scale;
+    return {
+      cx: (vw * 0.5 - offsetX) / worldZoom,
+      cy: (vh * 0.5 - offsetY) / worldZoom,
+      zoom: worldZoom,
+    };
   }
 
   /**
@@ -252,7 +341,8 @@ export class PlayerWorldMapCanvasRenderer {
     offsetX: number,
     offsetY: number,
     vw: number,
-    vh: number
+    vh: number,
+    isInteracting = false
   ): void {
     const srcTotalW = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
     const srcTotalH = source instanceof HTMLImageElement ? source.naturalHeight : source.height;
@@ -277,7 +367,7 @@ export class PlayerWorldMapCanvasRenderer {
     const srcH = (dstH / scaledH) * srcTotalH;
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = isInteracting ? 'low' : 'high';
     ctx.drawImage(source, srcX0, srcY0, srcW, srcH, dstX0, dstY0, dstW, dstH);
   }
 
@@ -329,17 +419,29 @@ export class PlayerWorldMapCanvasRenderer {
       }
 
       if (rt.routeType === 'road_primary') {
-        ctx.strokeStyle = 'rgba(120, 66, 26, 0.88)';
-        ctx.lineWidth = Math.max(2, 7 * scale);
+        ctx.strokeStyle = 'rgba(20, 14, 8, 0.50)';
+        ctx.lineWidth = Math.max(2.6, 5.4 * scale);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        const [fx0, fy0] = rt.points[0];
+        ctx.moveTo(offsetX + fx0 * scaledW, offsetY + fy0 * scaledH);
+        for (let i = 1; i < rt.points.length; i++) {
+          const [px, py] = rt.points[i];
+          ctx.lineTo(offsetX + px * scaledW, offsetY + py * scaledH);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(232, 198, 134, 0.92)';
+        ctx.lineWidth = Math.max(1.6, 3.6 * scale);
         ctx.setLineDash([]);
       } else if (rt.routeType === 'sea_route') {
-        ctx.strokeStyle = 'rgba(226, 240, 255, 0.65)';
-        ctx.lineWidth = Math.max(1.5, 4 * scale);
-        ctx.setLineDash([14 * scale, 14 * scale]);
-      } else {
-        ctx.strokeStyle = 'rgba(136, 84, 42, 0.68)';
-        ctx.lineWidth = Math.max(1.5, 4 * scale);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.68)';
+        ctx.lineWidth = Math.max(1.3, 2.8 * scale);
         ctx.setLineDash([12 * scale, 10 * scale]);
+      } else {
+        ctx.strokeStyle = 'rgba(210, 174, 118, 0.78)';
+        ctx.lineWidth = Math.max(1.3, 2.8 * scale);
+        ctx.setLineDash([9 * scale, 7 * scale]);
       }
 
       ctx.beginPath();

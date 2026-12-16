@@ -34,11 +34,11 @@ export type { Firefly };
 
 /**
  * Escena viva 100 % Pixel Art 16-bit (resolución nativa 480×270) de la pantalla
- * principal de Kymos: cielo con dithering Bayer rosa-dorado, cordillera alpina,
+ * principal de Kimawen: cielo con dithering Bayer rosa-dorado, cordillera alpina,
  * colinas de pinos, cabaña acogedora con chimenea humeante, lago reflectante
  * con muelle, puente arqueado y vegetación animada suavemente por la brisa.
  */
-export class KymosTitleScene {
+export class KimawenTitleScene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly fireflies: Firefly[];
   private readonly clouds: Cloud[];
@@ -58,7 +58,7 @@ export class KymosTitleScene {
 
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('No se pudo inicializar el contexto 2D para la escena inicial de Kymos.');
+      throw new Error('No se pudo inicializar el contexto 2D para la escena inicial de Kimawen.');
     }
     this.ctx = ctx;
     this.ctx.imageSmoothingEnabled = false;

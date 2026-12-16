@@ -257,7 +257,7 @@ function drawEarthBank(ctx: CanvasRenderingContext2D, size: number): void {
 
 /**
  * Conjunto compartido de materiales Three.js con texturas Soft Pixel Art
- * calibradas con la paleta cálida "Valle al Atardecer" de Kymos.
+ * calibradas con la paleta cálida "Valle al Atardecer" de Kimawen.
  */
 export class PixelMaterialPalette {
   public readonly woodPlanks: THREE.MeshLambertMaterial;

@@ -1,8 +1,8 @@
-# Kymos-Backend
+# Kimawen — Backend
 
-Servidor y API oficial de **Kymos**, diseñado de forma desacoplada para dar soporte a persistencia, rankings, economía, misiones y futuras funciones multijugador de `Kymos-Frontend`.
+Servidor y API oficial de **Kimawen**, diseñado de forma desacoplada para dar soporte a persistencia, rankings, economía, misiones y futuras funciones multijugador de `frontend/`.
 
-> Este repositorio es independiente de `Kymos-Frontend`, pero ambos trabajan de forma sincronizada por correlativo de hitos (`XX`) y versión `MAJOR.MINOR` (ver `../skills/gestionar-repositorios/SKILL.md`).
+> Forma parte del monorepo unificado **`Kimawen`** junto a `frontend/`, sincronizado por correlativo de hitos (`XX`) y versión `MAJOR.MINOR` (ver `../skills/gestionar-repositorios/SKILL.md`).
 
 ## Requisitos
 

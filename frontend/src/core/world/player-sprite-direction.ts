@@ -43,7 +43,7 @@ export function normalizeSignedAngleRad(rad: number): number {
  * (`flipX`) a partir del ángulo relativo entre hacia dónde mira el personaje (`playerFacingRad`)
  * y la rotación horizontal actual de la cámara (`cameraYawRad`).
  *
- * Convención de Kymos:
+ * Convención de Kimawen:
  * - Cámara mira desde `(sin(yaw), cos(yaw))` hacia el personaje.
  * - `rel ≈ 0°` → mirando directo hacia la cámara (`front`).
  * - `rel ≈ ±180°` → de espaldas a la cámara (`back`).

@@ -36,71 +36,71 @@ export class NewAdventureConfirmModal {
     const { existingProfile } = options;
 
     const backdrop = document.createElement('div');
-    backdrop.className = 'kymos-settings-backdrop kymos-confirm-backdrop';
+    backdrop.className = 'kimawen-settings-backdrop kimawen-confirm-backdrop';
     backdrop.setAttribute('role', 'alertdialog');
     backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-labelledby', 'kymos-overwrite-title');
+    backdrop.setAttribute('aria-labelledby', 'kimawen-overwrite-title');
 
     backdrop.innerHTML = `
-      <div class="kymos-settings-card kymos-confirm-card">
-        <span class="kymos-settings-corner corner-tl" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-tr" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-bl" aria-hidden="true"></span>
-        <span class="kymos-settings-corner corner-br" aria-hidden="true"></span>
+      <div class="kimawen-settings-card kimawen-confirm-card">
+        <span class="kimawen-settings-corner corner-tl" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-tr" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-bl" aria-hidden="true"></span>
+        <span class="kimawen-settings-corner corner-br" aria-hidden="true"></span>
 
-        <header class="kymos-settings-header">
+        <header class="kimawen-settings-header">
           <div>
-            <span class="kymos-settings-eyebrow kymos-confirm-eyebrow">1 PARTIDA POR JUGADOR · ADVERTENCIA</span>
-            <h2 id="kymos-overwrite-title" class="kymos-settings-title">⚠ Iniciar nueva aventura</h2>
+            <span class="kimawen-settings-eyebrow kimawen-confirm-eyebrow">1 PARTIDA POR JUGADOR · ADVERTENCIA</span>
+            <h2 id="kimawen-overwrite-title" class="kimawen-settings-title">⚠ Iniciar nueva aventura</h2>
           </div>
           <button
             type="button"
-            class="kymos-settings-close"
+            class="kimawen-settings-close"
             data-confirm-action="cancel"
             title="Cancelar (Esc)"
             aria-label="Cancelar"
           >✕</button>
         </header>
 
-        <div class="kymos-settings-body">
-          <div class="kymos-confirm-profile-card">
+        <div class="kimawen-settings-body">
+          <div class="kimawen-confirm-profile-card">
             <img
-              class="kymos-confirm-portrait"
+              class="kimawen-confirm-portrait"
               src="${escapeHtml(existingProfile.portraitUrl)}"
               alt="${escapeHtml(existingProfile.latinSpeciesName)}"
               width="48"
               height="48"
               draggable="false"
             />
-            <div class="kymos-confirm-profile-meta">
-              <span class="kymos-confirm-profile-label">Partida actual</span>
+            <div class="kimawen-confirm-profile-meta">
+              <span class="kimawen-confirm-profile-label">Partida actual</span>
               <strong>${escapeHtml(existingProfile.name)}</strong>
               <span>${escapeHtml(existingProfile.latinSpeciesName)}</span>
             </div>
           </div>
 
-          <p class="kymos-confirm-text">
-            En Kymos solo se permite <strong>1 partida por jugador/email</strong>.
+          <p class="kimawen-confirm-text">
+            En Kimawen solo se permite <strong>1 partida por jugador/email</strong>.
             Si inicias una nueva aventura, se <strong>borrará permanentemente</strong> tu partida actual,
             tu exploración del mapa y el personaje <strong>${escapeHtml(existingProfile.name)}</strong>.
           </p>
 
-          <p class="kymos-confirm-subtext">
+          <p class="kimawen-confirm-subtext">
             ¿Deseas eliminar la partida anterior y crear un nuevo viajero desde cero?
           </p>
         </div>
 
-        <footer class="kymos-settings-footer kymos-confirm-actions">
+        <footer class="kimawen-settings-footer kimawen-confirm-actions">
           <button
             type="button"
-            class="kymos-settings-btn"
+            class="kimawen-settings-btn"
             data-confirm-action="cancel"
           >
             Conservar mi partida
           </button>
           <button
             type="button"
-            class="kymos-settings-btn kymos-settings-btn-danger"
+            class="kimawen-settings-btn kimawen-settings-btn-danger"
             data-confirm-action="confirm"
           >
             🗑 Borrar y reiniciar

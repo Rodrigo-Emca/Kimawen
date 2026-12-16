@@ -10,7 +10,7 @@ const migrationPath = resolve(backendRoot, 'sql', '001_world_atlas.sql');
 const defaultAtlasPath = resolve(
   backendRoot,
   '..',
-  'Kymos-Frontend',
+  'frontend',
   'public',
   'world',
   'world-atlas.json'
@@ -247,21 +247,42 @@ export async function seedWorldAtlas(client, schema, atlas) {
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const skipMigration = args.includes('--skip-migration');
+  const positionalArgs = args.filter((arg) => !arg.startsWith('--'));
+
   const config = loadConfig();
-  if (!config.database.configured) {
-    console.error('DATABASE_URL no está configurada en Kymos-Backend/.env.');
+  const hasPgFields = Boolean(process.env.PGHOST && process.env.PGUSER && process.env.PGPASSWORD && process.env.PGDATABASE);
+  if (!config.database.configured && !hasPgFields) {
+    console.error('DATABASE_URL o variables PGHOST/PGUSER/PGPASSWORD/PGDATABASE no están configuradas.');
     process.exit(1);
   }
 
-  const schema = assertSafeSchema(config.database.schema);
-  const atlasPath = process.argv[2] ? resolve(process.argv[2]) : defaultAtlasPath;
+  const schema = assertSafeSchema(hasPgFields ? (process.env.DB_SCHEMA || 'public') : config.database.schema);
+  const atlasPath = positionalArgs[0] ? resolve(positionalArgs[0]) : defaultAtlasPath;
   const atlas = JSON.parse(readFileSync(atlasPath, 'utf8'));
 
-  const pool = createDbPool(config);
+  const pool = hasPgFields
+    ? createDbPool({
+        database: {
+          configured: true,
+          pgFields: {
+            host: process.env.PGHOST,
+            port: Number(process.env.PGPORT || 5432),
+            user: process.env.PGUSER,
+            password: process.env.PGPASSWORD,
+            database: process.env.PGDATABASE,
+            ssl: true,
+          },
+        },
+      })
+    : createDbPool(config);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await runMigration(client, schema);
+    if (!skipMigration) {
+      await runMigration(client, schema);
+    }
     await seedWorldAtlas(client, schema, atlas);
     await client.query('COMMIT');
 

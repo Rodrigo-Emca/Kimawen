@@ -252,7 +252,7 @@ export function computeGuideProgress(input: ComputeGuideProgressInput): GuidePro
       title: 'Llegada al Valle',
       category: 'Historia',
       icon: '🏡',
-      description: 'Instálate en tu parcela inicial y da tus primeros pasos por Kymos.',
+      description: 'Instálate en tu parcela inicial y da tus primeros pasos por Kimawen.',
       current: 1,
       target: 1,
       completed: true,
@@ -347,7 +347,7 @@ export function computeGuideProgress(input: ComputeGuideProgressInput): GuidePro
       id: 'mail-welcome',
       sender: 'Consejo del Valle',
       senderRole: 'Bienvenida al Pueblo Inicial',
-      subject: `Bienvenido a Kymos, ${input.profile.name}`,
+      subject: `Bienvenido a Kimawen, ${input.profile.name}`,
       dateLabel: 'Día 1 · Atardecer',
       sealIcon: '🕯',
       bodyParagraphs: [

@@ -37,7 +37,7 @@ export function createMapDocument(options: CreateMapOptions): MapDocument {
 
   return {
     formatVersion: MAP_FORMAT_VERSION,
-    id: options.id ?? generateMapId('kymos-map'),
+    id: options.id ?? generateMapId('kimawen-map'),
     name: trimmedName,
     width: options.width,
     height: options.height,

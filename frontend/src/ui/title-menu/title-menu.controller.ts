@@ -2,11 +2,11 @@ import { APP_VERSION } from '../../config/app-version';
 import type { TitleMenuAction } from '../../core/types';
 
 const MENU_MESSAGES: Record<TitleMenuAction, string> = {
-  'nueva-partida': 'Próximamente · Aquí comenzará tu primer viaje por el valle de Kymos',
+  'nueva-partida': 'Próximamente · Aquí comenzará tu primer viaje por el valle de Kimawen',
   continuar: 'Próximamente · Guardado local y sincronización en la nube',
   cuenta: 'Próximamente · Acceso con Google y Email vía Supabase Auth',
   ajustes: 'Ajustes de audio, cámara y preferencias',
-  acerca: `Kymos v${APP_VERSION} · Un mundo tranquilo de granja, magia y relatos literarios`,
+  acerca: `Kimawen v${APP_VERSION} · Un mundo tranquilo de granja, magia y relatos literarios`,
 };
 
 export interface TitleMenuOptions {
@@ -89,7 +89,7 @@ export function initTitleMenu(options: TitleMenuOptions = {}): TitleMenuHandle {
       if (action && options.onAction?.(action) === true) {
         return;
       }
-      showToast((action && MENU_MESSAGES[action]) ?? 'Próximamente en Kymos');
+      showToast((action && MENU_MESSAGES[action]) ?? 'Próximamente en Kimawen');
     });
   });
 

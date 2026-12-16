@@ -5,7 +5,8 @@ export interface WorldUiSettings {
   showPlayerNameplate: boolean;
 }
 
-const WORLD_UI_SETTINGS_KEY = 'kymos_world_ui_settings_v1';
+const WORLD_UI_SETTINGS_KEY = 'kimawen_world_ui_settings_v1';
+const LEGACY_WORLD_UI_SETTINGS_KEY = 'kymos_world_ui_settings_v1';
 
 export const DEFAULT_WORLD_UI_SETTINGS: Readonly<WorldUiSettings> = {
   showPlayerNameplate: true,
@@ -45,7 +46,9 @@ export class WorldUiSettingsStore {
   private load(): WorldUiSettings {
     if (!this.storage) return { ...DEFAULT_WORLD_UI_SETTINGS };
     try {
-      const raw = this.storage.getItem(WORLD_UI_SETTINGS_KEY);
+      const raw =
+        this.storage.getItem(WORLD_UI_SETTINGS_KEY) ??
+        this.storage.getItem(LEGACY_WORLD_UI_SETTINGS_KEY);
       if (!raw) return { ...DEFAULT_WORLD_UI_SETTINGS };
       const parsed: unknown = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_WORLD_UI_SETTINGS };

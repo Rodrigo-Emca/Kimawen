@@ -116,7 +116,7 @@ export function createStarterValleyMap(
   height = DEFAULT_MAP_SIZE
 ): MapDocument {
   const map = createMapDocument({
-    id: 'kymos-parcela-inicial',
+    id: 'kimawen-parcela-inicial',
     name: 'Parcela Inicial del Valle',
     width,
     height,

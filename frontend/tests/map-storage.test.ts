@@ -40,7 +40,7 @@ describe('MapStorageService (Fase 5 · T-012)', () => {
     expect(buildMapExportFilename('  Bosque Norte — Estación #2!  ')).toBe(
       'bosque-norte-estacion-2.json'
     );
-    expect(buildMapExportFilename('   ')).toBe('mapa-kymos.json');
+    expect(buildMapExportFilename('   ')).toBe('mapa-kimawen.json');
   });
 
   it('guarda y gestiona múltiples mapas por nombre, recuerda el último activo y conserva todo intacto', () => {
@@ -150,7 +150,7 @@ describe('MapStorageService (Fase 5 · T-012)', () => {
   });
 
   it('el plugin solo-dev de Vite guarda, renombra y elimina archivos .json reales en public/maps/ con index.json', async () => {
-    const tempMapsDir = mkdtempSync(join(tmpdir(), 'kymos-dev-maps-'));
+    const tempMapsDir = mkdtempSync(join(tmpdir(), 'kimawen-dev-maps-'));
     try {
       const plugin = createDevMapsPlugin(tempMapsDir);
       let middleware: ((req: unknown, res: unknown, next: () => void) => Promise<void>) | null =
