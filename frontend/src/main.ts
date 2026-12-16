@@ -12,6 +12,7 @@ import type { MapDocument } from './core/map-editor';
 import {
   extractPasswordResetTokenFromSearch,
   getAuthService,
+  shouldOpenAccountModalFromSearch,
   type AuthState,
 } from './core/services/auth-service';
 import {
@@ -333,6 +334,9 @@ function bootstrap(): void {
   const initialResetToken = extractPasswordResetTokenFromSearch(window.location.search);
   if (initialResetToken) {
     accountModal.open({ resetToken: initialResetToken });
+  } else if (shouldOpenAccountModalFromSearch(window.location.search)) {
+    accountModal.open();
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
   }
 
   void fetchReleaseStatusManifest().then((loaded) => {

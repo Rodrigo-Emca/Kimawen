@@ -12,6 +12,7 @@ Historial vivo de errores detectados en **Kymos-Frontend**, su causa raíz, solu
 | B-004 | Pestañas del panel lateral del Editor del Mundo (`Regiones / Pueblos / Cont. / Rutas / Planos`) se solapan horizontalmente | Baja | Resuelto (09/12/2026) | `#008` |
 | B-005 | Botón `✕` de cierre en la barra superior de la Guía del Viajero tiene distinto tamaño que el botón global Fullscreen (`⛶`) a su lado | Baja | Resuelto (11/12/2026) | `#012` |
 | B-006 | Indicador de versión del menú principal quedó fijo en `v0.1.0` tras subir a `v0.2.0` | Media | Resuelto (11/12/2026) | `#012` |
+| B-007 | Abrir Condiciones del Servicio / Política de Privacidad desde Cuenta y pulsar «Volver» regresaba a la pantalla inicial perdiendo los datos escritos | Media | Resuelto (16/12/2026) | `#015` |
 
 ---
 
@@ -114,3 +115,22 @@ El texto `v0.1.0` había sido escrito de forma estática en `index.html` y `titl
 
 #### 3. Solución y verificación de regresión
 Se creó `src/config/app-version.ts` importando `package.json` (`APP_VERSION` + `formatAppVersionLabel()`) e inyectándolo automáticamente en el badge superior (`#app-version-label`), el toast `Acerca` y el sistema de Notas de la Versión. Cubierto con pruebas de regresión en `tests/release-status.test.ts` (`127/127` aprobados) y `npm run build` limpio.
+
+---
+
+### B-007 - Abrir Condiciones del Servicio / Política de Privacidad desde Cuenta regresaba a la pantalla inicial y perdía los datos escritos
+
+- **Severidad:** Media *(UX / pérdida de formulario)*
+- **Estado:** Resuelto el 16/12/2026 en `#015` (`015-bugfix-modal-legal-cuenta`)
+- **Módulo afectado:** `src/ui/title-menu/account-modal.ts`, `src/ui/title-menu/legal-document-modal.ts`, `src/config/legal-documents.ts`, `src/styles/account-modal.css`, `public/privacidad.html`, `public/terminos.html`, `src/main.ts`
+
+#### 1. Síntoma y pasos para reproducir
+Al abrir **Cuenta · Google / Email**, comenzar a escribir datos en *Iniciar sesión* o *Crear cuenta*, abrir **Condiciones del Servicio** o **Política de Privacidad** y pulsar **«← Volver a Kimawen»**, el navegador regresaba a la pantalla inicial cerrando el modal de Cuenta y descartando lo escrito.
+
+#### 2. Causa raíz
+Los enlaces legales navegaban directamente a páginas estáticas (`./terminos.html` y `./privacidad.html`) cuyo botón de retorno apuntaba a `./` (pantalla inicial sin estado de modal).
+
+#### 3. Solución y verificación de regresión
+1. Se creó `LegalDocumentModal` (`src/ui/title-menu/legal-document-modal.ts`) con contenido compartido (`src/config/legal-documents.ts`) que se abre **encima** de `AccountModal` sin desmontarlo ni re-renderizar sus campos (`← Volver a Cuenta` y `Esc` cierran solo el sub-modal legal conservando intacto todo lo escrito en el formulario).
+2. En las páginas públicas independientes (`public/privacidad.html` y `public/terminos.html`, necesarias para Google Auth Platform) se actualizó el botón de retorno a `./?auth_action=open-account`, manejado en `src/main.ts` mediante `shouldOpenAccountModalFromSearch()` para reabrir automáticamente el modal de Cuenta.
+3. Validado con pruebas unitarias en `tests/auth-service.test.ts` y `npm run build` limpio.

@@ -36,6 +36,18 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-16',
+    kind: 'PATCH',
+    title: 'Lectura de Condiciones y Privacidad sin perder datos en Cuenta',
+    summary:
+      'Corrección de usabilidad en el modal «Cuenta · Google / Email» para revisar los documentos legales sin abandonar el formulario.',
+    highlights: [
+      'Condiciones del Servicio y Política de Privacidad ahora se abren en un sub-modal encima de «Cuenta · Google / Email»: al pulsar «← Volver a Cuenta» o Esc conservás todo lo que estabas escribiendo intacto.',
+      'El botón «← Volver a Cuenta» de las páginas públicas independientes (/privacidad.html y /terminos.html) regresa directamente al modal de Cuenta.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-16',
     kind: 'MINOR',
