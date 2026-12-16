@@ -29,7 +29,7 @@ import type { DevCharactersView } from './ui/dev-editor/dev-characters.view';
 import type { DevEditorView } from './ui/dev-editor/dev-editor.view';
 import type { DevLauncherView } from './ui/dev-editor/dev-launcher';
 import type { DevQuizView } from './ui/dev-editor/dev-quiz.view';
-import type { DevWorldView } from './ui/dev-editor/dev-world.view';
+import type { EditableWorldApp } from './world-editable/editor-app';
 import { NewAdventureConfirmModal } from './ui/title-menu/new-adventure-confirm-modal';
 import { ReleaseNotesModal } from './ui/title-menu/release-notes-modal';
 import { TitleSettingsModal } from './ui/title-menu/settings-modal';
@@ -545,7 +545,7 @@ function bootstrap(): void {
     let devEditorView: DevEditorView | null = null;
     let devCharactersView: DevCharactersView | null = null;
     let devQuizView: DevQuizView | null = null;
-    let devWorldView: DevWorldView | null = null;
+    let devWorldView: EditableWorldApp | null = null;
     let isLoadingDevModule = false;
 
     const disposeDevViews = (): void => {
@@ -713,12 +713,13 @@ function bootstrap(): void {
       try {
         await Promise.all([
           import('./styles/dev-editor.css'),
-          import('./styles/dev-characters.css'),
-          import('./styles/dev-world.css'),
+          import('./world-editable/styles.css'),
         ]);
-        const { DevWorldView: DevWorldViewClass } = await import('./ui/dev-editor/dev-world.view');
+        const { EditableWorldApp: EditableWorldAppClass } = await import(
+          './world-editable/editor-app'
+        );
         if (activeView !== 'dev-world') return;
-        devWorldView = new DevWorldViewClass({
+        devWorldView = new EditableWorldAppClass({
           root: devEditorRoot,
           onBackToLauncher: () => {
             void showDevLauncherView();

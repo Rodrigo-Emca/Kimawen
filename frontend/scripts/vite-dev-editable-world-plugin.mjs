@@ -54,8 +54,9 @@ export function createEditableWorldPlugin(editableWorldPath) {
         const [pathname, query] = rawUrl.split('?');
 
         if (pathname === '/mapamundieditable' || pathname === '/mapamundieditable/') {
-          req.url = '/mapamundieditable.html' + (query ? `?${query}` : '');
-          next();
+          res.statusCode = 302;
+          res.setHeader('Location', '/#dev-world');
+          res.end();
           return;
         }
 

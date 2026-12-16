@@ -13,12 +13,6 @@
   --ew-red: #f87171;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
 #editable-world-root {
   margin: 0;
   padding: 0;
@@ -26,9 +20,13 @@ body,
   height: 100dvh;
   overflow: hidden;
   background: var(--ew-bg);
-  color: var(--ew-text);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 12.5px;
+}
+
+.ew-shell,
+.ew-shell *,
+.ew-modal-backdrop,
+.ew-modal-backdrop * {
+  box-sizing: border-box;
 }
 
 .ew-shell {
@@ -37,6 +35,15 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background: var(--ew-bg);
+  color: var(--ew-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 12.5px;
+}
+
+/* Reserve top-right clearance for Kimawen's global fullscreen ⛶ button when mounted inside #dev-editor-root */
+.dev-editor-root .ew-topbar {
+  padding-right: 60px;
 }
 
 /* Compact single-row Header */
@@ -163,8 +170,9 @@ body,
   color: #fde68a;
 }
 
-/* Buttons */
-button {
+/* Buttons (scoped strictly inside .ew-shell and .ew-modal-backdrop) */
+.ew-shell button,
+.ew-modal-backdrop button {
   font-family: inherit;
   cursor: pointer;
 }

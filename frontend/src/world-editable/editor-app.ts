@@ -82,10 +82,19 @@ const TOOL_HELP: Record<EditorToolId, string> = {
   'place-settlement': 'Nuevo Pueblo: clic en cualquier punto para añadir un asentamiento y nombrarlo',
 };
 
+export interface EditableWorldAppOptions {
+  root: HTMLElement;
+  onBackToLauncher?: () => void;
+  onExitToTitle?: () => void;
+}
+
 export class EditableWorldApp {
   private readonly root: HTMLElement;
+  private readonly onBackToLauncher?: () => void;
+  private readonly onExitToTitle?: () => void;
   private readonly renderer = new EditableWorldRenderer();
   private readonly history = new UndoHistory<EditableWorldDocument>(35);
+  private disposed = false;
 
   private doc: EditableWorldDocument | null = null;
   private source: EditableWorldSource = 'static';
@@ -202,11 +211,34 @@ export class EditableWorldApp {
   private toastTimer: number | null = null;
   private pendingNamedStamp: { kind: StampKind; x: number; y: number; scale: number } | null = null;
   private renderScheduled = false;
+  private globalEventsBound = false;
 
-  constructor(root: HTMLElement) {
-    this.root = root;
+  constructor(rootOrOptions: HTMLElement | EditableWorldAppOptions) {
+    if (rootOrOptions instanceof HTMLElement) {
+      this.root = rootOrOptions;
+    } else {
+      this.root = rootOrOptions.root;
+      this.onBackToLauncher = rootOrOptions.onBackToLauncher;
+      this.onExitToTitle = rootOrOptions.onExitToTitle;
+    }
     this.renderLoading();
     void this.bootstrap();
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    if (this.toastTimer) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    if (this.globalEventsBound) {
+      window.removeEventListener('resize', this.handleWindowResize);
+      window.removeEventListener('keydown', this.handleWindowKeyDown);
+      window.removeEventListener('keyup', this.handleWindowKeyUp);
+      document.removeEventListener('click', this.handleDocumentClick);
+      this.globalEventsBound = false;
+    }
+    this.root.innerHTML = '';
   }
 
   private renderLoading(): void {
@@ -223,6 +255,7 @@ export class EditableWorldApp {
         loadEditableWorld(),
         loadEditableWorldArtAssets(),
       ]);
+      if (this.disposed) return;
       this.doc = doc;
       this.source = source;
       this.assets = assets;
@@ -253,11 +286,18 @@ export class EditableWorldApp {
           ? 'Respaldo local'
           : 'Base';
 
+    const navButtonsHtml = this.onBackToLauncher
+      ? `
+          <button type="button" class="btn-secondary" id="btn-back-launcher" title="Volver al selector de Modo Desarrollador">← Desarrollo</button>
+          ${this.onExitToTitle ? `<button type="button" class="btn-secondary" id="btn-exit-title" title="Volver al menú principal">Menú</button>` : ''}
+        `
+      : `<a class="btn-secondary btn-icon" href="/" style="text-decoration:none;" title="Volver al juego">←</a>`;
+
     this.root.innerHTML = `
       <div class="ew-shell">
         <header class="ew-topbar">
           <div class="ew-brand">
-            <a class="btn-secondary btn-icon" href="/" style="text-decoration:none;" title="Volver al juego">←</a>
+            ${navButtonsHtml}
             <div class="ew-brand-titles">
               <h1 id="ew-top-title">${esc(this.doc.world.name)}</h1>
               <div class="ew-brand-sub" id="ew-top-sub"></div>
@@ -445,7 +485,13 @@ export class EditableWorldApp {
   }
 
   private bindUiHandlers(): void {
-    // Top buttons & collapsible sidebars
+    // Top navigation & collapsible sidebars
+    document.getElementById('btn-back-launcher')?.addEventListener('click', () => {
+      this.onBackToLauncher?.();
+    });
+    document.getElementById('btn-exit-title')?.addEventListener('click', () => {
+      this.onExitToTitle?.();
+    });
     document.getElementById('btn-toggle-left')?.addEventListener('click', () => {
       this.leftCollapsed = !this.leftCollapsed;
       this.applyPanelState(true);
@@ -491,9 +537,6 @@ export class EditableWorldApp {
     document.getElementById('btn-file-menu')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       document.getElementById('ew-file-dropdown')?.classList.toggle('is-open');
-    });
-    document.addEventListener('click', () => {
-      document.getElementById('ew-file-dropdown')?.classList.remove('is-open');
     });
 
     // Special Forest Name Modal handlers
@@ -609,130 +652,145 @@ export class EditableWorldApp {
     });
   }
 
+  private readonly handleDocumentClick = (): void => {
+    document.getElementById('ew-file-dropdown')?.classList.remove('is-open');
+  };
+
+  private readonly handleWindowResize = (): void => {
+    if (this.disposed) return;
+    const wasAtMin = Math.abs(this.camera.zoom - this.fitZoom) < 0.03;
+    this.recomputeViewportZoomBounds();
+    if (wasAtMin) {
+      this.fitWorldToViewport();
+    } else {
+      this.camera.zoom = Math.max(this.minZoom, Math.min(MAX_EDITOR_ZOOM, this.camera.zoom));
+      this.clampCamera();
+      this.updateZoomLabel();
+    }
+    this.scheduleRender();
+  };
+
+  private readonly handleWindowKeyUp = (ev: KeyboardEvent): void => {
+    if (this.disposed) return;
+    if (ev.code === 'Space') {
+      this.spacePressed = false;
+      this.updateCanvasCursor();
+    }
+  };
+
+  private readonly handleWindowKeyDown = (ev: KeyboardEvent): void => {
+    if (this.disposed) return;
+    const target = ev.target as HTMLElement | null;
+    const inInput =
+      target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
+      ev.preventDefault();
+      void this.performSave();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
+      if (!inInput) {
+        ev.preventDefault();
+        if (ev.shiftKey) this.performRedo();
+        else this.performUndo();
+      }
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') {
+      if (!inInput) {
+        ev.preventDefault();
+        this.performRedo();
+      }
+      return;
+    }
+    if (ev.key === 'Escape') {
+      if (this.pendingNamedStamp) {
+        this.closeNamedStampModal();
+        return;
+      }
+      if (inInput && target) {
+        target.blur();
+      }
+      if (this.hover.draftPoints.length > 0) {
+        this.hover.draftPoints = [];
+        this.scheduleRender();
+        return;
+      }
+      const hadSelection = this.selection.type !== 'world';
+      if (hadSelection) {
+        this.selection = { type: 'world' };
+        this.refreshInspector();
+        this.refreshSidebarList();
+      }
+      if (this.activeTool !== 'select') {
+        this.setTool('select');
+      } else if (hadSelection) {
+        this.scheduleRender();
+      }
+      return;
+    }
+    if (inInput) return;
+
+    if (ev.code === 'Space') {
+      this.spacePressed = true;
+      if (this.canvasEl) this.canvasEl.style.cursor = 'grab';
+      return;
+    }
+    if (ev.key === 'Tab') {
+      ev.preventDefault();
+      const bothHidden = this.leftCollapsed && this.rightCollapsed;
+      this.leftCollapsed = !bothHidden;
+      this.rightCollapsed = !bothHidden;
+      this.applyPanelState(true);
+      return;
+    }
+    if (ev.key === 'Enter' && this.hover.draftPoints.length > 0) {
+      ev.preventDefault();
+      this.commitDraftShape();
+      return;
+    }
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && this.activeTool === 'coast-nodes') {
+      if (this.hover.hoveredCoastId && this.hover.hoveredNodeIndex !== null && this.doc) {
+        const coast = this.doc.coastlines.find((c) => c.id === this.hover.hoveredCoastId);
+        if (coast && coast.points.length > 3) {
+          this.history.pushSnapshot(this.doc);
+          removeCoastNode(coast, this.hover.hoveredNodeIndex);
+          this.hover.hoveredNodeIndex = null;
+          this.markDirty(true, false);
+        }
+      }
+      return;
+    }
+
+    const shortcutMap: Record<string, EditorToolId> = {
+      v: 'select',
+      n: 'coast-nodes',
+      e: 'coast-push',
+      i: 'new-land',
+      l: 'new-lake',
+      b: 'biome-brush',
+      s: 'stamp-place',
+      d: 'stamp-erase',
+      r: 'draw-river',
+      c: 'draw-route',
+      x: 'draw-blocked',
+      m: 'place-event',
+      p: 'place-settlement',
+    };
+    const nextTool = shortcutMap[ev.key.toLowerCase()];
+    if (nextTool) {
+      this.setTool(nextTool);
+    }
+  };
+
   private bindGlobalEvents(): void {
-    window.addEventListener('resize', () => {
-      const wasAtMin = Math.abs(this.camera.zoom - this.fitZoom) < 0.03;
-      this.recomputeViewportZoomBounds();
-      if (wasAtMin) {
-        this.fitWorldToViewport();
-      } else {
-        this.camera.zoom = Math.max(this.minZoom, Math.min(MAX_EDITOR_ZOOM, this.camera.zoom));
-        this.clampCamera();
-        this.updateZoomLabel();
-      }
-      this.scheduleRender();
-    });
-    window.addEventListener('keydown', (ev) => {
-      const target = ev.target as HTMLElement | null;
-      const inInput =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
-
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
-        ev.preventDefault();
-        void this.performSave();
-        return;
-      }
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
-        if (!inInput) {
-          ev.preventDefault();
-          if (ev.shiftKey) this.performRedo();
-          else this.performUndo();
-        }
-        return;
-      }
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') {
-        if (!inInput) {
-          ev.preventDefault();
-          this.performRedo();
-        }
-        return;
-      }
-      if (ev.key === 'Escape') {
-        if (this.pendingNamedStamp) {
-          this.closeNamedStampModal();
-          return;
-        }
-        if (inInput && target) {
-          target.blur();
-        }
-        if (this.hover.draftPoints.length > 0) {
-          this.hover.draftPoints = [];
-          this.scheduleRender();
-          return;
-        }
-        const hadSelection = this.selection.type !== 'world';
-        if (hadSelection) {
-          this.selection = { type: 'world' };
-          this.refreshInspector();
-          this.refreshSidebarList();
-        }
-        if (this.activeTool !== 'select') {
-          this.setTool('select');
-        } else if (hadSelection) {
-          this.scheduleRender();
-        }
-        return;
-      }
-      if (inInput) return;
-
-      if (ev.code === 'Space') {
-        this.spacePressed = true;
-        if (this.canvasEl) this.canvasEl.style.cursor = 'grab';
-        return;
-      }
-      if (ev.key === 'Tab') {
-        ev.preventDefault();
-        const bothHidden = this.leftCollapsed && this.rightCollapsed;
-        this.leftCollapsed = !bothHidden;
-        this.rightCollapsed = !bothHidden;
-        this.applyPanelState(true);
-        return;
-      }
-      if (ev.key === 'Enter' && this.hover.draftPoints.length > 0) {
-        ev.preventDefault();
-        this.commitDraftShape();
-        return;
-      }
-      if ((ev.key === 'Delete' || ev.key === 'Backspace') && this.activeTool === 'coast-nodes') {
-        if (this.hover.hoveredCoastId && this.hover.hoveredNodeIndex !== null && this.doc) {
-          const coast = this.doc.coastlines.find((c) => c.id === this.hover.hoveredCoastId);
-          if (coast && coast.points.length > 3) {
-            this.history.pushSnapshot(this.doc);
-            removeCoastNode(coast, this.hover.hoveredNodeIndex);
-            this.hover.hoveredNodeIndex = null;
-            this.markDirty(true, false);
-          }
-        }
-        return;
-      }
-
-      const shortcutMap: Record<string, EditorToolId> = {
-        v: 'select',
-        n: 'coast-nodes',
-        e: 'coast-push',
-        i: 'new-land',
-        l: 'new-lake',
-        b: 'biome-brush',
-        s: 'stamp-place',
-        d: 'stamp-erase',
-        r: 'draw-river',
-        c: 'draw-route',
-        x: 'draw-blocked',
-        m: 'place-event',
-        p: 'place-settlement',
-      };
-      const nextTool = shortcutMap[ev.key.toLowerCase()];
-      if (nextTool) {
-        this.setTool(nextTool);
-      }
-    });
-
-    window.addEventListener('keyup', (ev) => {
-      if (ev.code === 'Space') {
-        this.spacePressed = false;
-        this.updateCanvasCursor();
-      }
-    });
+    if (this.globalEventsBound) return;
+    this.globalEventsBound = true;
+    window.addEventListener('resize', this.handleWindowResize);
+    window.addEventListener('keydown', this.handleWindowKeyDown);
+    window.addEventListener('keyup', this.handleWindowKeyUp);
+    document.addEventListener('click', this.handleDocumentClick);
   }
 
   private setTool(tool: EditorToolId): void {
