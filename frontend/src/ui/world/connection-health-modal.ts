@@ -87,21 +87,15 @@ export class ConnectionHealthModal {
   private render(): void {
     if (!this.backdropEl || !this.currentOptions) return;
     const snap = this.currentOptions.getSnapshot();
-    const platformLabel = snap.platform === 'pc' ? 'Escritorio PC (archivo local)' : 'Navegador Web';
-    const versionLabel = snap.isSaveLockedGuest
-      ? 'Sin guardar (requiere cuenta)'
-      : snap.saveVersion
-        ? `Nube v${snap.saveVersion}`
-        : 'Solo local (PC)';
     const actionLabel = this.isSyncing
       ? 'Guardando...'
       : snap.isSaveLockedGuest
-        ? '💾 Guardar partida'
+        ? 'Guardar partida'
         : snap.tone === 'offline'
-          ? '🔄 Reintentar conexión y guardar'
+          ? 'Reintentar y guardar'
           : snap.tone === 'online'
-            ? '💾 Guardar y sincronizar ahora'
-            : '💾 Guardar partida en PC';
+            ? 'Guardar ahora'
+            : 'Guardar en PC';
     const saveBtnClass = snap.isSaveLockedGuest
       ? 'kimawen-settings-btn world-conn-save-btn-guest-locked'
       : 'kimawen-settings-btn kimawen-settings-btn-primary';
@@ -131,20 +125,12 @@ export class ConnectionHealthModal {
         </header>
 
         <div class="kimawen-settings-body world-conn-body">
-          <div class="world-conn-stats-grid">
+          <div class="world-conn-stats-list">
             <div class="world-conn-stat">
-              <span class="world-conn-stat-label">Entorno</span>
-              <strong class="world-conn-stat-value">${escapeHtml(platformLabel)}</strong>
-            </div>
-            <div class="world-conn-stat">
-              <span class="world-conn-stat-label">Versión guardada</span>
-              <strong class="world-conn-stat-value">${escapeHtml(versionLabel)}</strong>
-            </div>
-            <div class="world-conn-stat world-conn-stat-wide">
               <span class="world-conn-stat-label">Autoguardado</span>
               <strong class="world-conn-stat-value">${escapeHtml(snap.autosaveLabel)}</strong>
             </div>
-            <div class="world-conn-stat world-conn-stat-wide">
+            <div class="world-conn-stat">
               <span class="world-conn-stat-label">Último guardado</span>
               <strong class="world-conn-stat-value">${escapeHtml(formatLastSaved(snap.lastSavedAt))}</strong>
             </div>
@@ -155,7 +141,7 @@ export class ConnectionHealthModal {
           </p>
         </div>
 
-        <footer class="kimawen-settings-footer kimawen-confirm-actions">
+        <footer class="kimawen-settings-footer world-conn-actions">
           <button
             type="button"
             class="kimawen-settings-btn"

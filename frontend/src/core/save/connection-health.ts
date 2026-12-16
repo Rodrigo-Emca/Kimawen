@@ -162,7 +162,7 @@ export function computeConnectionHealthSnapshot(params: {
         'Sin conexión · Autoguardado online desactivado (respaldo periódico en el navegador). Guardá manualmente y reconectate.',
       autosaveLabel: 'Online desactivado · Respaldo periódico en el navegador',
       guidance:
-        'Revisá tu conexión a internet. No te preocupes, guardamos tu partida en local en el navegador; presioná «💾 Guardar» para asegurar tus avances, no cierres el navegador e intentá reconectarte.',
+        'Revisá tu conexión a internet. No te preocupes, guardamos tu partida en local en el navegador; presioná «Guardar» para asegurar tus avances, no cierres el navegador e intentá reconectarte.',
       saveVersion,
       lastSavedAt,
       hasPendingLocalChanges: true,
