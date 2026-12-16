@@ -36,6 +36,20 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-16',
+    kind: 'MINOR',
+    title: 'Cuentas con Google y Email, Logotipo Oficial y Páginas Legales',
+    summary:
+      'Ya podés vincular tu cuenta en Kimawen con Google o correo electrónico, manteniendo intacto el modo invitado local y estrenando nuestro emblema oficial.',
+    highlights: [
+      'Nuevo acceso «Cuenta · Google / Email» integrado con AWS Amplify Gen 3: registro con verificación de correo obligatoria, inicio de sesión, recuperación de contraseña, botón «Continuar con Google» y opción irreversible de eliminación definitiva de cuenta.',
+      'Modo invitado local preservado: podés jugar libremente sin cuenta y conectar Google o Email cuando quieras desde el menú inicial.',
+      'Estrenamos el logotipo oficial de Kimawen (emblema «K» con enredadera y farol de orbe celeste espiritual) en la interfaz, favicon web e ícono de escritorio.',
+      'Publicación de nuestras páginas oficiales de Política de Privacidad y Condiciones del Servicio accesibles desde el juego.',
+    ],
+  },
+  {
     version: '0.2.2',
     date: '2026-12-16',
     kind: 'PATCH',

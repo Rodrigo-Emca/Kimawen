@@ -6,6 +6,16 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Frontend v0.3.0`.
+
+### Agregado
+- **Autenticación Amplify Gen 3, Middleware API y Migración `public.players` con RLS (`#014`, `T-004`, `T-003` parcial, `docs/06 - Autenticacion Amplify Gen 3, Middleware API y Migracion Players RLS.md`):**
+  - Bloque `backend.auth` en `amplify.jsonc` (`appName: "Kimawen"`, `emailAndPassword.requireEmailVerification: true`, `socialProviders.google` con `${env:GOOGLE_CLIENT_SECRET}` y bloque `env.production.backend.auth` sin orígenes `localhost`).
+  - Migración `migrations/20261216150000_players_auth.sql` creando `public.players` vinculada a `auth.uid()` (`TEXT`) con `GRANT` por columna y políticas RLS para `authenticated`.
+  - Módulo `src/modules/auth/` (`auth.middleware.js`, `auth.service.js` y `auth.routes.js`) usando `@aws-amplifygen3/auth-js/server` con endpoints `GET /api/auth/status`, `GET /api/me` protegido y `DELETE /api/me` para eliminación definitiva de cuenta y datos asociados (`200`/`400`/`401`/`503`), más tests unitarios en `tests/auth.test.js`.
+
 ## [0.2.2] - 2026-12-16
 
 > **Tipo de versión:** Mejora (`PATCH`) · Sincronizada con `Kimawen-Frontend v0.2.2`.

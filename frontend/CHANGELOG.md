@@ -6,6 +6,18 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.3.0`.
+
+### Agregado
+- **Autenticación con Google y Email en AWS Amplify Gen 3 (`#014`, `T-002`, `docs/15 - Autenticacion Email y Google, Logo Oficial y Paginas Legales.md`):**
+  - Integración de `@aws-amplifygen3/backend-client-js`, `vite.config.ts` y servicio desacoplado `src/core/services/auth-service.ts` con inicialización automática de sesión, verificación obligatoria de correo, recuperación/restablecimiento de contraseña, login social con Google y degradación limpia en modo invitado local.
+  - Nuevo modal **«Cuenta · Google / Email»** (`src/ui/title-menu/account-modal.ts` y `src/styles/account-modal.css`) con estética Soft Pixel Art, botón «Continuar con Google», edición de nombre visible, cierre de sesión, eliminación definitiva de cuenta con confirmación `ELIMINAR` y chip de cuenta conectada en el menú principal.
+- **Logotipo oficial de Kimawen y páginas legales públicas (`#014`):**
+  - Emblema oficial («K» con enredadera y farol de orbe celeste espiritual) en `public/assets/brand/kimawen-logo-120.png`, `kimawen-logo-256.png`, `public/favicon.png` y `public/favicon.ico` (conectado en `index.html` y `electron/main.cjs`).
+  - Páginas públicas `public/privacidad.html` y `public/terminos.html` enlazadas desde el modal de cuenta.
+
 ## [0.2.2] - 2026-12-16
 
 > **Tipo de versión:** Mejora (`PATCH`) · Sincronizada con `Kimawen-Backend v0.2.2` y `editable-world.json` (`mapVersion: "0.2.2"`).

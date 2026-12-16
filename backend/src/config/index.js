@@ -27,6 +27,8 @@ export function loadConfig(env = process.env, { loadDotEnv = true } = {}) {
   const databaseUrl = merged.DATABASE_URL?.trim() || '';
   const amplifyDatabaseHost = merged.AMPLIFY_DATABASE_HOST?.trim() || '';
   const amplifyBackendBranchArn = merged.AMPLIFY_BACKEND_BRANCH_ARN?.trim() || '';
+  const amplifyBackendUrl = merged.AMPLIFY_BACKEND_URL?.trim() || '';
+  const amplifyPublishableKey = merged.AMPLIFY_BACKEND_PUBLISHABLE_KEY?.trim() || '';
   const amplifyManaged = Boolean(amplifyDatabaseHost || amplifyBackendBranchArn);
   const dbSchema = merged.DB_SCHEMA?.trim() || (amplifyManaged ? 'public' : 'dev');
 
@@ -37,6 +39,11 @@ export function loadConfig(env = process.env, { loadDotEnv = true } = {}) {
     host: merged.HOST?.trim() || '127.0.0.1',
     port,
     corsOrigin: merged.CORS_ORIGIN?.trim() || '*',
+    amplifyAuth: {
+      backendUrl: amplifyBackendUrl,
+      publishableKey: amplifyPublishableKey,
+      configured: Boolean(amplifyBackendUrl && amplifyPublishableKey),
+    },
     supabase: {
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,

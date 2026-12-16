@@ -4,7 +4,7 @@ import type { TitleMenuAction } from '../../core/types';
 const MENU_MESSAGES: Record<TitleMenuAction, string> = {
   'nueva-partida': 'Próximamente · Aquí comenzará tu primer viaje por el valle de Kimawen',
   continuar: 'Próximamente · Guardado local y sincronización en la nube',
-  cuenta: 'Próximamente · Acceso con Google y Email vía Supabase Auth',
+  cuenta: 'Acceso con Google y Email vía AWS Amplify Auth',
   ajustes: 'Ajustes de audio, cámara y preferencias',
   acerca: `Kimawen v${APP_VERSION} · Un mundo tranquilo de granja, magia y relatos literarios`,
 };
