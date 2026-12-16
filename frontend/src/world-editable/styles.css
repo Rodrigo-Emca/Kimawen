@@ -358,13 +358,25 @@ button {
   box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.35);
 }
 
-/* Main 3-column workspace (responsive so small screens never overflow) */
+/* Main 3-column workspace (responsive + collapsible sidebars) */
 .ew-body {
   display: grid;
   grid-template-columns: clamp(220px, 18vw, 266px) minmax(0, 1fr) clamp(240px, 19.5vw, 294px);
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+
+.ew-body.is-left-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr) clamp(240px, 19.5vw, 294px);
+}
+
+.ew-body.is-right-collapsed {
+  grid-template-columns: clamp(220px, 18vw, 266px) minmax(0, 1fr) 0px;
+}
+
+.ew-body.is-left-collapsed.is-right-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr) 0px;
 }
 
 .ew-sidebar,
@@ -377,6 +389,83 @@ button {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
+}
+
+.ew-body.is-left-collapsed .ew-sidebar,
+.ew-body.is-right-collapsed .ew-inspector {
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Floating edge buttons to collapse / expand left & right sidebars */
+.ew-panel-toggle {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  background: rgba(20, 17, 25, 0.9);
+  color: #f3dfb6;
+  border: 1px solid var(--ew-border-strong);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ew-panel-toggle:hover {
+  background: rgba(42, 34, 52, 0.96);
+  color: #fde047;
+}
+
+.ew-panel-toggle-left {
+  left: 0;
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+}
+
+.ew-panel-toggle-right {
+  right: 0;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+}
+
+.ew-panel-toggle::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(16, 14, 22, 0.94);
+  border: 1px solid var(--ew-border-strong);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ew-panel-toggle-left::after {
+  left: calc(100% + 6px);
+}
+
+.ew-panel-toggle-right::after {
+  right: calc(100% + 6px);
+}
+
+.ew-panel-toggle:hover::after {
+  opacity: 1;
 }
 
 .ew-sidebar {

@@ -535,25 +535,22 @@ export class EditableWorldRenderer {
       ctx.restore();
     }
 
-    // 4. Lakes carved into land with turquoise water + dark shore
-    if (lakePolys.length > 0) {
+    // 4. Lake outer shore bank (drawn before rivers so river mouths flow naturally through the bank)
+    if (lakePolys.length > 0 && landPolys.length > 0) {
       ctx.save();
+      traceAllLand();
+      ctx.clip();
       for (const lake of lakePolys) {
         ctx.beginPath();
         traceSmoothClosedPath(ctx, lake.points);
-        ctx.fillStyle = lake.lakeType === 'salt' ? '#3d8b85' : '#3a7c99';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(138, 214, 222, 0.65)';
-        ctx.lineWidth = 2.0;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(26, 20, 14, 0.72)';
-        ctx.lineWidth = 1.05;
+        ctx.strokeStyle = 'rgba(28, 20, 12, 0.62)';
+        ctx.lineWidth = 2.4;
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 5. Rivers (crisp vector paths clipped to live coastlines)
+    // 5. Rivers (drawn BEFORE lake interiors so rivers never cut across the middle of lakes!)
     if (layers.rivers) {
       this.ensureSvgPathCaches(doc);
       ctx.save();
@@ -561,8 +558,10 @@ export class EditableWorldRenderer {
       ctx.lineJoin = 'round';
 
       if (landPolys.length > 0) {
-        traceAllLand();
-        ctx.clip();
+        ctx.beginPath();
+        for (const poly of landPolys) traceSmoothClosedPath(ctx, poly.points);
+        for (const lake of lakePolys) traceSmoothClosedPath(ctx, lake.points);
+        ctx.clip('evenodd');
       }
 
       for (const rv of doc.rivers) {
@@ -570,8 +569,8 @@ export class EditableWorldRenderer {
         if (cachedPath) {
           ctx.fillStyle = '#4f96b3';
           ctx.fill(cachedPath);
-          ctx.strokeStyle = 'rgba(25, 58, 74, 0.45)';
-          ctx.lineWidth = 0.48;
+          ctx.strokeStyle = 'rgba(25, 58, 74, 0.48)';
+          ctx.lineWidth = 0.5;
           ctx.stroke(cachedPath);
         } else if (rv.points.length >= 2) {
           ctx.beginPath();
@@ -588,6 +587,55 @@ export class EditableWorldRenderer {
         }
       }
       ctx.restore();
+    }
+
+    // 6. Lakes water interior drawn cleanly ON TOP of river endpoints (natural confluence, zero overlap!)
+    if (lakePolys.length > 0) {
+      for (const lake of lakePolys) {
+        ctx.save();
+        ctx.beginPath();
+        traceSmoothClosedPath(ctx, lake.points);
+        ctx.clip();
+
+        const bb = getPolygonBBox(lake.points);
+        const pad = 4;
+        ctx.fillStyle = lake.lakeType === 'salt' ? '#36807b' : '#327292';
+        ctx.fillRect(bb.minX - pad, bb.minY - pad, bb.maxX - bb.minX + pad * 2, bb.maxY - bb.minY + pad * 2);
+
+        if (assets.oceanTexture) {
+          const lakePat = ctx.createPattern(assets.oceanTexture, 'repeat');
+          if (lakePat) {
+            ctx.save();
+            ctx.globalAlpha = 0.28;
+            const ts = cullBounds ? 0.3 : 0.5;
+            ctx.scale(ts, ts);
+            ctx.fillStyle = lakePat;
+            ctx.fillRect(
+              (bb.minX - pad) / ts,
+              (bb.minY - pad) / ts,
+              (bb.maxX - bb.minX + pad * 2) / ts,
+              (bb.maxY - bb.minY + pad * 2) / ts
+            );
+            ctx.restore();
+          }
+        }
+
+        // Soft inner shallow-water turquoise rim inside the lake shore
+        ctx.beginPath();
+        traceSmoothClosedPath(ctx, lake.points);
+        ctx.strokeStyle = 'rgba(138, 214, 224, 0.45)';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // Subtle crisp edge line
+        ctx.beginPath();
+        traceSmoothClosedPath(ctx, lake.points);
+        ctx.strokeStyle = 'rgba(20, 36, 48, 0.58)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+
+        ctx.restore();
+      }
     }
   }
 

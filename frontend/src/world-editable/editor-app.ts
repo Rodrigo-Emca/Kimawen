@@ -151,6 +151,7 @@ export class EditableWorldApp {
   private panStartY = 0;
   private panOriginCx = 0;
   private panOriginCy = 0;
+  private panMoved = false;
 
   private draggingNode: { coastId: string; nodeIndex: number } | null = null;
   private draggingEntity: { type: 'settlement' | 'event' | 'stamp'; id: string } | null = null;
@@ -179,8 +180,13 @@ export class EditableWorldApp {
   // Dynamic per-screen zoom bounds (calibrated to viewport width/height)
   private fitZoom = 0.72;
   private minZoom = 0.72;
+  private leftCollapsed = false;
+  private rightCollapsed = false;
 
   // DOM refs
+  private bodyEl: HTMLElement | null = null;
+  private toggleLeftBtnEl: HTMLButtonElement | null = null;
+  private toggleRightBtnEl: HTMLButtonElement | null = null;
   private canvasEl: HTMLCanvasElement | null = null;
   private listEl: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
@@ -221,7 +227,9 @@ export class EditableWorldApp {
       this.source = source;
       this.assets = assets;
       this.metrics = computeWorldMetrics(doc);
+      this.restorePanelState();
       this.buildShell();
+      this.applyPanelState(false);
       this.fitWorldToViewport();
       this.bindGlobalEvents();
       this.renderer.invalidateTerrain(false);
@@ -258,6 +266,7 @@ export class EditableWorldApp {
             <span class="ew-dirty-badge" id="ew-dirty-badge" style="display:none;">Sin guardar</span>
           </div>
           <div class="ew-top-actions">
+            <button type="button" class="btn-secondary" id="btn-toggle-both-panels" title="Minimizar o expandir ambos paneles laterales (Tab)">◫ Paneles</button>
             <button type="button" class="btn-secondary" id="btn-world-props" title="Propiedades del mundo">🌍 Mundo</button>
             <button type="button" class="btn-secondary btn-icon" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
             <button type="button" class="btn-secondary btn-icon" id="btn-redo" title="Rehacer (Ctrl+Y)">↷</button>
@@ -301,7 +310,7 @@ export class EditableWorldApp {
           <span class="ew-shortcuts-hint">Espacio + arrastrar: mover · Rueda: zoom</span>
         </div>
 
-        <div class="ew-body">
+        <div class="ew-body" id="ew-body">
           <aside class="ew-sidebar">
             <section class="ew-card">
               <h3 class="ew-card-title">Capas del Mapa</h3>
@@ -376,6 +385,8 @@ export class EditableWorldApp {
 
           <main class="ew-viewport" id="ew-viewport">
             <canvas class="ew-canvas" id="ew-canvas"></canvas>
+            <button type="button" class="ew-panel-toggle ew-panel-toggle-left" id="btn-toggle-left" title="Minimizar o expandir panel de capas">◀</button>
+            <button type="button" class="ew-panel-toggle ew-panel-toggle-right" id="btn-toggle-right" title="Minimizar o expandir panel de propiedades">▶</button>
             <div class="ew-floating-options" id="ew-tool-options"></div>
             <div class="ew-statusbar">
               <div class="ew-status-pills" id="ew-status-pills"></div>
@@ -405,6 +416,9 @@ export class EditableWorldApp {
       </div>
     `;
 
+    this.bodyEl = document.getElementById('ew-body');
+    this.toggleLeftBtnEl = document.getElementById('btn-toggle-left') as HTMLButtonElement | null;
+    this.toggleRightBtnEl = document.getElementById('btn-toggle-right') as HTMLButtonElement | null;
     this.canvasEl = document.getElementById('ew-canvas') as HTMLCanvasElement | null;
     this.listEl = document.getElementById('ew-list');
     this.inspectorEl = document.getElementById('ew-inspector');
@@ -431,9 +445,27 @@ export class EditableWorldApp {
   }
 
   private bindUiHandlers(): void {
-    // Top buttons
+    // Top buttons & collapsible sidebars
+    document.getElementById('btn-toggle-left')?.addEventListener('click', () => {
+      this.leftCollapsed = !this.leftCollapsed;
+      this.applyPanelState(true);
+    });
+    document.getElementById('btn-toggle-right')?.addEventListener('click', () => {
+      this.rightCollapsed = !this.rightCollapsed;
+      this.applyPanelState(true);
+    });
+    document.getElementById('btn-toggle-both-panels')?.addEventListener('click', () => {
+      const bothHidden = this.leftCollapsed && this.rightCollapsed;
+      this.leftCollapsed = !bothHidden;
+      this.rightCollapsed = !bothHidden;
+      this.applyPanelState(true);
+    });
     document.getElementById('btn-world-props')?.addEventListener('click', () => {
       this.selection = { type: 'world' };
+      if (this.rightCollapsed) {
+        this.rightCollapsed = false;
+        this.applyPanelState(true);
+      }
       this.refreshInspector();
       this.refreshSidebarList();
       this.scheduleRender();
@@ -615,6 +647,32 @@ export class EditableWorldApp {
         }
         return;
       }
+      if (ev.key === 'Escape') {
+        if (this.pendingNamedStamp) {
+          this.closeNamedStampModal();
+          return;
+        }
+        if (inInput && target) {
+          target.blur();
+        }
+        if (this.hover.draftPoints.length > 0) {
+          this.hover.draftPoints = [];
+          this.scheduleRender();
+          return;
+        }
+        const hadSelection = this.selection.type !== 'world';
+        if (hadSelection) {
+          this.selection = { type: 'world' };
+          this.refreshInspector();
+          this.refreshSidebarList();
+        }
+        if (this.activeTool !== 'select') {
+          this.setTool('select');
+        } else if (hadSelection) {
+          this.scheduleRender();
+        }
+        return;
+      }
       if (inInput) return;
 
       if (ev.code === 'Space') {
@@ -622,13 +680,12 @@ export class EditableWorldApp {
         if (this.canvasEl) this.canvasEl.style.cursor = 'grab';
         return;
       }
-      if (ev.key === 'Escape') {
-        if (this.hover.draftPoints.length > 0) {
-          this.hover.draftPoints = [];
-          this.scheduleRender();
-        } else {
-          this.setTool('select');
-        }
+      if (ev.key === 'Tab') {
+        ev.preventDefault();
+        const bothHidden = this.leftCollapsed && this.rightCollapsed;
+        this.leftCollapsed = !bothHidden;
+        this.rightCollapsed = !bothHidden;
+        this.applyPanelState(true);
         return;
       }
       if (ev.key === 'Enter' && this.hover.draftPoints.length > 0) {
@@ -1120,6 +1177,9 @@ export class EditableWorldApp {
       this.hover.insideCanvas = true;
 
       if (this.isPanning) {
+        if (Math.hypot(ev.clientX - this.panStartX, ev.clientY - this.panStartY) > 4) {
+          this.panMoved = true;
+        }
         const dx = (ev.clientX - this.panStartX) / this.camera.zoom;
         const dy = (ev.clientY - this.panStartY) / this.camera.zoom;
         this.camera.cx = this.panOriginCx - dx;
@@ -1267,16 +1327,26 @@ export class EditableWorldApp {
     });
 
     canvas.addEventListener('pointerup', () => {
+      const wasEmptyClick =
+        this.isPanning && !this.panMoved && this.activeTool === 'select' && !this.spacePressed;
       const hadCoastEdit =
         this.draggingNode !== null || (this.isBrushing && this.activeTool === 'coast-push');
       const hadTerrainDrag =
         hadCoastEdit || (this.isBrushing && this.activeTool === 'biome-brush');
       this.isPanning = false;
+      this.panMoved = false;
       this.draggingNode = null;
       this.draggingEntity = null;
       this.isBrushing = false;
       this.pushCoastSnapshotTaken = false;
       this.updateCanvasCursor();
+
+      if (wasEmptyClick && this.selection.type !== 'world') {
+        this.selection = { type: 'world' };
+        this.refreshInspector();
+        this.refreshSidebarList();
+        this.scheduleRender();
+      }
 
       if (hadTerrainDrag && this.doc) {
         if (hadCoastEdit) {
@@ -1297,6 +1367,7 @@ export class EditableWorldApp {
 
   private startPan(clientX: number, clientY: number): void {
     this.isPanning = true;
+    this.panMoved = false;
     this.panStartX = clientX;
     this.panStartY = clientY;
     this.panOriginCx = this.camera.cx;
@@ -1632,6 +1703,66 @@ export class EditableWorldApp {
       }
     }
     return best.id;
+  }
+
+  private restorePanelState(): void {
+    try {
+      const raw = localStorage.getItem('kimawen_ew_panels_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { leftCollapsed?: boolean; rightCollapsed?: boolean };
+      this.leftCollapsed = Boolean(parsed.leftCollapsed);
+      this.rightCollapsed = Boolean(parsed.rightCollapsed);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private applyPanelState(reflowViewport: boolean): void {
+    const wasAtFit = Math.abs(this.camera.zoom - this.fitZoom) < 0.03;
+    this.bodyEl?.classList.toggle('is-left-collapsed', this.leftCollapsed);
+    this.bodyEl?.classList.toggle('is-right-collapsed', this.rightCollapsed);
+
+    if (this.toggleLeftBtnEl) {
+      this.toggleLeftBtnEl.textContent = this.leftCollapsed ? '▶' : '◀';
+      this.toggleLeftBtnEl.dataset.tooltip = this.leftCollapsed ? 'Capas' : 'Ocultar Capas';
+      this.toggleLeftBtnEl.title = this.leftCollapsed ? 'Expandir Capas' : 'Minimizar Capas';
+    }
+    if (this.toggleRightBtnEl) {
+      this.toggleRightBtnEl.textContent = this.rightCollapsed ? '◀' : '▶';
+      this.toggleRightBtnEl.dataset.tooltip = this.rightCollapsed ? 'Propiedades' : 'Ocultar Propiedades';
+      this.toggleRightBtnEl.title = this.rightCollapsed
+        ? 'Expandir Propiedades'
+        : 'Minimizar Propiedades';
+    }
+
+    const bothBtn = document.getElementById('btn-toggle-both-panels');
+    if (bothBtn) {
+      bothBtn.textContent = this.leftCollapsed && this.rightCollapsed ? '◫ Mostrar' : '◫ Paneles';
+    }
+
+    try {
+      localStorage.setItem(
+        'kimawen_ew_panels_v1',
+        JSON.stringify({ leftCollapsed: this.leftCollapsed, rightCollapsed: this.rightCollapsed })
+      );
+    } catch {
+      // ignore storage errors
+    }
+
+    if (reflowViewport) {
+      // Wait for CSS grid layout reflow before measuring canvas clientWidth
+      window.requestAnimationFrame(() => {
+        this.recomputeViewportZoomBounds();
+        if (wasAtFit) {
+          this.fitWorldToViewport();
+        } else {
+          this.camera.zoom = Math.max(this.minZoom, Math.min(MAX_EDITOR_ZOOM, this.camera.zoom));
+          this.clampCamera();
+          this.updateZoomLabel();
+        }
+        this.scheduleRender();
+      });
+    }
   }
 
   private recomputeViewportZoomBounds(): void {

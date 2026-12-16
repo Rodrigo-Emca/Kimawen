@@ -239,10 +239,12 @@ describe('world-editable geometry & live metrics', () => {
     expect(fitStampToLand('forest-pine', 60, 10, 1.0, coastlines).allowed).toBe(false);
     // Mountain in lake is blocked
     expect(fitStampToLand('mountain-snow', 30, 30, 1.0, coastlines).allowed).toBe(false);
-    // Cave in ocean is allowed!
-    const caveSea = fitStampToLand('cave', 60, 10, 0.9, coastlines);
-    expect(caveSea.allowed).toBe(true);
-    expect(caveSea.scale).toBe(0.9);
+    // Caves (all variants: rock, forest, snow, sea) are allowed in ocean and land!
+    for (const caveKind of ['cave', 'cave-forest', 'cave-snow', 'cave-sea'] as const) {
+      const caveSea = fitStampToLand(caveKind, 60, 10, 0.78, coastlines);
+      expect(caveSea.allowed).toBe(true);
+      expect(caveSea.scale).toBe(0.78);
+    }
 
     // Forest close to left shore (clearance 4.5) gets auto-resized smaller so it never spills into sea
     const forestNearShore = fitStampToLand('forest-pine', 4.5, 20, 1.0, coastlines);

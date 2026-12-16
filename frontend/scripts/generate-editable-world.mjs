@@ -410,7 +410,23 @@ function main() {
     forestCandidates.push({ x, y, kind });
   }
 
-  // Add volcanoes and caves from real Azgaar markers!
+  // Helper to find nearest Azgaar grid cell for biome-aware cave selection
+  const findNearestGridIdx = (wx, wy) => {
+    let best = 0;
+    let bestD2 = Infinity;
+    for (let i = 0; i < grid.points.length; i++) {
+      const dx = grid.points[i][0] - wx;
+      const dy = grid.points[i][1] - wy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  // Add volcanoes and biome-matched caves from real Azgaar markers!
   const initialEvents = [];
   for (const mk of azMarkers) {
     if (mk.type === 'volcanoes') {
@@ -423,12 +439,32 @@ function main() {
         label: mk.name || 'Volcán',
       });
     } else if (mk.type === 'caves' || mk.type === 'dungeons' || mk.type === 'mines') {
+      const gi = findNearestGridIdx(mk.x, mk.y);
+      const gh = heights[gi];
+      const gt = temps[gi];
+      const gp = precs[gi];
+      const biome = gh < 20 ? 'sea' : classifyBiome(gh, gt, gp, mk.y);
+      let caveKind = 'cave';
+      if (biome === 'sea') {
+        caveKind = 'cave-sea';
+      } else if (biome === 'snow' || biome === 'tundra' || gh >= 52 || gt <= 1) {
+        caveKind = 'cave-snow';
+      } else if (
+        biome === 'forest' ||
+        biome === 'forest-dense' ||
+        biome === 'jungle' ||
+        biome === 'autumn' ||
+        biome === 'autumn-dense' ||
+        biome === 'taiga'
+      ) {
+        caveKind = 'cave-forest';
+      }
       stamps.push({
         id: `stamp-${stampCounter++}`,
-        kind: 'cave',
+        kind: caveKind,
         x: round2(mk.x),
         y: round2(mk.y),
-        scale: 0.85,
+        scale: 0.78,
         label: mk.name || (mk.type === 'caves' ? 'Cueva' : mk.type === 'mines' ? 'Mina' : 'Mazmorra'),
       });
     } else if (mk.type === 'ruins' || mk.type === 'battlefields' || mk.type === 'portals' || mk.type === 'rifts') {
@@ -522,7 +558,10 @@ const STAMP_FIT_RULES = {
   volcano: { baseWidth: 30, aspectRatio: 0.75, anchorY: 0.82, minScale: 0.38, placement: 'land-only' },
   hills: { baseWidth: 26, aspectRatio: 0.56, anchorY: 0.76, minScale: 0.35, placement: 'land-only' },
   'desert-mesa': { baseWidth: 28, aspectRatio: 0.71, anchorY: 0.80, minScale: 0.36, placement: 'land-only' },
-  cave: { baseWidth: 22, aspectRatio: 0.80, anchorY: 0.82, minScale: 0.35, placement: 'any' },
+  cave: { baseWidth: 11.5, aspectRatio: 0.80, anchorY: 0.82, minScale: 0.40, placement: 'any' },
+  'cave-forest': { baseWidth: 11.5, aspectRatio: 0.82, anchorY: 0.82, minScale: 0.40, placement: 'any' },
+  'cave-snow': { baseWidth: 11.5, aspectRatio: 0.82, anchorY: 0.82, minScale: 0.40, placement: 'any' },
+  'cave-sea': { baseWidth: 12.5, aspectRatio: 0.80, anchorY: 0.80, minScale: 0.40, placement: 'any' },
   'forest-pine': { baseWidth: 20, aspectRatio: 0.90, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
   'forest-deciduous': { baseWidth: 20, aspectRatio: 0.87, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
   'forest-autumn': { baseWidth: 20, aspectRatio: 0.86, anchorY: 0.82, minScale: 0.36, placement: 'land-only' },
@@ -603,6 +642,28 @@ function fitStampToLand(kind, x, y, desiredScale, coastlines) {
       label,
     };
     placedSpecialForests.push(st);
+    stamps.push(st);
+  }
+
+  // Add 3 curated Marine Grottos (cave-sea) directly along real maritime routes in open sea
+  const seaCaveNames = ['Gruta del Abismo', 'Cueva de los Corsarios', 'Caverna de la Marea'];
+  const seaRoutes = routes.filter((r) => r.routeType === 'sea_route' && r.points.length >= 5);
+  const placedSeaCaves = [];
+  for (const sr of seaRoutes) {
+    if (placedSeaCaves.length >= seaCaveNames.length) break;
+    const mid = sr.points[Math.floor(sr.points.length * 0.5)];
+    if (!mid || isPointOnLand(mid[0], mid[1], coastlines)) continue;
+    const tooClose = placedSeaCaves.some((p) => Math.hypot(p.x - mid[0], p.y - mid[1]) < 220);
+    if (tooClose) continue;
+    const st = {
+      id: `stamp-sea-cave-${placedSeaCaves.length + 1}`,
+      kind: 'cave-sea',
+      x: round2(mid[0]),
+      y: round2(mid[1]),
+      scale: 0.82,
+      label: seaCaveNames[placedSeaCaves.length],
+    };
+    placedSeaCaves.push(st);
     stamps.push(st);
   }
 
