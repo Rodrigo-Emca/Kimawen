@@ -7,6 +7,7 @@ import {
   type ReleaseStatusManifest,
   type ScheduledMaintenanceWindow,
 } from './config/release-notes';
+import { getBackendApiBaseUrl } from './core/api-config';
 import {
   CharacterNameRegistry,
   CharacterProfileStore,
@@ -17,6 +18,7 @@ import {
   computeConnectionHealthSnapshot,
   createEmptySavePayload,
   getSaveManager,
+  probeBackendHealth,
   type KimawenSavePayloadV1,
   type SaveEnvelope,
 } from './core/save';
@@ -347,6 +349,7 @@ function bootstrap(): void {
 
   let lastSyncedAuthUserId: string | null = null;
   let lastCloudSyncFailed = false;
+  let isServerReachable = true;
   let activeConflictPrompt = false;
 
   const openSaveConflictResolver = (
@@ -397,6 +400,7 @@ function bootstrap(): void {
     if (result.ok) {
       if (result.mode === 'cloud') {
         lastCloudSyncFailed = false;
+        isServerReachable = true;
         worldView?.syncConnectionHealth();
         return {
           status: 'saved',
@@ -405,6 +409,7 @@ function bootstrap(): void {
       }
       if (result.mode === 'local-fallback') {
         lastCloudSyncFailed = true;
+        isServerReachable = false;
         worldView?.syncConnectionHealth();
         const msg =
           result.warning ??
@@ -464,6 +469,7 @@ function bootstrap(): void {
   });
 
   window.addEventListener('offline', () => {
+    isServerReachable = false;
     worldView?.syncConnectionHealth();
   });
 
@@ -709,9 +715,20 @@ function bootstrap(): void {
             computeConnectionHealthSnapshot({
               authState: authService.getState(),
               isBrowserOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+              isServerReachable,
               lastCloudSyncFailed,
               envelope: saveManager.loadLocalEnvelope(),
             }),
+          onProbeConnection: async () => {
+            const reachable = await probeBackendHealth({
+              apiBaseUrl: getBackendApiBaseUrl(),
+            });
+            isServerReachable = reachable;
+            if (reachable) {
+              lastCloudSyncFailed = false;
+            }
+            return reachable;
+          },
           onSaveLocalBackup: (payload) => {
             saveManager.saveLocalBackup(payload, authService.getState());
             syncTitleSavedProfileUi();

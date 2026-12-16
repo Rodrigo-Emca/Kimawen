@@ -4,6 +4,10 @@ import type { SaveEnvelope } from './types';
 export type ConnectionOrbTone = 'online' | 'offline' | 'guest';
 export type RuntimePlatformKind = 'pc' | 'web';
 
+/** Intervalo del ping liviano a `/api/health` (sin consultar BBDD) para detectar cortes reales de WiFi. */
+export const CONNECTION_HEALTH_PING_INTERVAL_MS = 20_000;
+export const CONNECTION_HEALTH_PING_TIMEOUT_MS = 4_000;
+
 export interface ConnectionHealthSnapshot {
   readonly tone: ConnectionOrbTone;
   readonly platform: RuntimePlatformKind;
@@ -32,9 +36,49 @@ export function detectRuntimePlatform(): RuntimePlatformKind {
   return 'web';
 }
 
+export async function probeBackendHealth(params: {
+  readonly apiBaseUrl: string;
+  readonly fetchImpl?: typeof fetch | null;
+  readonly timeoutMs?: number;
+}): Promise<boolean> {
+  const baseUrl = params.apiBaseUrl.replace(/\/+$/, '');
+  const fetcher =
+    params.fetchImpl ??
+    (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+
+  if (!baseUrl || !fetcher) {
+    return typeof navigator === 'undefined' ? true : navigator.onLine;
+  }
+
+  const timeoutMs = params.timeoutMs ?? CONNECTION_HEALTH_PING_TIMEOUT_MS;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller !== null
+      ? globalThis.setTimeout(() => {
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  try {
+    const response = await fetcher(`${baseUrl}/api/health`, {
+      method: 'GET',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    if (timer !== null) {
+      globalThis.clearTimeout(timer);
+    }
+  }
+}
+
 export function computeConnectionHealthSnapshot(params: {
   readonly authState: AuthState;
   readonly isBrowserOnline: boolean;
+  readonly isServerReachable?: boolean;
   readonly lastCloudSyncFailed?: boolean;
   readonly envelope: SaveEnvelope | null;
   readonly platform?: RuntimePlatformKind;
@@ -85,7 +129,10 @@ export function computeConnectionHealthSnapshot(params: {
     };
   }
 
-  const isOffline = !params.isBrowserOnline || Boolean(params.lastCloudSyncFailed);
+  const isOffline =
+    !params.isBrowserOnline ||
+    params.isServerReachable === false ||
+    Boolean(params.lastCloudSyncFailed);
 
   // 🔴 Orbe rojo: autenticado pero sin conexión a internet / nube no alcanzable
   if (isOffline) {
