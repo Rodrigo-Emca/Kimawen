@@ -14,6 +14,7 @@ Historial vivo de errores detectados en **Kymos-Frontend**, su causa raíz, solu
 | B-006 | Indicador de versión del menú principal quedó fijo en `v0.1.0` tras subir a `v0.2.0` | Media | Resuelto (11/12/2026) | `#012` |
 | B-007 | Abrir Condiciones del Servicio / Política de Privacidad desde Cuenta y pulsar «Volver» regresaba a la pantalla inicial perdiendo los datos escritos | Media | Resuelto (16/12/2026) | `#015` |
 | B-008 | Scroll vertical innecesario en el modal de `⚙ Ajustes` cortando la sección Pantalla | Baja | Resuelto (16/12/2026) | `#016` |
+| B-009 | Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen en navegador al intentar abrir/cerrar el libro) | Alta | Abierto (16/12/2026) | Pendiente |
 
 ---
 
@@ -154,3 +155,20 @@ Al abrir `⚙ Ajustes` desde el menú inicial (tanto en `develop`/Producción co
 1. Se amplió `max-height` a `min(94vh, 840px)` y el ancho de preferencias (`kimawen-settings-card--preferences`) a `min(556px, 94vw)`.
 2. Se reorganizó **Audio** en grilla de 2 columnas en escritorio (apilada en móviles `<= 480px`), **Pantalla** en una fila compacta horizontal (`🖥 Pantalla · Atajo: F` + botón) y se ajustó el ritmo vertical de encabezados y paddings.
 3. Se añadió estilizado sutil de scrollbar oscuro/dorado solo como respaldo para pantallas muy pequeñas. Validado con `npm --prefix frontend test` (`152/152`) y `npm --prefix frontend run build`.
+
+---
+
+### B-009 - Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen al abrir/cerrar la Guía del Viajero)
+
+- **Severidad:** Alta *(UX / atajo de uso muy frecuente en partida)*
+- **Estado:** Abierto (registrado el 16/12/2026)
+- **Módulo afectado:** `src/platform/fullscreen.ts`, `src/scenes/world/world-viewport.ts`, `src/ui/world/game-menu.view.ts`, `src/ui/world/world.view.ts`
+
+#### 1. Síntoma y pasos para reproducir
+Al jugar en **Pantalla Completa (`⛶` / `F`)** desde navegador web y presionar **`Esc`** para abrir o cerrar el libro (**Guía del Viajero**), el navegador intercepta `Esc` para abandonar el modo Pantalla Completa.
+
+#### 2. Causa raíz
+Por seguridad de los navegadores web (Fullscreen API), la tecla `Esc` fuerza la salida de Pantalla Completa a nivel del sistema/navegador (a diferencia de la app de escritorio PC Electron). Como `Esc` también es el atajo principal del libro in-game —una función de uso constante—, ambos comportamientos colisionan.
+
+#### 3. Enfoques a evaluar para la corrección
+- Evaluar `navigator.keyboard.lock(['Escape'])` en navegadores compatibles (Chromium exige mantener pulsado `Esc` ~1 s para salir de fullscreen, liberando el toque corto para el libro) combinado con una **tecla dedicada adicional** (por ejemplo `Tab` o `B`) que funcione en 100 % de navegadores (Firefox, Safari, Edge, Chrome) y actualizar las pistas de atajos del HUD y del libro.

@@ -53,6 +53,9 @@ export class AccountModal {
   private resetToken = '';
   private showDeleteConfirm = false;
   private deleteConfirmText = '';
+  private onBeforeGoogleRedirectCb: (() => void) | null = null;
+  private onAuthSuccessCb: ((state: AuthState) => Promise<void> | void) | null = null;
+  private onCloseCb: (() => void) | null = null;
 
   constructor(options: AccountModalOptions) {
     this.authService = options.authService;
@@ -66,7 +69,16 @@ export class AccountModal {
     return this.opened;
   }
 
-  public open(options: { initialTab?: AccountModalTab; resetToken?: string } = {}): void {
+  public open(
+    options: {
+      initialTab?: AccountModalTab;
+      resetToken?: string;
+      initialNotice?: string;
+      onBeforeGoogleRedirect?: () => void;
+      onAuthSuccess?: (state: AuthState) => Promise<void> | void;
+      onClose?: () => void;
+    } = {}
+  ): void {
     if (options.resetToken) {
       this.resetToken = options.resetToken;
       this.activeTab = 'reset';
@@ -76,7 +88,12 @@ export class AccountModal {
       this.activeTab = 'sign-in';
     }
 
-    this.notice = null;
+    this.onBeforeGoogleRedirectCb = options.onBeforeGoogleRedirect ?? null;
+    this.onAuthSuccessCb = options.onAuthSuccess ?? null;
+    this.onCloseCb = options.onClose ?? null;
+    this.notice = options.initialNotice
+      ? { tone: 'info', text: options.initialNotice }
+      : null;
     this.showDeleteConfirm = false;
     this.deleteConfirmText = '';
     if (this.opened) {
@@ -110,13 +127,18 @@ export class AccountModal {
 
   public close(): void {
     if (!this.opened) return;
+    const onClose = this.onCloseCb;
     this.opened = false;
+    this.onBeforeGoogleRedirectCb = null;
+    this.onAuthSuccessCb = null;
+    this.onCloseCb = null;
     this.legalModal.close();
     window.removeEventListener('keydown', this.handleKeyDown);
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
     this.backdropEl?.remove();
     this.backdropEl = null;
+    onClose?.();
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
@@ -629,6 +651,7 @@ export class AccountModal {
     }
 
     if (result.data?.redirectUrl) {
+      this.onBeforeGoogleRedirectCb?.();
       window.location.assign(result.data.redirectUrl);
     }
   }
@@ -645,8 +668,24 @@ export class AccountModal {
     if (!result.ok) {
       if (result.code === 'EMAIL_NOT_VERIFIED') {
         this.pendingVerificationEmail = email.trim().toLowerCase();
+        this.notice = {
+          tone: 'error',
+          text: 'Validá tu mail antes de iniciar sesión y guardar tu progreso. Podés reenviar el correo de verificación abajo.',
+        };
+      } else {
+        this.notice = { tone: 'error', text: result.message };
       }
-      this.notice = { tone: 'error', text: result.message };
+      this.render();
+      return;
+    }
+
+    const latest = this.authService.getState();
+    if (latest.user && !latest.user.emailVerified) {
+      this.pendingVerificationEmail = latest.user.email || email.trim().toLowerCase();
+      this.notice = {
+        tone: 'error',
+        text: 'Validá tu mail para poder guardar tu progreso en la nube.',
+      };
       this.render();
       return;
     }
@@ -655,6 +694,9 @@ export class AccountModal {
     this.notice = { tone: 'success', text: result.message ?? 'Sesión iniciada.' };
     this.onNotify?.(result.message ?? 'Sesión iniciada.');
     this.render();
+    if (this.onAuthSuccessCb && latest.status === 'authenticated') {
+      await this.onAuthSuccessCb(latest);
+    }
   }
 
   private async handleEmailSignUp(name: string, email: string, password: string): Promise<void> {
@@ -677,9 +719,18 @@ export class AccountModal {
       this.activeTab = 'sign-in';
       this.notice = {
         tone: 'info',
-        text:
-          result.message ??
-          'Te enviamos un enlace de confirmación a tu correo. Abrilo para activar tu cuenta.',
+        text: 'Validá tu mail: te enviamos un enlace de confirmación a tu correo. Una vez validado, iniciá sesión para guardar tu progreso.',
+      };
+      this.render();
+      return;
+    }
+
+    const latest = this.authService.getState();
+    if (latest.user && !latest.user.emailVerified) {
+      this.pendingVerificationEmail = latest.user.email || email.trim().toLowerCase();
+      this.notice = {
+        tone: 'info',
+        text: 'Validá tu mail para activar el guardado en la nube.',
       };
       this.render();
       return;
@@ -688,6 +739,9 @@ export class AccountModal {
     this.notice = { tone: 'success', text: result.message ?? 'Cuenta creada correctamente.' };
     this.onNotify?.(result.message ?? 'Cuenta creada correctamente.');
     this.render();
+    if (this.onAuthSuccessCb && latest.status === 'authenticated') {
+      await this.onAuthSuccessCb(latest);
+    }
   }
 
   private async handleResendVerification(): Promise<void> {

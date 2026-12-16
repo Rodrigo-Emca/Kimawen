@@ -29,6 +29,7 @@ import {
 import { renderOpenBookSpread, renderQuestIllustrationSvg } from './game-menu-book';
 
 export type InventoryFilter = 'all' | 'equipment' | 'misc';
+export type ManualSaveUiState = 'idle' | 'saving' | 'saved' | 'offline' | 'error';
 
 export interface GameMenuRenderContext {
   profile: PlayerCharacterProfile;
@@ -49,6 +50,63 @@ export interface GameMenuRenderContext {
   cameraSettings: WorldCameraSettings;
   audioSettings: AudioSettings;
   exitLabel: string;
+  saveStatusLabel?: string;
+  saveUiState?: ManualSaveUiState;
+  isGuestSaveLocked?: boolean;
+}
+
+export function renderSaveActionButton(
+  saveUiState: ManualSaveUiState = 'idle',
+  tooltip = 'Guardar partida ahora',
+  isGuestSaveLocked = false
+): string {
+  const stateClass = isGuestSaveLocked
+    ? ' is-guest-locked'
+    : saveUiState === 'saving'
+      ? ' is-saving'
+      : saveUiState === 'saved'
+        ? ' is-saved'
+        : saveUiState === 'offline'
+          ? ' is-offline'
+          : saveUiState === 'error'
+            ? ' is-error'
+            : '';
+
+  const iconHtml = isGuestSaveLocked
+    ? '<span aria-hidden="true">💾</span>'
+    : saveUiState === 'saving'
+      ? '<span class="gmenu-save-spinner" aria-hidden="true"></span>'
+      : saveUiState === 'saved'
+        ? '<span aria-hidden="true">✓</span>'
+        : saveUiState === 'offline' || saveUiState === 'error'
+          ? '<span aria-hidden="true">⚠</span>'
+          : '<span aria-hidden="true">💾</span>';
+
+  const label = isGuestSaveLocked
+    ? 'Guardar'
+    : saveUiState === 'saving'
+      ? 'Guardando...'
+      : saveUiState === 'saved'
+        ? 'Guardado'
+        : saveUiState === 'offline'
+          ? 'En local'
+          : saveUiState === 'error'
+            ? 'Reintentar'
+            : 'Guardar';
+
+  return `
+    <button
+      type="button"
+      class="gmenu-top-save-btn${stateClass}"
+      data-gmenu-action="save-progress"
+      title="${escapeMenuHtml(tooltip)}"
+      aria-label="${escapeMenuHtml(label)}"
+      ${!isGuestSaveLocked && saveUiState === 'saving' ? 'disabled' : ''}
+    >
+      ${iconHtml}
+      <span>${escapeMenuHtml(label)}</span>
+    </button>
+  `;
 }
 
 export function escapeMenuHtml(text: string): string {
@@ -133,6 +191,11 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
   return `
     <div class="${hubStageCls}">
       <div class="gmenu-hub-top-actions">
+        ${renderSaveActionButton(
+          ctx.saveUiState,
+          ctx.saveStatusLabel ?? 'Guardar partida ahora',
+          Boolean(ctx.isGuestSaveLocked)
+        )}
         <button
           type="button"
           class="gmenu-top-exit-btn"
@@ -224,7 +287,10 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
  */
 export function renderGameMenuTopbar(
   activeSection: GameMenuSectionId,
-  exitLabel = 'Salir de la partida'
+  exitLabel = 'Salir de la partida',
+  saveUiState: ManualSaveUiState = 'idle',
+  saveTooltip = 'Guardar partida ahora',
+  isGuestSaveLocked = false
 ): string {
   const isDefaultTitleExit =
     exitLabel === 'Volver a la pantalla inicial' || exitLabel === 'Salir de la partida';
@@ -279,6 +345,7 @@ export function renderGameMenuTopbar(
           title="Sección siguiente (E)"
           aria-label="Sección siguiente"
         >E</button>
+        ${renderSaveActionButton(saveUiState, saveTooltip, isGuestSaveLocked)}
         <button
           type="button"
           class="gmenu-top-exit-btn"

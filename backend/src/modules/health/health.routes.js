@@ -12,6 +12,10 @@ export function registerHealthRoutes(router, config) {
         environment: config.nodeEnv,
         endpoints: [
           '/api/health',
+          '/api/auth/status',
+          '/api/me',
+          '/api/saves',
+          '/api/characters/check-name',
           '/api/world',
           '/api/world/routes',
           '/api/world/travel/quote',

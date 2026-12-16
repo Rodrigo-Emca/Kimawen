@@ -6,8 +6,18 @@ import {
   type PlayerEquipmentState,
 } from '../../core/characters';
 import { createStarterValleyMap } from '../../core/map-editor';
+import {
+  computeConnectionHealthSnapshot,
+  createEmptySavePayload,
+  restoreEquipmentFromSaveInventory,
+  serializeEquipmentToSaveInventory,
+  type ConnectionHealthSnapshot,
+  type KimawenSavePayloadV1,
+  type SaveEnvelope,
+} from '../../core/save';
 import { AudioSettingsStore } from '../../core/services/audio-settings';
 import { CameraSettingsStore } from '../../core/services/camera-settings';
+import { PLAYER_WORLD_DISCOVERY_STORAGE_KEY } from '../../core/services/title-menu-state';
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
 import {
   loadWorldMap,
@@ -18,13 +28,31 @@ import {
 } from '../../core/world';
 import { TouchJoystickController } from '../../platform/touch-joystick';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
+import { AuthRequiredToSaveModal } from './auth-required-save-modal';
+import { ConnectionHealthModal } from './connection-health-modal';
 import { GameMenuView } from './game-menu.view';
 import { PlayerProfileDrawer } from './player-profile-drawer';
+
+const HYBRID_AUTOSAVE_INTERVAL_MS = 180_000; // 3 minutos (solo si hubo cambios)
+
+export interface WorldSaveFeedback {
+  readonly status: 'saved' | 'offline' | 'error';
+  readonly message: string;
+}
 
 export interface WorldViewOptions {
   root: HTMLElement;
   initialLoad: WorldMapLoadResult;
   characterProfile?: PlayerCharacterProfile | null;
+  initialSave?: SaveEnvelope | null;
+  saveStatusLabel?: () => string;
+  getConnectionHealth?: () => ConnectionHealthSnapshot;
+  onSaveLocalBackup?: (payload: KimawenSavePayloadV1) => void;
+  onRequestAuthToSave?: (payload: KimawenSavePayloadV1) => void;
+  onSaveProgress?: (
+    payload: KimawenSavePayloadV1,
+    options: { manual: boolean; keepalive?: boolean }
+  ) => Promise<WorldSaveFeedback | null> | WorldSaveFeedback | null | void;
   exitLabel?: string;
   onExitToTitle: () => void;
 }
@@ -48,8 +76,14 @@ function escapeHtml(text: string): string {
 export class WorldView {
   private readonly root: HTMLElement;
   private readonly onExitToTitle: () => void;
+  private readonly onSaveProgress?: WorldViewOptions['onSaveProgress'];
+  private readonly onSaveLocalBackup?: WorldViewOptions['onSaveLocalBackup'];
+  private readonly onRequestAuthToSave?: WorldViewOptions['onRequestAuthToSave'];
+  private readonly getConnectionHealth?: () => ConnectionHealthSnapshot;
+  private readonly getSaveStatusLabel?: () => string;
   private readonly exitLabel: string;
   private readonly characterProfile: PlayerCharacterProfile;
+  private baseSavePayload: KimawenSavePayloadV1;
   private readonly viewport: WorldViewport;
   private readonly joystickController: TouchJoystickController;
   private readonly cameraSettingsStore: CameraSettingsStore;
@@ -57,9 +91,11 @@ export class WorldView {
   private readonly worldUiSettingsStore: WorldUiSettingsStore;
   private readonly profileDrawer: PlayerProfileDrawer;
   private readonly gameMenu: GameMenuView;
+  private readonly connectionHealthModal = new ConnectionHealthModal();
+  private readonly authRequiredModal = new AuthRequiredToSaveModal();
 
   private readonly mapNameEl: HTMLElement;
-  private readonly mapSubEl: HTMLElement;
+  private readonly connectionOrbEl: HTMLButtonElement;
   private readonly toastEl: HTMLElement;
   private readonly contextMenuEl: HTMLElement;
 
@@ -71,12 +107,22 @@ export class WorldView {
   private cameraZoomPercent = 125;
   private activeInteractionMenu: ObjectInteractionMenu | null = null;
   private toastTimeout: number | undefined;
+  private autoSaveIntervalId: number | undefined;
+  private lastSavedFingerprint = '';
   private isSwitchingMap = false;
+  private isSaving = false;
+  private isExiting = false;
+  private exitingOverlayEl: HTMLDivElement | null = null;
   private disposed = false;
 
   constructor(options: WorldViewOptions) {
     this.root = options.root;
     this.onExitToTitle = options.onExitToTitle;
+    this.onSaveProgress = options.onSaveProgress;
+    this.onSaveLocalBackup = options.onSaveLocalBackup;
+    this.onRequestAuthToSave = options.onRequestAuthToSave;
+    this.getConnectionHealth = options.getConnectionHealth;
+    this.getSaveStatusLabel = options.saveStatusLabel;
     this.exitLabel = options.exitLabel ?? 'Volver a la pantalla inicial';
     this.characterProfile =
       options.characterProfile ??
@@ -88,6 +134,12 @@ export class WorldView {
     this.availableMaps = options.initialLoad.availableMaps;
     this.activeFilename = options.initialLoad.filename ?? '__starter__';
     this.activeMapName = options.initialLoad.map.name;
+    this.baseSavePayload =
+      options.initialSave?.payload ??
+      createEmptySavePayload(this.characterProfile, { mapId: this.activeFilename });
+    this.equipmentState = options.initialSave
+      ? restoreEquipmentFromSaveInventory(options.initialSave.payload.inventory)
+      : createStarterEquipmentState();
     this.cameraSettingsStore = new CameraSettingsStore();
     this.audioSettingsStore = new AudioSettingsStore();
     this.worldUiSettingsStore = new WorldUiSettingsStore();
@@ -102,7 +154,7 @@ export class WorldView {
     const dockedKnobEl = this.requireElement<HTMLElement>('[data-world-docked-knob]');
 
     this.mapNameEl = this.requireElement<HTMLElement>('[data-world-map-name]');
-    this.mapSubEl = this.requireElement<HTMLElement>('[data-world-map-sub]');
+    this.connectionOrbEl = this.requireElement<HTMLButtonElement>('[data-world-connection-orb]');
     this.toastEl = this.requireElement<HTMLElement>('[data-world-toast]');
     this.contextMenuEl = this.requireElement<HTMLElement>('[data-world-context-menu]');
 
@@ -114,6 +166,7 @@ export class WorldView {
       onEquipmentChange: (next) => {
         this.equipmentState = next;
         this.gameMenu.refreshIfOpen();
+        void this.triggerEventAutoSave();
       },
       onNotify: (msg) => this.showToast(msg),
     });
@@ -126,6 +179,7 @@ export class WorldView {
       onEquipmentChange: (next) => {
         this.equipmentState = next;
         this.profileDrawer.setEquipmentState(next);
+        void this.triggerEventAutoSave();
       },
       getActiveMapInfo: () => ({
         name: this.activeMapName,
@@ -177,19 +231,39 @@ export class WorldView {
         void this.handleMapSwitch(filename);
       },
       exitLabel: this.exitLabel,
-      onExitToTitle: this.onExitToTitle,
+      getSaveStatusLabel: this.getSaveStatusLabel,
+      getIsGuestSaveLocked: () => this.resolveConnectionHealth().isSaveLockedGuest,
+      onManualSave: () => {
+        if (this.resolveConnectionHealth().isSaveLockedGuest) {
+          this.promptAuthToSave();
+          return;
+        }
+        void this.triggerSave(true);
+      },
+      onExitToTitle: () => {
+        void this.handleExitWithAutoSave();
+      },
       onNotify: (msg) => this.showToast(msg),
       onVisibilityChange: (open) => {
         if (open) {
           this.hideInteractionMenu();
           this.profileDrawer.close();
+          this.connectionHealthModal.close();
           this.joystickController.reset();
           this.viewport.setPaused(true);
+          void this.triggerEventAutoSave();
         } else {
           this.viewport.setPaused(false);
         }
       },
     });
+
+    const savedLoc = options.initialSave?.payload.location;
+    const shouldRestorePos =
+      Boolean(savedLoc) &&
+      savedLoc!.mapId === this.activeFilename &&
+      typeof savedLoc!.x === 'number' &&
+      typeof savedLoc!.z === 'number';
 
     this.viewport = new WorldViewport({
       container: stageEl,
@@ -198,6 +272,13 @@ export class WorldView {
       characterFaceRig: this.characterProfile.faceRig,
       playerName: this.characterProfile.name,
       showNameplate: this.worldUiSettingsStore.getSettings().showPlayerNameplate,
+      initialPlayerPosition: shouldRestorePos
+        ? {
+            x: savedLoc!.x as number,
+            z: savedLoc!.z as number,
+            facingRad: savedLoc!.facingRad,
+          }
+        : null,
       cameraSettings: this.cameraSettingsStore.getSettings(),
       onCameraChange: (snapshot) => {
         this.cameraAngleDeg = snapshot.angleDeg;
@@ -205,6 +286,14 @@ export class WorldView {
         this.gameMenu.syncCameraReadout(snapshot.angleDeg, snapshot.zoomPercent);
       },
       onPauseToggle: () => {
+        if (this.authRequiredModal.isOpen()) {
+          this.authRequiredModal.close();
+          return;
+        }
+        if (this.connectionHealthModal.isOpen()) {
+          this.connectionHealthModal.close();
+          return;
+        }
         if (this.gameMenu.handleEscape()) {
           return;
         }
@@ -238,7 +327,17 @@ export class WorldView {
     );
 
     this.bindHudEvents();
+    this.syncConnectionOrbUi();
+    this.lastSavedFingerprint = JSON.stringify(this.buildCurrentSavePayload());
     window.addEventListener('keydown', this.handleGlobalKeyDown);
+    window.addEventListener('online', this.handleNetworkStatusChange);
+    window.addEventListener('offline', this.handleNetworkStatusChange);
+    document.addEventListener('visibilitychange', this.handleDocumentVisibilityChange);
+    window.addEventListener('pagehide', this.handlePageHide);
+
+    this.autoSaveIntervalId = window.setInterval(() => {
+      void this.runPeriodicHybridAutoSave();
+    }, HYBRID_AUTOSAVE_INTERVAL_MS);
 
     if (options.initialLoad.warning) {
       this.showToast(options.initialLoad.warning);
@@ -252,10 +351,22 @@ export class WorldView {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.authRequiredModal.close();
+    this.connectionHealthModal.close();
+    this.exitingOverlayEl?.remove();
+    this.exitingOverlayEl = null;
     if (this.toastTimeout !== undefined) {
       window.clearTimeout(this.toastTimeout);
     }
+    if (this.autoSaveIntervalId !== undefined) {
+      window.clearInterval(this.autoSaveIntervalId);
+      this.autoSaveIntervalId = undefined;
+    }
     window.removeEventListener('keydown', this.handleGlobalKeyDown);
+    window.removeEventListener('online', this.handleNetworkStatusChange);
+    window.removeEventListener('offline', this.handleNetworkStatusChange);
+    document.removeEventListener('visibilitychange', this.handleDocumentVisibilityChange);
+    window.removeEventListener('pagehide', this.handlePageHide);
     this.joystickController.destroy();
     this.gameMenu.dispose();
     this.profileDrawer.dispose();
@@ -263,39 +374,55 @@ export class WorldView {
     this.root.innerHTML = '';
   }
 
+  public syncConnectionHealth(): void {
+    if (this.disposed) return;
+    this.syncConnectionOrbUi();
+    this.connectionHealthModal.refresh();
+    this.gameMenu.syncSaveButtonDom();
+  }
+
+  public showExternalToast(message: string, tone: 'info' | 'warning' = 'info'): void {
+    if (this.disposed) return;
+    this.showToast(message, tone);
+  }
+
   private renderShell(loadResult: WorldMapLoadResult): string {
     const map = loadResult.map;
-    const subtitle = `${map.width}×${map.height} tiles · Valle al Atardecer`;
     const profile = this.characterProfile;
+    const health = this.resolveConnectionHealth();
 
     return `
       <div class="world-stage" data-world-stage>
         <header class="world-hud-top">
           <div class="world-hud-left">
-            <button
-              type="button"
-              class="world-traveler-pill"
-              data-world-action="open-guide-equipment"
-              title="Abrir Guía del Viajero · Equipo y Perfil de ${escapeHtml(profile.name)} (P)"
-            >
-              <img
-                class="world-traveler-portrait"
-                src="${escapeHtml(profile.portraitUrl)}"
-                alt="${escapeHtml(profile.latinSpeciesName)}"
-                width="36"
-                height="36"
-                draggable="false"
-              />
+            <div class="world-traveler-pill">
+              <button
+                type="button"
+                class="world-traveler-book-btn"
+                data-world-action="guide-hub"
+                title="Abrir portada de la Guía del Viajero (Esc)"
+                aria-label="Abrir portada de la Guía del Viajero"
+              >
+                <span aria-hidden="true">📖</span>
+              </button>
               <div class="world-traveler-meta">
-                <span class="world-traveler-name">${escapeHtml(profile.name)}</span>
-                <span class="world-traveler-species">${escapeHtml(profile.latinSpeciesName)}</span>
-              </div>
-            </button>
-            <div class="world-location-pill">
-              <span class="world-location-icon" aria-hidden="true">✦</span>
-              <div class="world-location-meta">
-                <span class="world-location-name" data-world-map-name>${escapeHtml(map.name)}</span>
-                <span class="world-location-sub" data-world-map-sub>${escapeHtml(subtitle)}</span>
+                <div class="world-traveler-name-row">
+                  <button
+                    type="button"
+                    class="world-traveler-name-btn"
+                    data-world-action="open-guide-equipment"
+                    title="Abrir Perfil y Equipo de ${escapeHtml(profile.name)} (P)"
+                  >${escapeHtml(profile.name)}</button>
+                  <button
+                    type="button"
+                    class="world-connection-orb is-${health.tone}"
+                    data-world-connection-orb
+                    data-world-action="open-connection-health"
+                    title="${escapeHtml(health.hoverTooltip)}"
+                    aria-label="${escapeHtml(health.statusTitle)}"
+                  ></button>
+                </div>
+                <span class="world-traveler-map" data-world-map-name>${escapeHtml(map.name)}</span>
               </div>
             </div>
           </div>
@@ -309,15 +436,6 @@ export class WorldView {
               aria-label="Abrir Mapa del Mundo"
             >
               <span aria-hidden="true">🗺</span>
-            </button>
-            <button
-              type="button"
-              class="world-hud-btn world-hud-btn-icon"
-              data-world-action="guide-hub"
-              title="Guía del Viajero · Menú General (Esc)"
-              aria-label="Abrir Guía del Viajero"
-            >
-              <span aria-hidden="true">📖</span>
             </button>
           </div>
         </header>
@@ -389,6 +507,9 @@ export class WorldView {
           this.hideInteractionMenu();
           this.gameMenu.open('equipo');
           break;
+        case 'open-connection-health':
+          this.openConnectionHealthModal();
+          break;
       }
     });
   }
@@ -402,8 +523,9 @@ export class WorldView {
         const starterMap = createStarterValleyMap();
         this.activeFilename = '__starter__';
         this.viewport.setMap(starterMap);
-        this.updateMapHeader(starterMap.name, starterMap.width, starterMap.height);
+        this.updateMapHeader(starterMap.name);
         this.showToast(`Cargado: ${starterMap.name}`);
+        void this.triggerEventAutoSave();
         return;
       }
 
@@ -413,18 +535,294 @@ export class WorldView {
       this.availableMaps = result.availableMaps;
       this.activeFilename = result.filename ?? '__starter__';
       this.viewport.setMap(result.map);
-      this.updateMapHeader(result.map.name, result.map.width, result.map.height);
+      this.updateMapHeader(result.map.name);
       this.showToast(result.warning ?? `Cargado: ${result.map.name}`);
+      void this.triggerEventAutoSave();
     } finally {
       this.isSwitchingMap = false;
     }
   }
 
-  private updateMapHeader(name: string, width: number, height: number): void {
+  public buildCurrentSavePayload(): KimawenSavePayloadV1 {
+    const loc = this.viewport.getPlayerLocationSnapshot();
+    let worldProgress = this.baseSavePayload.world;
+    try {
+      const rawDiscovery = window.localStorage.getItem(PLAYER_WORLD_DISCOVERY_STORAGE_KEY);
+      if (rawDiscovery) {
+        const parsed = JSON.parse(rawDiscovery) as KimawenSavePayloadV1['world'];
+        if (parsed && typeof parsed === 'object') {
+          worldProgress = {
+            currentSettlementId: parsed.currentSettlementId ?? null,
+            unlockedRegionIds: Array.isArray(parsed.unlockedRegionIds)
+              ? parsed.unlockedRegionIds
+              : [],
+            discoveredSettlementIds: Array.isArray(parsed.discoveredSettlementIds)
+              ? parsed.discoveredSettlementIds
+              : [],
+            mentionedSettlementIds: Array.isArray(parsed.mentionedSettlementIds)
+              ? parsed.mentionedSettlementIds
+              : [],
+            customMarkers: Array.isArray(parsed.customMarkers) ? parsed.customMarkers : [],
+          };
+        }
+      }
+    } catch {
+      // Mantiene worldProgress previo si localStorage no está disponible
+    }
+
+    const nextPayload: KimawenSavePayloadV1 = {
+      ...this.baseSavePayload,
+      character: {
+        name: this.characterProfile.name,
+        gender: this.characterProfile.gender,
+        speciesId: this.characterProfile.speciesId,
+        createdAt: this.characterProfile.createdAt,
+      },
+      location: {
+        mapId: this.activeFilename,
+        x: loc.x,
+        z: loc.z,
+        facingRad: loc.facingRad,
+      },
+      inventory: serializeEquipmentToSaveInventory(
+        this.equipmentState,
+        this.baseSavePayload.inventory.chests
+      ),
+      world: worldProgress,
+    };
+    this.baseSavePayload = nextPayload;
+    return nextPayload;
+  }
+
+  private async triggerSave(manual: boolean): Promise<WorldSaveFeedback | null> {
+    if (!this.onSaveProgress || this.disposed) return null;
+    if (this.isSaving && !manual) return null;
+    this.isSaving = true;
+    if (manual) {
+      this.gameMenu.setSaveUiState('saving');
+    }
+    try {
+      const payload = this.buildCurrentSavePayload();
+      const fingerprint = JSON.stringify(payload);
+      const feedback = (await this.onSaveProgress(payload, { manual })) ?? null;
+      if (!feedback || feedback.status === 'saved') {
+        this.lastSavedFingerprint = fingerprint;
+      }
+      this.syncConnectionHealth();
+      if (!this.disposed && manual) {
+        if (!feedback) {
+          this.gameMenu.setSaveUiState('saved', 2500);
+        } else if (feedback.status === 'saved') {
+          this.gameMenu.setSaveUiState('saved', 2500);
+          this.showToast(feedback.message, 'info');
+        } else if (feedback.status === 'offline') {
+          this.gameMenu.setSaveUiState('offline', 5000);
+          this.showToast(feedback.message, 'warning');
+        } else {
+          this.gameMenu.setSaveUiState('error', 4000);
+          this.showToast(feedback.message, 'warning');
+        }
+      }
+      return feedback;
+    } catch {
+      if (!this.disposed && manual) {
+        this.gameMenu.setSaveUiState('offline', 5000);
+        this.showToast(
+          'Revisá tu conexión a internet. No te preocupes, guardamos tu partida en local. No cierres el navegador e intentá reconectarte.',
+          'warning'
+        );
+      }
+      return null;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  private async handleExitWithAutoSave(): Promise<void> {
+    if (this.isExiting || this.disposed) return;
+    this.isExiting = true;
+    this.viewport.setPaused(true);
+
+    // En navegador/móvil sin cuenta no se persiste el progreso al salir
+    if (this.resolveConnectionHealth().isSaveLockedGuest) {
+      this.onExitToTitle();
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'world-exiting-overlay';
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
+    overlay.innerHTML = `
+      <div class="world-exiting-title">
+        <span class="gmenu-save-spinner" aria-hidden="true"></span>
+        <span>Volviendo al menú · Guardando partida...</span>
+      </div>
+      <div class="world-exiting-sub">Sincronizando tu progreso de viaje antes de salir</div>
+    `;
+    this.root.appendChild(overlay);
+    this.exitingOverlayEl = overlay;
+
+    try {
+      await Promise.race([
+        this.triggerSave(false),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4500)),
+      ]);
+    } finally {
+      if (!this.disposed) {
+        overlay.remove();
+        this.exitingOverlayEl = null;
+        this.onExitToTitle();
+      }
+    }
+  }
+
+  private updateMapHeader(name: string): void {
     this.activeMapName = name;
     this.mapNameEl.textContent = name;
-    this.mapSubEl.textContent = `${width}×${height} tiles · Valle al Atardecer`;
   }
+
+  private resolveConnectionHealth(): ConnectionHealthSnapshot {
+    if (this.getConnectionHealth) {
+      return this.getConnectionHealth();
+    }
+    return computeConnectionHealthSnapshot({
+      authState: { status: 'guest', user: null, accessToken: null },
+      isBrowserOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+      envelope: null,
+    });
+  }
+
+  private syncConnectionOrbUi(): void {
+    const health = this.resolveConnectionHealth();
+    this.connectionOrbEl.classList.remove('is-online', 'is-offline', 'is-guest');
+    this.connectionOrbEl.classList.add(`is-${health.tone}`);
+    this.connectionOrbEl.title = health.hoverTooltip;
+    this.connectionOrbEl.setAttribute('aria-label', health.statusTitle);
+  }
+
+  private openConnectionHealthModal(): void {
+    this.hideInteractionMenu();
+    this.profileDrawer.close();
+    this.viewport.setPaused(true);
+    this.connectionHealthModal.open({
+      getSnapshot: () => this.resolveConnectionHealth(),
+      onGuestSaveAttempt: () => {
+        this.promptAuthToSave();
+      },
+      onManualSave: async () => {
+        const feedback = await this.triggerSave(true);
+        if (feedback && !this.disposed) {
+          this.showToast(feedback.message, feedback.status === 'saved' ? 'info' : 'warning');
+        }
+        this.syncConnectionHealth();
+      },
+      onClose: () => {
+        if (!this.disposed && !this.gameMenu.isOpen() && !this.authRequiredModal.isOpen()) {
+          this.viewport.setPaused(false);
+        }
+      },
+    });
+  }
+
+  private promptAuthToSave(): void {
+    this.hideInteractionMenu();
+    this.profileDrawer.close();
+    this.viewport.setPaused(true);
+    this.authRequiredModal.open({
+      onOpenAuth: () => {
+        const payload = this.buildCurrentSavePayload();
+        this.onRequestAuthToSave?.(payload);
+      },
+      onCancel: () => {
+        if (!this.disposed && !this.gameMenu.isOpen()) {
+          this.viewport.setPaused(false);
+        }
+      },
+    });
+  }
+
+  private async triggerEventAutoSave(): Promise<void> {
+    const health = this.resolveConnectionHealth();
+    // Modo invitado (orbe gris): sin autoguardado automático
+    if (health.tone === 'guest') return;
+    if (health.tone === 'offline') {
+      const payload = this.buildCurrentSavePayload();
+      this.onSaveLocalBackup?.(payload);
+      this.syncConnectionHealth();
+      return;
+    }
+    await this.triggerSave(false);
+  }
+
+  private async runPeriodicHybridAutoSave(): Promise<void> {
+    if (this.disposed || this.isExiting || this.isSaving) return;
+    const health = this.resolveConnectionHealth();
+    // Orbe gris (sin cuenta): sin autoguardado periódico
+    if (health.tone === 'guest') return;
+
+    const payload = this.buildCurrentSavePayload();
+    const fingerprint = JSON.stringify(payload);
+    const hasChanged = fingerprint !== this.lastSavedFingerprint;
+
+    if (!hasChanged && !health.hasPendingLocalChanges) {
+      return;
+    }
+
+    if (health.tone === 'offline') {
+      // Orbe rojo: autoguardado online desactivado, respaldo local periódico (navegador o archivo PC)
+      this.onSaveLocalBackup?.(payload);
+      this.lastSavedFingerprint = fingerprint;
+      this.syncConnectionHealth();
+      return;
+    }
+
+    await this.triggerSave(false);
+  }
+
+  private flushSaveOnHide(): void {
+    if (this.disposed || this.isExiting) return;
+    const health = this.resolveConnectionHealth();
+    if (health.tone === 'guest') return;
+
+    const payload = this.buildCurrentSavePayload();
+    const fingerprint = JSON.stringify(payload);
+    if (fingerprint === this.lastSavedFingerprint && !health.hasPendingLocalChanges) {
+      return;
+    }
+
+    this.onSaveLocalBackup?.(payload);
+    this.lastSavedFingerprint = fingerprint;
+
+    if (health.tone === 'online') {
+      void this.onSaveProgress?.(payload, { manual: false, keepalive: true });
+    }
+  }
+
+  private readonly handleDocumentVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden') {
+      this.flushSaveOnHide();
+    }
+  };
+
+  private readonly handlePageHide = (): void => {
+    this.flushSaveOnHide();
+  };
+
+  private readonly handleNetworkStatusChange = (): void => {
+    if (this.disposed) return;
+    this.syncConnectionHealth();
+    const health = this.resolveConnectionHealth();
+    if (typeof navigator !== 'undefined' && navigator.onLine && health.tone !== 'guest') {
+      if (health.hasPendingLocalChanges) {
+        void this.triggerSave(false).then((feedback) => {
+          if (feedback?.status === 'saved' && !this.disposed) {
+            this.showToast('☁ Conexión recuperada: tu partida se sincronizó en la nube');
+          }
+        });
+      }
+    }
+  };
 
   private showPlayerContextMenu(event: { clientX: number; clientY: number }): void {
     this.activeInteractionMenu = null;

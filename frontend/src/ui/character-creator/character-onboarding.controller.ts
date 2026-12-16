@@ -1,13 +1,19 @@
-import type { CharacterProfileStore, PlayerCharacterProfile } from '../../core/characters';
+import type {
+  CharacterNameRegistry,
+  CharacterProfileStore,
+  PlayerCharacterProfile,
+} from '../../core/characters';
 import { runScreenTransition } from '../common/screen-transition';
 import { CharacterCreatorView, type CharacterCreatorMode } from './character-creator.view';
 import { TravelerQuizView, type TravelerQuizSnapshot } from './traveler-quiz.view';
 
 export interface CharacterOnboardingOptions {
   root: HTMLElement;
+  nameRegistry?: CharacterNameRegistry;
   profileStore?: CharacterProfileStore;
+  persistProfileLocally?: boolean;
   onExitToTitle: () => void;
-  onConfirm: (profile: PlayerCharacterProfile) => void;
+  onConfirm: (profile: PlayerCharacterProfile) => Promise<string | null | void> | void;
 }
 
 /**
@@ -20,9 +26,13 @@ export interface CharacterOnboardingOptions {
  */
 export class CharacterOnboardingController {
   private readonly root: HTMLElement;
+  private readonly nameRegistry?: CharacterNameRegistry;
   private readonly profileStore?: CharacterProfileStore;
+  private readonly persistProfileLocally?: boolean;
   private readonly onExitToTitle: () => void;
-  private readonly onConfirm: (profile: PlayerCharacterProfile) => void;
+  private readonly onConfirm: (
+    profile: PlayerCharacterProfile
+  ) => Promise<string | null | void> | void;
 
   private activeView: { dispose(): void } | null = null;
   private lastQuizSnapshot: TravelerQuizSnapshot | undefined;
@@ -30,7 +40,9 @@ export class CharacterOnboardingController {
 
   constructor(options: CharacterOnboardingOptions) {
     this.root = options.root;
+    this.nameRegistry = options.nameRegistry;
     this.profileStore = options.profileStore;
+    this.persistProfileLocally = options.persistProfileLocally;
     this.onExitToTitle = options.onExitToTitle;
     this.onConfirm = options.onConfirm;
 
@@ -83,7 +95,9 @@ export class CharacterOnboardingController {
 
     this.activeView = new CharacterCreatorView({
       root: this.root,
+      nameRegistry: this.nameRegistry,
       profileStore: this.profileStore,
+      persistProfileLocally: this.persistProfileLocally,
       mode,
       initialSpeciesId,
       backLabel: 'Volver a mis 5 resultados',
@@ -92,9 +106,7 @@ export class CharacterOnboardingController {
           this.mountQuiz('results');
         });
       },
-      onConfirm: (profile) => {
-        this.onConfirm(profile);
-      },
+      onConfirm: (profile) => this.onConfirm(profile),
     });
   }
 }

@@ -7,8 +7,19 @@ import {
   type ReleaseStatusManifest,
   type ScheduledMaintenanceWindow,
 } from './config/release-notes';
-import { CharacterProfileStore, type PlayerCharacterProfile } from './core/characters';
+import {
+  CharacterNameRegistry,
+  CharacterProfileStore,
+  type PlayerCharacterProfile,
+} from './core/characters';
 import type { MapDocument } from './core/map-editor';
+import {
+  computeConnectionHealthSnapshot,
+  createEmptySavePayload,
+  getSaveManager,
+  type KimawenSavePayloadV1,
+  type SaveEnvelope,
+} from './core/save';
 import {
   extractPasswordResetTokenFromSearch,
   getAuthService,
@@ -23,7 +34,6 @@ import {
   type MaintenanceStatusEvaluation,
 } from './core/services/release-status';
 import {
-  clearSavedAdventureLocalData,
   computeTitleMenuButtonsState,
   type TitleMenuPlayButtonModel,
 } from './core/services/title-menu-state';
@@ -39,6 +49,7 @@ import type { EditableWorldApp } from './world-editable/editor-app';
 import { AccountModal } from './ui/title-menu/account-modal';
 import { NewAdventureConfirmModal } from './ui/title-menu/new-adventure-confirm-modal';
 import { ReleaseNotesModal } from './ui/title-menu/release-notes-modal';
+import { SaveConflictModal } from './ui/title-menu/save-conflict-modal';
 import { TitleSettingsModal } from './ui/title-menu/settings-modal';
 import { initTitleMenu, type TitleMenuHandle } from './ui/title-menu/title-menu.controller';
 import type { WorldView } from './ui/world/world.view';
@@ -70,9 +81,11 @@ function bootstrap(): void {
   }
 
   const profileStore = new CharacterProfileStore();
+  const saveManager = getSaveManager();
   const releaseSeenStore = new ReleaseNotesSeenStore();
   const authService = getAuthService();
   const newAdventureConfirmModal = new NewAdventureConfirmModal();
+  const saveConflictModal = new SaveConflictModal();
   const releaseNotesModal = new ReleaseNotesModal();
   const accountModal = new AccountModal({
     authService,
@@ -84,10 +97,7 @@ function bootstrap(): void {
     },
     onAccountDeleted: () => {
       const saved = profileStore.loadActiveProfile();
-      clearSavedAdventureLocalData(
-        typeof window !== 'undefined' ? window.localStorage : null,
-        saved
-      );
+      saveManager.clearLocalData(saved);
       syncTitleSavedProfileUi();
     },
   });
@@ -102,6 +112,13 @@ function bootstrap(): void {
   const titleScene =
     titleCanvas instanceof HTMLCanvasElement ? new KimawenTitleScene(titleCanvas) : null;
   let activeView: AppView = 'title';
+  let characterCreatorView: CharacterOnboardingController | null = null;
+  let worldView: WorldView | null = null;
+  let isLoadingCreator = false;
+  let isLoadingWorld = false;
+  let disposeDevViewsRef: () => void = () => {};
+  let openDevLauncherRef: (() => void) | undefined;
+  let titleSettingsModal: TitleSettingsModal | null = null;
 
   const getDevSimulatedMaintenance = (): ScheduledMaintenanceWindow | null => {
     if (!import.meta.env.DEV) return null;
@@ -328,7 +345,220 @@ function bootstrap(): void {
     }
   };
 
-  authService.subscribe(syncAccountMenuButtonUi);
+  let lastSyncedAuthUserId: string | null = null;
+  let lastCloudSyncFailed = false;
+  let activeConflictPrompt = false;
+
+  const openSaveConflictResolver = (
+    localEnvelope: SaveEnvelope,
+    remoteEnvelope: SaveEnvelope
+  ): void => {
+    if (activeConflictPrompt) return;
+    activeConflictPrompt = true;
+    saveConflictModal.open({
+      localEnvelope,
+      remoteEnvelope,
+      onResolve: (choice) => {
+        activeConflictPrompt = false;
+        void saveManager
+          .resolveConflict(
+            choice,
+            { localEnvelope, remoteEnvelope },
+            authService.getState()
+          )
+          .then((res) => {
+            syncTitleSavedProfileUi();
+            if (res.ok) {
+              titleMenuHandle?.showToast(
+                choice === 'use-cloud'
+                  ? `☁ Partida de ${res.envelope.characterName} cargada desde la nube`
+                  : `☁ Versión local de ${res.envelope.characterName} guardada en la nube`
+              );
+            } else {
+              titleMenuHandle?.showToast(`⚠ ${res.message}`);
+            }
+          });
+      },
+      onCancel: () => {
+        activeConflictPrompt = false;
+      },
+    });
+  };
+
+  const handleSaveProgress = async (
+    payload: KimawenSavePayloadV1,
+    options: { manual: boolean; keepalive?: boolean }
+  ): Promise<{ status: 'saved' | 'offline' | 'error'; message: string } | null> => {
+    const authState = authService.getState();
+    const result = await saveManager.saveProgress(payload, authState, {
+      keepalive: options.keepalive,
+    });
+    syncTitleSavedProfileUi();
+    if (result.ok) {
+      if (result.mode === 'cloud') {
+        lastCloudSyncFailed = false;
+        worldView?.syncConnectionHealth();
+        return {
+          status: 'saved',
+          message: `☁ Partida guardada correctamente en la nube (v${result.envelope.saveVersion})`,
+        };
+      }
+      if (result.mode === 'local-fallback') {
+        lastCloudSyncFailed = true;
+        worldView?.syncConnectionHealth();
+        const msg =
+          result.warning ??
+          'Revisá tu conexión a internet. No te preocupes, guardamos tu partida en local. No cierres el navegador e intentá reconectarte.';
+        return { status: 'offline', message: msg };
+      }
+      return {
+        status: 'saved',
+        message: '💾 Partida guardada en este dispositivo (modo invitado)',
+      };
+    }
+    if (result.code === 'AUTH_REQUIRED') {
+      return {
+        status: 'error',
+        message: result.message,
+      };
+    }
+    if (result.code === 'SAVE_CONFLICT' && result.remoteEnvelope) {
+      openSaveConflictResolver(result.localEnvelope, result.remoteEnvelope);
+      return {
+        status: 'error',
+        message: 'Conflicto de versión detectado: elegí qué partida conservar.',
+      };
+    }
+    return options.manual
+      ? {
+          status: 'error',
+          message: `No se pudo guardar: ${result.message}`,
+        }
+      : null;
+  };
+
+  // Reintento automático cuando vuelve internet si quedó un guardado pendiente en local (Plan B)
+  window.addEventListener('online', () => {
+    lastCloudSyncFailed = false;
+    worldView?.syncConnectionHealth();
+    const authState = authService.getState();
+    if (authState.status !== 'authenticated' || !authState.user) return;
+    const localEnv = saveManager.loadLocalEnvelope();
+    if (!localEnv || localEnv.syncStatus !== 'dirty') return;
+
+    void saveManager.saveProgress(localEnv.payload, authState).then((res) => {
+      syncTitleSavedProfileUi();
+      if (res.ok && res.mode === 'cloud') {
+        lastCloudSyncFailed = false;
+        worldView?.syncConnectionHealth();
+        titleMenuHandle?.showToast(
+          `☁ Conexión recuperada: tu partida se sincronizó en la nube (v${res.envelope.saveVersion})`
+        );
+      } else if (res.ok && res.mode === 'local-fallback') {
+        lastCloudSyncFailed = true;
+        worldView?.syncConnectionHealth();
+      } else if (!res.ok && res.code === 'SAVE_CONFLICT' && res.remoteEnvelope) {
+        openSaveConflictResolver(res.localEnvelope, res.remoteEnvelope);
+      }
+    });
+  });
+
+  window.addEventListener('offline', () => {
+    worldView?.syncConnectionHealth();
+  });
+
+  const openInGameAuthToSave = (snapshotPayload: KimawenSavePayloadV1): void => {
+    accountModal.open({
+      initialTab: 'sign-in',
+      initialNotice:
+        'Para guardar tu progreso, iniciá sesión o registrate. Con Google se guarda al completar el ingreso; con correo y contraseña asegurate de validar tu mail.',
+      onBeforeGoogleRedirect: () => {
+        const latest = worldView ? worldView.buildCurrentSavePayload() : snapshotPayload;
+        saveManager.stashPendingPostAuthSave(latest);
+      },
+      onAuthSuccess: async (authState) => {
+        if (!authState.user?.emailVerified) {
+          return;
+        }
+        const latestPayload = worldView ? worldView.buildCurrentSavePayload() : snapshotPayload;
+        saveManager.clearPendingPostAuthSave();
+        const feedback = await handleSaveProgress(latestPayload, { manual: true });
+        accountModal.close();
+        worldView?.syncConnectionHealth();
+        if (feedback) {
+          worldView?.showExternalToast(
+            feedback.message,
+            feedback.status === 'saved' ? 'info' : 'warning'
+          );
+          titleMenuHandle?.showToast(feedback.message);
+        }
+      },
+    });
+  };
+
+  authService.subscribe((state) => {
+    syncAccountMenuButtonUi(state);
+    worldView?.syncConnectionHealth();
+    if (state.status === 'authenticated' && state.user) {
+      if (lastSyncedAuthUserId === state.user.id) return;
+      lastSyncedAuthUserId = state.user.id;
+
+      // Si el jugador volvió de Google OAuth tras pulsar Guardar en partida, guardamos su progreso pendiente
+      const pendingOAuthSave = saveManager.consumePendingPostAuthSave();
+      if (pendingOAuthSave) {
+        void (async () => {
+          const cloudRes = await saveManager.fetchCloudSave(state);
+          if (cloudRes.ok && cloudRes.hasSave && cloudRes.envelope) {
+            const pendingEnvelope: SaveEnvelope = {
+              playerId: state.user!.id,
+              characterName: pendingOAuthSave.character.name,
+              saveVersion: 0,
+              schemaVersion: pendingOAuthSave.schemaVersion,
+              mapId: pendingOAuthSave.location.mapId,
+              payload: pendingOAuthSave,
+              createdAt: pendingOAuthSave.character.createdAt,
+              updatedAt: new Date().toISOString(),
+              syncStatus: 'conflict',
+            };
+            openSaveConflictResolver(pendingEnvelope, cloudRes.envelope);
+            return;
+          }
+
+          const savedRes = await saveManager.saveProgress(pendingOAuthSave, state);
+          syncTitleSavedProfileUi();
+          if (savedRes.ok && savedRes.mode === 'cloud') {
+            lastCloudSyncFailed = false;
+            titleMenuHandle?.showToast(
+              `☁ ¡Cuenta conectada! Tu partida de ${savedRes.envelope.characterName} se guardó en la nube`
+            );
+          } else if (!savedRes.ok && savedRes.code === 'NAME_TAKEN') {
+            titleMenuHandle?.showToast(`⚠ ${savedRes.message}`);
+          }
+        })();
+        return;
+      }
+
+      void saveManager.syncOnAuthChange(state).then((outcome) => {
+        syncTitleSavedProfileUi();
+        worldView?.syncConnectionHealth();
+        if (outcome.kind === 'pulled-cloud') {
+          titleMenuHandle?.showToast(
+            `☁ Partida de ${outcome.envelope.characterName} sincronizada desde la nube`
+          );
+        } else if (outcome.kind === 'uploaded-local') {
+          titleMenuHandle?.showToast(
+            `☁ Partida de ${outcome.envelope.characterName} vinculada a tu cuenta`
+          );
+        } else if (outcome.kind === 'conflict') {
+          openSaveConflictResolver(outcome.localEnvelope, outcome.remoteEnvelope);
+        } else if (outcome.kind === 'name-taken') {
+          titleMenuHandle?.showToast(`⚠ ${outcome.message}`);
+        }
+      });
+    } else if (state.status === 'guest' || state.status === 'unavailable') {
+      lastSyncedAuthUserId = null;
+    }
+  });
   void authService.initialize();
 
   const initialResetToken = extractPasswordResetTokenFromSearch(window.location.search);
@@ -350,14 +580,6 @@ function bootstrap(): void {
     syncReleaseNotificationUi();
     syncTitleSavedProfileUi();
   }, 30_000);
-
-  let characterCreatorView: CharacterOnboardingController | null = null;
-  let worldView: WorldView | null = null;
-  let isLoadingCreator = false;
-  let isLoadingWorld = false;
-  let disposeDevViewsRef: () => void = () => {};
-  let openDevLauncherRef: (() => void) | undefined;
-  let titleSettingsModal: TitleSettingsModal | null = null;
 
   const disposeCharacterCreatorView = (): void => {
     if (characterCreatorView) {
@@ -422,6 +644,7 @@ function bootstrap(): void {
       titleSettingsModal?.close();
       accountModal.close();
       newAdventureConfirmModal.close();
+      saveConflictModal.close();
       releaseNotesModal.close();
       disposeCharacterCreatorView();
       disposeDevViewsRef();
@@ -450,13 +673,51 @@ function bootstrap(): void {
           import('./ui/world/world.view'),
         ]);
 
-        const initialLoad = await loadWorldMap();
+        const existingSave = saveManager.loadLocalEnvelope();
+        const savedMapId = existingSave?.payload.location.mapId;
+        const initialLoad =
+          savedMapId && savedMapId !== '__starter__' && savedMapId !== 'valle-inicial'
+            ? await loadWorldMap({ filename: savedMapId })
+            : await loadWorldMap();
         if (activeView !== 'world') return;
+
+        const activeProfile = characterProfile ?? profileStore.loadActiveProfile();
+        const matchingSave =
+          existingSave && (!activeProfile || existingSave.characterName === activeProfile.name)
+            ? existingSave
+            : null;
 
         worldView = new WorldViewClass({
           root: worldRoot,
           initialLoad,
-          characterProfile: characterProfile ?? profileStore.loadActiveProfile(),
+          characterProfile: activeProfile,
+          initialSave: matchingSave,
+          saveStatusLabel: () => {
+            const auth = authService.getState();
+            const env = saveManager.loadLocalEnvelope();
+            if (auth.status === 'authenticated') {
+              return env?.syncStatus === 'synced'
+                ? `Guardar en la nube (v${env.saveVersion})`
+                : 'Guardar y sincronizar en la nube';
+            }
+            if (saveManager.getPlatform() === 'pc') {
+              return 'Guardar partida en tu PC (recomendamos iniciar sesión)';
+            }
+            return 'Para guardar tu progreso, registrate o iniciá sesión con tu cuenta';
+          },
+          getConnectionHealth: () =>
+            computeConnectionHealthSnapshot({
+              authState: authService.getState(),
+              isBrowserOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+              lastCloudSyncFailed,
+              envelope: saveManager.loadLocalEnvelope(),
+            }),
+          onSaveLocalBackup: (payload) => {
+            saveManager.saveLocalBackup(payload, authService.getState());
+            syncTitleSavedProfileUi();
+          },
+          onRequestAuthToSave: openInGameAuthToSave,
+          onSaveProgress: handleSaveProgress,
           exitLabel: worldOverrides?.exitLabel,
           onExitToTitle: worldOverrides?.onExit ?? (() => showTitleView(true)),
         });
@@ -487,6 +748,7 @@ function bootstrap(): void {
       titleSettingsModal?.close();
       accountModal.close();
       newAdventureConfirmModal.close();
+      saveConflictModal.close();
       releaseNotesModal.close();
       disposeDevViewsRef();
       disposeWorldView();
@@ -504,12 +766,37 @@ function bootstrap(): void {
         );
         if (activeView !== 'character-creator') return;
 
+        const nameRegistry = new CharacterNameRegistry({
+          remoteChecker: async (normalizedName) => {
+            const remote = await saveManager.checkRemoteCharacterName(
+              normalizedName,
+              authService.getState()
+            );
+            return remote ? remote.available : true;
+          },
+        });
+
+        const canPersistLocal = saveManager.canPersistLocally(authService.getState());
         characterCreatorView = new OnboardingClass({
           root: characterCreatorRoot,
+          nameRegistry,
           profileStore,
+          persistProfileLocally: canPersistLocal,
           onExitToTitle: overrides?.onExit ?? (() => showTitleView(true)),
-          onConfirm: (profile) => {
+          onConfirm: async (profile) => {
+            const authState = authService.getState();
+            if (saveManager.canPersistLocally(authState)) {
+              const initialPayload = createEmptySavePayload(profile);
+              const res = await saveManager.saveProgress(initialPayload, authState);
+              syncTitleSavedProfileUi();
+              if (!res.ok && res.code === 'NAME_TAKEN') {
+                saveManager.clearLocalData(profile);
+                syncTitleSavedProfileUi();
+                return res.message;
+              }
+            }
             void showWorldView(profile);
+            return null;
           },
         });
       } catch {
@@ -545,6 +832,7 @@ function bootstrap(): void {
       !titleSettingsModal?.isOpen() &&
       !accountModal.isOpen() &&
       !newAdventureConfirmModal.isOpen() &&
+      !saveConflictModal.isOpen() &&
       !releaseNotesModal.isOpen(),
     onAction: (action) => {
       if (action === 'nueva-partida') {
@@ -559,12 +847,10 @@ function bootstrap(): void {
           newAdventureConfirmModal.open({
             existingProfile: saved,
             onConfirmDelete: () => {
-              clearSavedAdventureLocalData(
-                typeof window !== 'undefined' ? window.localStorage : null,
-                saved
-              );
-              syncTitleSavedProfileUi();
-              void showCharacterCreatorView();
+              void saveManager.deleteSave(authService.getState(), saved).finally(() => {
+                syncTitleSavedProfileUi();
+                void showCharacterCreatorView();
+              });
             },
           });
           return true;

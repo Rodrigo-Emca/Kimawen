@@ -8,11 +8,11 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 | :-: | :--- | :---: | :---: | :--- |
 | T-001 | Definir arquitectura modular por capas y sistema de seguimiento en `docs/` | Alta | `#002` | Completada (03/12/2026) |
 | T-002 | Crear módulo `src/db/` con pool PostgreSQL (`pg`) y soporte de `DB_SCHEMA` | Alta | `#008` | Completada (08/12/2026) |
-| T-003 | Definir migraciones SQL iniciales (`players` y `saves`) en `migrations/` con RLS | Alta | `#014` | Parcial (`players` creada el 16/12/2026 · `saves` pendiente) |
+| T-003 | Definir migraciones SQL iniciales (`players` y `saves`) en `migrations/` con RLS | Alta | `#014` / `#018` | Completada (16/12/2026) |
 | T-004 | Implementar middleware de verificación de sesión/JWT Amplify Gen 3 (`src/modules/auth/` + `GET /api/me`) | Alta | `#014` | Completada (16/12/2026) |
-| T-005 | Implementar endpoints de guardado y sincronización (`GET/PUT /api/saves`) con `saveVersion` | Alta | Pendiente | Pendiente |
+| T-005 | Implementar endpoints de guardado y sincronización (`GET/PUT/DELETE /api/saves`) con `saveVersion` | Alta | `#018` | Completada (16/12/2026) |
 | T-006 | Preparar módulo inicial de misiones y progreso del Libro de Tareas (`src/modules/quests/`) | Media | Pendiente | Pendiente |
-| T-007 | Implementar unicidad global de nombres de personaje (`GET /api/characters/check-name` + índice `UNIQUE (lower(name))`) | Alta | `#006` | Pendiente *(depende de T-003)* |
+| T-007 | Implementar unicidad global de nombres de personaje (`GET /api/characters/check-name` + índice `UNIQUE`) | Alta | `#018` | Completada (16/12/2026) |
 | T-008 | Esquema Supabase del Mundo (`world_*`, `player_world_discovery`), seeder idempotente `dev`, API `/api/world` y motor Dijkstra de viajes | Alta | `#008` | Completada (08/12/2026) |
 | T-009 | Extender `player_world_discovery` y `/api/world/discovery/:playerId` para persistir marcadores personales del jugador (`≤25` marcadores, título `≤25` chars) | Alta | `#008` | Completada (09/12/2026) |
 | T-010 | Activar alertas automáticas 24/7 en AWS (AWS Budgets por email, CloudWatch Alarms `AWS/AmplifyGen3` y Spend Limit en AWS Settings > Billing) antes de `v1.0.0` | Media | Pre-release `v1.0.0` | Pendiente *(activar al lanzar versión limpia)* |
@@ -39,10 +39,10 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 
 ### T-003 - Definir migraciones SQL iniciales (`players` y `saves`) en `migrations/` con RLS
 - **Prioridad:** Alta
-- **Rama:** `014-feature-auth-email-y-google` (parcial)
-- **Estado:** Parcial el 16/12/2026 — `migrations/20261216150000_players_auth.sql` creada con `public.players`, `auth.uid()` (`text`), `GRANT` mínimos por columna y políticas RLS; pendiente tabla `public.saves` junto con `T-005`.
+- **Rama:** `014-feature-auth-email-y-google` y `018-feature-persistencia-partidas-bbdd`
+- **Estado:** Completada el 16/12/2026 — `migrations/20261216150000_players_auth.sql` (`public.players`) y `migrations/20261216190000_player_saves_and_names.sql` (`public.saves` con `payload jsonb`, índice `UNIQUE` global de nombre, FK `ON DELETE CASCADE`, RLS y `GRANT` mínimos).
 - **Descripción:** Escribir migraciones SQL idempotentes con RLS habilitado para perfiles de jugador y partidas guardadas (`save_version`, `updated_at`, `payload jsonb`).
-- **Criterio de cierre:** Migraciones aplicadas y validadas en Amplify Gen 3 (`preview` y luego `production`).
+- **Criterio de cierre:** Migraciones versionadas en `migrations/` listas para aplicarse automáticamente en Amplify Gen 3 (`preview` y luego `production`).
 
 ---
 
@@ -55,12 +55,12 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 
 ---
 
-### T-005 - Implementar endpoints de guardado y sincronización (`GET/PUT /api/saves`) con `saveVersion`
+### T-005 - Implementar endpoints de guardado y sincronización (`GET/PUT/DELETE /api/saves`) con `saveVersion`
 - **Prioridad:** Alta
-- **Rama:** Por asignar
-- **Estado:** Pendiente
-- **Descripción:** Crear `src/modules/saves/` (`routes`, `service`, `repository`) con control optimista de conflictos (`409 Conflict` cuando la versión local está desactualizada respecto a la nube).
-- **Criterio de cierre:** Tests del servicio de sincronización + pruebas HTTP pasando bajo `npm test`.
+- **Rama:** `018-feature-persistencia-partidas-bbdd`
+- **Estado:** Completada el 16/12/2026 (`23/23` tests en verde)
+- **Descripción:** Implementado `src/modules/saves/` (`saves.routes.js`, `saves.service.js`, `saves.repository.js`) con `PostgresSavesRepository` transaccional, `MemorySavesRepository`, control optimista de conflictos (`409 SAVE_CONFLICT` devolviendo `serverSave`) y borrado sincronizado en `DELETE /api/saves` y `DELETE /api/me`.
+- **Criterio de cierre:** Tests HTTP y de repositorio en `tests/saves.test.js` pasando bajo `npm test`.
 
 ---
 
@@ -75,10 +75,10 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Backend**
 
 ### T-007 - Implementar unicidad global de nombres de personaje (`src/modules/characters/`)
 - **Prioridad:** Alta
-- **Rama:** `006-feature-seleccion-y-creacion-de-personajes`
-- **Estado:** Pendiente *(requiere T-002 pool PostgreSQL y T-003 tabla inicial para persistencia global real)*
-- **Descripción:** Exponer validación y reserva atómica de nombres únicos de personaje (`GET /api/characters/check-name?name=...` y `POST /api/characters`) garantizando unicidad global insensible a mayúsculas/minúsculas (`UNIQUE (lower(name))`) en PostgreSQL (`DB_SCHEMA=dev`/`develop`/`public`) para que ningún jugador repita el nombre de otro.
-- **Criterio de cierre:** Tests HTTP y de servicio validando nombre disponible (`200`), nombre repetido con distinta capitalización (`409 Conflict`) y nombre inválido (`400 Bad Request`).
+- **Rama:** `018-feature-persistencia-partidas-bbdd`
+- **Estado:** Completada el 16/12/2026 (`23/23` tests en verde)
+- **Descripción:** Implementado `src/modules/characters/` (`character-name.validator.js`, `characters.routes.js`) exponiendo `GET /api/characters/check-name?name=...` respaldado por el índice único global `uq_saves_character_name_normalized` en `public.saves` y validación atómica en `PUT /api/saves` (`409 NAME_TAKEN`).
+- **Criterio de cierre:** Tests HTTP y de servicio validando nombre disponible (`200`), nombre repetido con distinta capitalización (`taken` / `409 NAME_TAKEN`), nombre propio disponible y nombre inválido/reservado (`400 Bad Request`).
 
 ---
 

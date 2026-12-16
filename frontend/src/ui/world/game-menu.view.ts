@@ -31,6 +31,7 @@ import {
   renderSettingsPage,
   type GameMenuRenderContext,
   type InventoryFilter,
+  type ManualSaveUiState,
 } from './game-menu-sections';
 import { PlayerWorldMapModal } from './player-world-map.view';
 
@@ -61,6 +62,9 @@ export interface GameMenuViewOptions {
   onResetAudio: () => void;
   onSwitchMap: (filename: string) => void;
   exitLabel: string;
+  getSaveStatusLabel?: () => string;
+  getIsGuestSaveLocked?: () => boolean;
+  onManualSave?: () => void;
   onExitToTitle: () => void;
   onNotify: (message: string) => void;
   onVisibilityChange: (open: boolean) => void;
@@ -86,6 +90,8 @@ export class GameMenuView {
   private selectedMailId = 'mail-welcome';
   private readonly readMailIds = new Set<string>(['mail-welcome']);
   private visitedMapOnce = false;
+  private saveUiState: ManualSaveUiState = 'idle';
+  private saveUiResetTimer: number | undefined;
   private disposed = false;
 
   private mapHostEl: HTMLDivElement | null = null;
@@ -185,8 +191,65 @@ export class GameMenuView {
     this.renderCurrentMode();
   }
 
+  public setSaveUiState(state: ManualSaveUiState, autoResetMs?: number): void {
+    if (this.disposed) return;
+    if (this.saveUiResetTimer !== undefined) {
+      window.clearTimeout(this.saveUiResetTimer);
+      this.saveUiResetTimer = undefined;
+    }
+    this.saveUiState = state;
+    if (this.opened) {
+      this.syncSaveButtonDom();
+    }
+    if (autoResetMs && autoResetMs > 0) {
+      this.saveUiResetTimer = window.setTimeout(() => {
+        this.saveUiResetTimer = undefined;
+        if (!this.disposed && this.saveUiState === state) {
+          this.saveUiState = 'idle';
+          if (this.opened) this.syncSaveButtonDom();
+        }
+      }, autoResetMs);
+    }
+  }
+
+  public syncSaveButtonDom(): void {
+    const tooltip = this.options.getSaveStatusLabel?.() ?? 'Guardar partida ahora';
+    const isGuestLocked = Boolean(this.options.getIsGuestSaveLocked?.());
+    const buttons = this.host.querySelectorAll<HTMLButtonElement>('[data-gmenu-action="save-progress"]');
+    for (const btn of buttons) {
+      btn.classList.remove('is-saving', 'is-saved', 'is-offline', 'is-error', 'is-guest-locked');
+      btn.title = tooltip;
+      if (isGuestLocked) {
+        btn.disabled = false;
+        btn.classList.add('is-guest-locked');
+        btn.innerHTML = '<span aria-hidden="true">💾</span><span>Guardar</span>';
+        continue;
+      }
+      btn.disabled = this.saveUiState === 'saving';
+      if (this.saveUiState === 'saving') {
+        btn.classList.add('is-saving');
+        btn.innerHTML = '<span class="gmenu-save-spinner" aria-hidden="true"></span><span>Guardando...</span>';
+      } else if (this.saveUiState === 'saved') {
+        btn.classList.add('is-saved');
+        btn.innerHTML = '<span aria-hidden="true">✓</span><span>Guardado</span>';
+      } else if (this.saveUiState === 'offline') {
+        btn.classList.add('is-offline');
+        btn.innerHTML = '<span aria-hidden="true">⚠</span><span>En local</span>';
+      } else if (this.saveUiState === 'error') {
+        btn.classList.add('is-error');
+        btn.innerHTML = '<span aria-hidden="true">⚠</span><span>Reintentar</span>';
+      } else {
+        btn.innerHTML = '<span aria-hidden="true">💾</span><span>Guardar</span>';
+      }
+    }
+  }
+
   public dispose(): void {
     this.disposed = true;
+    if (this.saveUiResetTimer !== undefined) {
+      window.clearTimeout(this.saveUiResetTimer);
+      this.saveUiResetTimer = undefined;
+    }
     this.close();
   }
 
@@ -254,6 +317,9 @@ export class GameMenuView {
       cameraSettings: camState.settings,
       audioSettings: this.options.getAudioSettings(),
       exitLabel: this.options.exitLabel,
+      saveStatusLabel: this.options.getSaveStatusLabel?.(),
+      saveUiState: this.saveUiState,
+      isGuestSaveLocked: Boolean(this.options.getIsGuestSaveLocked?.()),
     };
   }
 
@@ -281,7 +347,13 @@ export class GameMenuView {
     }
 
     this.topbarHostEl.classList.remove('hidden');
-    this.topbarHostEl.innerHTML = renderGameMenuTopbar(this.mode, this.options.exitLabel);
+    this.topbarHostEl.innerHTML = renderGameMenuTopbar(
+      this.mode,
+      this.options.exitLabel,
+      this.saveUiState,
+      this.options.getSaveStatusLabel?.() ?? 'Guardar partida ahora',
+      Boolean(this.options.getIsGuestSaveLocked?.())
+    );
 
     if (this.mode === 'mapa') {
       this.visitedMapOnce = true;
@@ -476,6 +548,9 @@ export class GameMenuView {
       case 'reset-audio':
         this.options.onResetAudio();
         this.renderCurrentMode();
+        break;
+      case 'save-progress':
+        this.options.onManualSave?.();
         break;
       case 'exit-title':
         this.close();

@@ -14,6 +14,7 @@ async function deletePlayerGameRows(pool, schema, userId) {
   if (!pool || !userId) return;
 
   const tables = [
+    { table: 'saves', column: 'player_id' },
     { table: 'player_world_discovery', column: 'player_id' },
     { table: 'players', column: 'id' },
   ];
