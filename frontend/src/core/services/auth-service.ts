@@ -216,6 +216,12 @@ export function extractPasswordResetTokenFromSearch(search: string): string | nu
   return null;
 }
 
+export function shouldOpenAccountModalFromSearch(search: string): boolean {
+  if (!search) return false;
+  const params = new URLSearchParams(search);
+  return params.get('auth_action')?.trim() === 'open-account';
+}
+
 export function buildSafeCallbackUrl(origin: string, pathAndQuery = '/'): string | undefined {
   const cleanOrigin = origin.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(cleanOrigin)) {

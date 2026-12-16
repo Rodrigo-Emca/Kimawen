@@ -6,6 +6,13 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+> **Tipo de versión:** Corrección (`PATCH`) · Sincronizada con `Kimawen-Backend v0.3.1`.
+
+### Corregido
+- **`B-007` (`#015`):** Al abrir **Condiciones del Servicio** o **Política de Privacidad** desde el modal **«Cuenta · Google / Email»**, ahora se muestran en un sub-modal superpuesto (`src/ui/title-menu/legal-document-modal.ts` + `src/config/legal-documents.ts`) que conserva intactos todos los datos escritos en el formulario al pulsar **«← Volver a Cuenta»** o `Esc`. Además, las páginas públicas `public/privacidad.html` y `public/terminos.html` retornan directo al modal de Cuenta mediante `?auth_action=open-account`.
+
 ## [0.3.0] - 2026-12-16
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.3.0`.

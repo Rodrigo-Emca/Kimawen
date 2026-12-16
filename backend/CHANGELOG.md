@@ -6,6 +6,13 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+> **Tipo de versión:** Corrección (`PATCH`) · Sincronizada en espejo con `Kimawen-Frontend v0.3.1` (sin cambios de esquema SQL ni endpoints).
+
+### Cambiado
+- Sincronización de versión `0.3.1` con el bugfix `B-007` de `Kimawen-Frontend` (`#015`).
+
 ## [0.3.0] - 2026-12-16
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Frontend v0.3.0`.

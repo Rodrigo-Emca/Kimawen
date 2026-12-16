@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { LEGAL_DOCUMENTS } from '../src/config/legal-documents';
 import {
   KimawenAuthService,
   buildSafeCallbackUrl,
   extractPasswordResetTokenFromSearch,
   mapAuthErrorToSpanish,
+  shouldOpenAccountModalFromSearch,
   type AuthClientLike,
 } from '../src/core/services/auth-service';
 
@@ -58,6 +60,17 @@ describe('KimawenAuthService y utilidades de autenticación', () => {
     expect(extractPasswordResetTokenFromSearch('?token=solo-reset')).toBe('solo-reset');
     expect(extractPasswordResetTokenFromSearch('?code=oauth-code&state=xyz&token=ignored')).toBeNull();
     expect(extractPasswordResetTokenFromSearch('')).toBeNull();
+  });
+
+  it('detecta el parámetro ?auth_action=open-account y valida los documentos legales in-app (B-007)', () => {
+    expect(shouldOpenAccountModalFromSearch('?auth_action=open-account')).toBe(true);
+    expect(shouldOpenAccountModalFromSearch('?auth_action=reset-password&token=abc')).toBe(false);
+    expect(shouldOpenAccountModalFromSearch('')).toBe(false);
+
+    expect(LEGAL_DOCUMENTS.terminos.sections.length).toBeGreaterThanOrEqual(5);
+    expect(LEGAL_DOCUMENTS.privacidad.sections.length).toBeGreaterThanOrEqual(5);
+    expect(LEGAL_DOCUMENTS.terminos.otherDocId).toBe('privacidad');
+    expect(LEGAL_DOCUMENTS.privacidad.otherDocId).toBe('terminos');
   });
 
   it('construye URLs de callback seguras solo para orígenes HTTP/HTTPS', () => {
