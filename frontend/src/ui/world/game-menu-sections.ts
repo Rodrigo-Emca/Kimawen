@@ -52,14 +52,17 @@ export interface GameMenuRenderContext {
   exitLabel: string;
   saveStatusLabel?: string;
   saveUiState?: ManualSaveUiState;
+  isGuestSaveLocked?: boolean;
 }
 
 export function renderSaveActionButton(
   saveUiState: ManualSaveUiState = 'idle',
-  tooltip = 'Guardar partida ahora'
+  tooltip = 'Guardar partida ahora',
+  isGuestSaveLocked = false
 ): string {
-  const stateClass =
-    saveUiState === 'saving'
+  const stateClass = isGuestSaveLocked
+    ? ' is-guest-locked'
+    : saveUiState === 'saving'
       ? ' is-saving'
       : saveUiState === 'saved'
         ? ' is-saved'
@@ -69,8 +72,9 @@ export function renderSaveActionButton(
             ? ' is-error'
             : '';
 
-  const iconHtml =
-    saveUiState === 'saving'
+  const iconHtml = isGuestSaveLocked
+    ? '<span aria-hidden="true">💾</span>'
+    : saveUiState === 'saving'
       ? '<span class="gmenu-save-spinner" aria-hidden="true"></span>'
       : saveUiState === 'saved'
         ? '<span aria-hidden="true">✓</span>'
@@ -78,8 +82,9 @@ export function renderSaveActionButton(
           ? '<span aria-hidden="true">⚠</span>'
           : '<span aria-hidden="true">💾</span>';
 
-  const label =
-    saveUiState === 'saving'
+  const label = isGuestSaveLocked
+    ? 'Guardar'
+    : saveUiState === 'saving'
       ? 'Guardando...'
       : saveUiState === 'saved'
         ? 'Guardado'
@@ -96,7 +101,7 @@ export function renderSaveActionButton(
       data-gmenu-action="save-progress"
       title="${escapeMenuHtml(tooltip)}"
       aria-label="${escapeMenuHtml(label)}"
-      ${saveUiState === 'saving' ? 'disabled' : ''}
+      ${!isGuestSaveLocked && saveUiState === 'saving' ? 'disabled' : ''}
     >
       ${iconHtml}
       <span>${escapeMenuHtml(label)}</span>
@@ -186,7 +191,11 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
   return `
     <div class="${hubStageCls}">
       <div class="gmenu-hub-top-actions">
-        ${renderSaveActionButton(ctx.saveUiState, ctx.saveStatusLabel ?? 'Guardar partida ahora')}
+        ${renderSaveActionButton(
+          ctx.saveUiState,
+          ctx.saveStatusLabel ?? 'Guardar partida ahora',
+          Boolean(ctx.isGuestSaveLocked)
+        )}
         <button
           type="button"
           class="gmenu-top-exit-btn"
@@ -280,7 +289,8 @@ export function renderGameMenuTopbar(
   activeSection: GameMenuSectionId,
   exitLabel = 'Salir de la partida',
   saveUiState: ManualSaveUiState = 'idle',
-  saveTooltip = 'Guardar partida ahora'
+  saveTooltip = 'Guardar partida ahora',
+  isGuestSaveLocked = false
 ): string {
   const isDefaultTitleExit =
     exitLabel === 'Volver a la pantalla inicial' || exitLabel === 'Salir de la partida';
@@ -335,7 +345,7 @@ export function renderGameMenuTopbar(
           title="Sección siguiente (E)"
           aria-label="Sección siguiente"
         >E</button>
-        ${renderSaveActionButton(saveUiState, saveTooltip)}
+        ${renderSaveActionButton(saveUiState, saveTooltip, isGuestSaveLocked)}
         <button
           type="button"
           class="gmenu-top-exit-btn"

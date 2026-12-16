@@ -285,6 +285,20 @@
   background: rgba(74, 24, 24, 0.45);
 }
 
+.world-conn-save-btn-guest-locked {
+  border-color: rgba(164, 170, 180, 0.44) !important;
+  background: rgba(58, 60, 68, 0.82) !important;
+  color: rgba(212, 216, 224, 0.8) !important;
+  box-shadow: none !important;
+}
+
+.world-conn-save-btn-guest-locked:hover,
+.world-conn-save-btn-guest-locked:focus-visible {
+  border-color: rgba(198, 204, 214, 0.7) !important;
+  background: rgba(74, 78, 88, 0.92) !important;
+  color: #f1f4f9 !important;
+}
+
 .world-hud-actions {
   pointer-events: auto;
   display: flex;

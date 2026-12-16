@@ -11,6 +11,7 @@ export interface CharacterOnboardingOptions {
   root: HTMLElement;
   nameRegistry?: CharacterNameRegistry;
   profileStore?: CharacterProfileStore;
+  persistProfileLocally?: boolean;
   onExitToTitle: () => void;
   onConfirm: (profile: PlayerCharacterProfile) => Promise<string | null | void> | void;
 }
@@ -27,6 +28,7 @@ export class CharacterOnboardingController {
   private readonly root: HTMLElement;
   private readonly nameRegistry?: CharacterNameRegistry;
   private readonly profileStore?: CharacterProfileStore;
+  private readonly persistProfileLocally?: boolean;
   private readonly onExitToTitle: () => void;
   private readonly onConfirm: (
     profile: PlayerCharacterProfile
@@ -40,6 +42,7 @@ export class CharacterOnboardingController {
     this.root = options.root;
     this.nameRegistry = options.nameRegistry;
     this.profileStore = options.profileStore;
+    this.persistProfileLocally = options.persistProfileLocally;
     this.onExitToTitle = options.onExitToTitle;
     this.onConfirm = options.onConfirm;
 
@@ -94,6 +97,7 @@ export class CharacterOnboardingController {
       root: this.root,
       nameRegistry: this.nameRegistry,
       profileStore: this.profileStore,
+      persistProfileLocally: this.persistProfileLocally,
       mode,
       initialSpeciesId,
       backLabel: 'Volver a mis 5 resultados',

@@ -48,18 +48,31 @@ function makeEnvelope(syncStatus: SaveEnvelope['syncStatus'], saveVersion = 2): 
 }
 
 describe('ConnectionHealth — estados del orbe verde/rojo/gris (Web y PC, #018)', () => {
-  it('devuelve orbe gris en modo invitado sin autoguardado automático', () => {
-    const snap = computeConnectionHealthSnapshot({
+  it('devuelve orbe gris con guardado bloqueado en invitado Web y guardado local permitido en invitado PC', () => {
+    const webSnap = computeConnectionHealthSnapshot({
       authState: GUEST_STATE,
       isBrowserOnline: true,
       envelope: makeEnvelope('local-only', 0),
       platform: 'web',
     });
 
-    expect(snap.tone).toBe('guest');
-    expect(snap.canSyncCloud).toBe(false);
-    expect(snap.autosaveLabel).toMatch(/Desactivado/i);
-    expect(snap.hoverTooltip).toMatch(/invitado/i);
+    expect(webSnap.tone).toBe('guest');
+    expect(webSnap.canSyncCloud).toBe(false);
+    expect(webSnap.isSaveLockedGuest).toBe(true);
+    expect(webSnap.autosaveLabel).toMatch(/Requiere cuenta/i);
+
+    const pcSnap = computeConnectionHealthSnapshot({
+      authState: GUEST_STATE,
+      isBrowserOnline: true,
+      envelope: makeEnvelope('local-only', 0),
+      platform: 'pc',
+    });
+
+    expect(pcSnap.tone).toBe('guest');
+    expect(pcSnap.canSyncCloud).toBe(false);
+    expect(pcSnap.isSaveLockedGuest).toBe(false);
+    expect(pcSnap.guidance).toMatch(/tu PC/i);
+    expect(pcSnap.guidance).toMatch(/recomendamos/i);
   });
 
   it('devuelve orbe verde cuando está autenticado y en línea', () => {

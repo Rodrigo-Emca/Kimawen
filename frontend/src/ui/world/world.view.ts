@@ -28,6 +28,7 @@ import {
 } from '../../core/world';
 import { TouchJoystickController } from '../../platform/touch-joystick';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
+import { AuthRequiredToSaveModal } from './auth-required-save-modal';
 import { ConnectionHealthModal } from './connection-health-modal';
 import { GameMenuView } from './game-menu.view';
 import { PlayerProfileDrawer } from './player-profile-drawer';
@@ -47,6 +48,7 @@ export interface WorldViewOptions {
   saveStatusLabel?: () => string;
   getConnectionHealth?: () => ConnectionHealthSnapshot;
   onSaveLocalBackup?: (payload: KimawenSavePayloadV1) => void;
+  onRequestAuthToSave?: (payload: KimawenSavePayloadV1) => void;
   onSaveProgress?: (
     payload: KimawenSavePayloadV1,
     options: { manual: boolean; keepalive?: boolean }
@@ -76,6 +78,7 @@ export class WorldView {
   private readonly onExitToTitle: () => void;
   private readonly onSaveProgress?: WorldViewOptions['onSaveProgress'];
   private readonly onSaveLocalBackup?: WorldViewOptions['onSaveLocalBackup'];
+  private readonly onRequestAuthToSave?: WorldViewOptions['onRequestAuthToSave'];
   private readonly getConnectionHealth?: () => ConnectionHealthSnapshot;
   private readonly getSaveStatusLabel?: () => string;
   private readonly exitLabel: string;
@@ -89,6 +92,7 @@ export class WorldView {
   private readonly profileDrawer: PlayerProfileDrawer;
   private readonly gameMenu: GameMenuView;
   private readonly connectionHealthModal = new ConnectionHealthModal();
+  private readonly authRequiredModal = new AuthRequiredToSaveModal();
 
   private readonly mapNameEl: HTMLElement;
   private readonly connectionOrbEl: HTMLButtonElement;
@@ -116,6 +120,7 @@ export class WorldView {
     this.onExitToTitle = options.onExitToTitle;
     this.onSaveProgress = options.onSaveProgress;
     this.onSaveLocalBackup = options.onSaveLocalBackup;
+    this.onRequestAuthToSave = options.onRequestAuthToSave;
     this.getConnectionHealth = options.getConnectionHealth;
     this.getSaveStatusLabel = options.saveStatusLabel;
     this.exitLabel = options.exitLabel ?? 'Volver a la pantalla inicial';
@@ -227,7 +232,12 @@ export class WorldView {
       },
       exitLabel: this.exitLabel,
       getSaveStatusLabel: this.getSaveStatusLabel,
+      getIsGuestSaveLocked: () => this.resolveConnectionHealth().isSaveLockedGuest,
       onManualSave: () => {
+        if (this.resolveConnectionHealth().isSaveLockedGuest) {
+          this.promptAuthToSave();
+          return;
+        }
         void this.triggerSave(true);
       },
       onExitToTitle: () => {
@@ -276,6 +286,10 @@ export class WorldView {
         this.gameMenu.syncCameraReadout(snapshot.angleDeg, snapshot.zoomPercent);
       },
       onPauseToggle: () => {
+        if (this.authRequiredModal.isOpen()) {
+          this.authRequiredModal.close();
+          return;
+        }
         if (this.connectionHealthModal.isOpen()) {
           this.connectionHealthModal.close();
           return;
@@ -337,6 +351,7 @@ export class WorldView {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.authRequiredModal.close();
     this.connectionHealthModal.close();
     this.exitingOverlayEl?.remove();
     this.exitingOverlayEl = null;
@@ -363,6 +378,12 @@ export class WorldView {
     if (this.disposed) return;
     this.syncConnectionOrbUi();
     this.connectionHealthModal.refresh();
+    this.gameMenu.syncSaveButtonDom();
+  }
+
+  public showExternalToast(message: string, tone: 'info' | 'warning' = 'info'): void {
+    if (this.disposed) return;
+    this.showToast(message, tone);
   }
 
   private renderShell(loadResult: WorldMapLoadResult): string {
@@ -622,6 +643,12 @@ export class WorldView {
     this.isExiting = true;
     this.viewport.setPaused(true);
 
+    // En navegador/móvil sin cuenta no se persiste el progreso al salir
+    if (this.resolveConnectionHealth().isSaveLockedGuest) {
+      this.onExitToTitle();
+      return;
+    }
+
     const overlay = document.createElement('div');
     overlay.className = 'world-exiting-overlay';
     overlay.setAttribute('role', 'status');
@@ -680,6 +707,9 @@ export class WorldView {
     this.viewport.setPaused(true);
     this.connectionHealthModal.open({
       getSnapshot: () => this.resolveConnectionHealth(),
+      onGuestSaveAttempt: () => {
+        this.promptAuthToSave();
+      },
       onManualSave: async () => {
         const feedback = await this.triggerSave(true);
         if (feedback && !this.disposed) {
@@ -688,6 +718,23 @@ export class WorldView {
         this.syncConnectionHealth();
       },
       onClose: () => {
+        if (!this.disposed && !this.gameMenu.isOpen() && !this.authRequiredModal.isOpen()) {
+          this.viewport.setPaused(false);
+        }
+      },
+    });
+  }
+
+  private promptAuthToSave(): void {
+    this.hideInteractionMenu();
+    this.profileDrawer.close();
+    this.viewport.setPaused(true);
+    this.authRequiredModal.open({
+      onOpenAuth: () => {
+        const payload = this.buildCurrentSavePayload();
+        this.onRequestAuthToSave?.(payload);
+      },
+      onCancel: () => {
         if (!this.disposed && !this.gameMenu.isOpen()) {
           this.viewport.setPaused(false);
         }

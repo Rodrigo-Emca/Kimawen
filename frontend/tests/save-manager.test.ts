@@ -56,11 +56,14 @@ function makePayload(name: string, x = 10, z = 12) {
 }
 
 describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
-  it('en modo invitado guarda y recupera localmente sin llamar al backend', async () => {
-    const storage = new MemoryStorage();
+  it('en modo invitado Web bloquea el guardado (AUTH_REQUIRED) y no escribe en localStorage; en PC sí guarda en local', async () => {
+    const webStorage = new MemoryStorage();
+    const session = new MemoryStorage();
     let fetchCalled = false;
-    const manager = new SaveManager({
-      storage,
+    const webManager = new SaveManager({
+      storage: webStorage,
+      sessionStorage: session,
+      platform: 'web',
       apiBaseUrl: 'https://kimawen.amplify.app',
       fetchImpl: (async () => {
         fetchCalled = true;
@@ -69,17 +72,37 @@ describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
     });
 
     const payload = makePayload('Brisa Local', 8, 9);
-    const saved = await manager.saveProgress(payload, GUEST_STATE);
-    expect(saved.ok).toBe(true);
-    if (saved.ok) {
-      expect(saved.mode).toBe('local');
-      expect(saved.envelope.syncStatus).toBe('local-only');
+    const webSaved = await webManager.saveProgress(payload, GUEST_STATE);
+    expect(webSaved.ok).toBe(false);
+    if (!webSaved.ok) {
+      expect(webSaved.code).toBe('AUTH_REQUIRED');
     }
+    expect(webManager.loadLocalEnvelope()).toBeNull();
     expect(fetchCalled).toBe(false);
 
-    const loaded = manager.loadLocalEnvelope();
-    expect(loaded?.characterName).toBe('Brisa Local');
-    expect(loaded?.payload.location.x).toBe(8);
+    // Handoff temporal por sessionStorage para Google OAuth
+    webManager.stashPendingPostAuthSave(payload);
+    const consumed = webManager.consumePendingPostAuthSave();
+    expect(consumed?.character.name).toBe('Brisa Local');
+    expect(webManager.consumePendingPostAuthSave()).toBeNull();
+
+    // En la app instalada de PC sí permite guardado local sin cuenta
+    const pcStorage = new MemoryStorage();
+    const pcManager = new SaveManager({
+      storage: pcStorage,
+      platform: 'pc',
+      apiBaseUrl: 'https://kimawen.amplify.app',
+      fetchImpl: (async () => {
+        throw new Error('No debería llamar fetch en modo invitado PC');
+      }) as typeof fetch,
+    });
+    const pcSaved = await pcManager.saveProgress(payload, GUEST_STATE);
+    expect(pcSaved.ok).toBe(true);
+    if (pcSaved.ok) {
+      expect(pcSaved.mode).toBe('local');
+      expect(pcSaved.envelope.syncStatus).toBe('local-only');
+    }
+    expect(pcManager.loadLocalEnvelope()?.characterName).toBe('Brisa Local');
   });
 
   it('descarga la partida de la nube al iniciar sesión en un dispositivo limpio', async () => {
@@ -187,7 +210,7 @@ describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
     }
   });
 
-  it('detecta conflicto al iniciar sesión cuando coexisten partida local de invitado y partida previa en nube', async () => {
+  it('detecta conflicto al iniciar sesión en PC cuando coexisten partida local de invitado y partida previa en nube', async () => {
     const storage = new MemoryStorage();
     const remoteRecord: RemoteSaveRecord = {
       playerId: 'usr-alice',
@@ -202,6 +225,7 @@ describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
 
     const manager = new SaveManager({
       storage,
+      platform: 'pc',
       apiBaseUrl: 'https://kimawen.amplify.app',
       fetchImpl: (async () =>
         new Response(JSON.stringify({ ok: true, hasSave: true, save: remoteRecord }), {
@@ -219,10 +243,11 @@ describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
     }
   });
 
-  it('sube automáticamente una partida local de invitado si la cuenta en nube aún no tiene partida', async () => {
+  it('sube automáticamente una partida local de PC si la cuenta en nube aún no tiene partida', async () => {
     const storage = new MemoryStorage();
     const manager = new SaveManager({
       storage,
+      platform: 'pc',
       apiBaseUrl: 'https://kimawen.amplify.app',
       fetchImpl: (async (_url, init) => {
         if (init?.method === 'GET') {
@@ -263,6 +288,7 @@ describe('SaveManager — guardado local, nube y conflictos 409 (#018)', () => {
     let deleteCalled = false;
     const manager = new SaveManager({
       storage,
+      platform: 'pc',
       apiBaseUrl: 'https://kimawen.amplify.app',
       fetchImpl: (async (_url, init) => {
         if (init?.method === 'DELETE') {

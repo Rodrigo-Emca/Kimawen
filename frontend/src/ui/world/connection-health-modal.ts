@@ -29,6 +29,7 @@ function formatLastSaved(iso: string | null): string {
 export interface ConnectionHealthModalOptions {
   readonly getSnapshot: () => ConnectionHealthSnapshot;
   readonly onManualSave: () => Promise<void>;
+  readonly onGuestSaveAttempt?: () => void;
   readonly onClose?: () => void;
 }
 
@@ -87,14 +88,23 @@ export class ConnectionHealthModal {
     if (!this.backdropEl || !this.currentOptions) return;
     const snap = this.currentOptions.getSnapshot();
     const platformLabel = snap.platform === 'pc' ? 'Escritorio PC (archivo local)' : 'Navegador Web';
-    const versionLabel = snap.saveVersion ? `Nube v${snap.saveVersion}` : 'Solo local';
+    const versionLabel = snap.isSaveLockedGuest
+      ? 'Sin guardar (requiere cuenta)'
+      : snap.saveVersion
+        ? `Nube v${snap.saveVersion}`
+        : 'Solo local (PC)';
     const actionLabel = this.isSyncing
       ? 'Guardando...'
-      : snap.tone === 'offline'
-        ? '🔄 Reintentar conexión y guardar'
-        : snap.tone === 'online'
-          ? '💾 Guardar y sincronizar ahora'
-          : '💾 Guardar partida en local';
+      : snap.isSaveLockedGuest
+        ? '💾 Guardar partida'
+        : snap.tone === 'offline'
+          ? '🔄 Reintentar conexión y guardar'
+          : snap.tone === 'online'
+            ? '💾 Guardar y sincronizar ahora'
+            : '💾 Guardar partida en PC';
+    const saveBtnClass = snap.isSaveLockedGuest
+      ? 'kimawen-settings-btn world-conn-save-btn-guest-locked'
+      : 'kimawen-settings-btn kimawen-settings-btn-primary';
 
     this.backdropEl.innerHTML = `
       <div class="kimawen-settings-card world-conn-modal-card">
@@ -155,7 +165,7 @@ export class ConnectionHealthModal {
           </button>
           <button
             type="button"
-            class="kimawen-settings-btn kimawen-settings-btn-primary"
+            class="${saveBtnClass}"
             data-conn-action="save-now"
             ${this.isSyncing ? 'disabled' : ''}
           >
@@ -181,6 +191,13 @@ export class ConnectionHealthModal {
     if (action === 'close') {
       this.close();
     } else if (action === 'save-now' && !this.isSyncing && this.currentOptions) {
+      const snap = this.currentOptions.getSnapshot();
+      if (snap.isSaveLockedGuest && this.currentOptions.onGuestSaveAttempt) {
+        const triggerAuthPrompt = this.currentOptions.onGuestSaveAttempt;
+        this.close();
+        triggerAuthPrompt();
+        return;
+      }
       this.isSyncing = true;
       this.render();
       void this.currentOptions.onManualSave().finally(() => {

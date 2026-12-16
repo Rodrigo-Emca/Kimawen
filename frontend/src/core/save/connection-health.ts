@@ -15,6 +15,8 @@ export interface ConnectionHealthSnapshot {
   readonly lastSavedAt: string | null;
   readonly hasPendingLocalChanges: boolean;
   readonly canSyncCloud: boolean;
+  /** True en navegador/móvil sin cuenta: el guardado está bloqueado hasta iniciar sesión o registrarse. */
+  readonly isSaveLockedGuest: boolean;
 }
 
 export function detectRuntimePlatform(): RuntimePlatformKind {
@@ -46,23 +48,40 @@ export function computeConnectionHealthSnapshot(params: {
   const hasPendingLocalChanges =
     params.envelope?.syncStatus === 'dirty' || params.envelope?.syncStatus === 'conflict';
 
-  // ⚪ Orbe gris: usuario sin cuenta (invitado) -> sin autoguardado automático
+  // ⚪ Orbe gris: usuario sin cuenta (invitado) -> autoguardado desactivado
   if (!isAuthenticated) {
+    if (platform === 'pc') {
+      return {
+        tone: 'guest',
+        platform,
+        statusTitle: 'Modo invitado en PC (sin cuenta)',
+        hoverTooltip:
+          'Sin cuenta vinculada · Autoguardado online desactivado (guardado local en PC; te recomendamos iniciar sesión)',
+        autosaveLabel: 'Autoguardado online desactivado · Guardado local disponible en PC',
+        guidance:
+          'Podés jugar offline sin problemas: tus datos de partida se guardan en tu PC. Igualmente te recomendamos registrarte o iniciar sesión para respaldar tu progreso en la nube y jugar en otros dispositivos.',
+        saveVersion: null,
+        lastSavedAt,
+        hasPendingLocalChanges: false,
+        canSyncCloud: false,
+        isSaveLockedGuest: false,
+      };
+    }
+
     return {
       tone: 'guest',
       platform,
       statusTitle: 'Modo invitado (sin cuenta)',
       hoverTooltip:
-        'Modo invitado · Sin cuenta vinculada (autoguardado desactivado; guardá manualmente)',
-      autosaveLabel: 'Desactivado · Guardado manual desde el libro',
+        'Sin cuenta vinculada · Guardado desactivado en navegador/móvil (iniciá sesión o registrate para guardar)',
+      autosaveLabel: 'Desactivado · Requiere cuenta para guardar tu progreso',
       guidance:
-        platform === 'pc'
-          ? 'Estás jugando sin cuenta vinculada. El autoguardado en la nube está desactivado; usá «💾 Guardar» en el libro para conservar tu avance local en esta PC o iniciá sesión desde el menú principal.'
-          : 'Estás jugando sin cuenta vinculada. El autoguardado automático está desactivado; usá «💾 Guardar» en el libro o iniciá sesión con Google/Email desde el menú principal para respaldar tu viaje en la nube.',
+        'Estás jugando sin cuenta desde el navegador. No guardamos el progreso en modo invitado: registrate o iniciá sesión con tu cuenta para guardar tu viaje en la nube.',
       saveVersion: null,
-      lastSavedAt,
+      lastSavedAt: null,
       hasPendingLocalChanges: false,
       canSyncCloud: false,
+      isSaveLockedGuest: true,
     };
   }
 
@@ -84,6 +103,7 @@ export function computeConnectionHealthSnapshot(params: {
         lastSavedAt,
         hasPendingLocalChanges: true,
         canSyncCloud: true,
+        isSaveLockedGuest: false,
       };
     }
 
@@ -100,6 +120,7 @@ export function computeConnectionHealthSnapshot(params: {
       lastSavedAt,
       hasPendingLocalChanges: true,
       canSyncCloud: true,
+      isSaveLockedGuest: false,
     };
   }
 
@@ -116,5 +137,6 @@ export function computeConnectionHealthSnapshot(params: {
     lastSavedAt,
     hasPendingLocalChanges,
     canSyncCloud: true,
+    isSaveLockedGuest: false,
   };
 }

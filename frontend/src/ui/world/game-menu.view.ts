@@ -63,6 +63,7 @@ export interface GameMenuViewOptions {
   onSwitchMap: (filename: string) => void;
   exitLabel: string;
   getSaveStatusLabel?: () => string;
+  getIsGuestSaveLocked?: () => boolean;
   onManualSave?: () => void;
   onExitToTitle: () => void;
   onNotify: (message: string) => void;
@@ -211,12 +212,19 @@ export class GameMenuView {
     }
   }
 
-  private syncSaveButtonDom(): void {
+  public syncSaveButtonDom(): void {
     const tooltip = this.options.getSaveStatusLabel?.() ?? 'Guardar partida ahora';
+    const isGuestLocked = Boolean(this.options.getIsGuestSaveLocked?.());
     const buttons = this.host.querySelectorAll<HTMLButtonElement>('[data-gmenu-action="save-progress"]');
     for (const btn of buttons) {
-      btn.classList.remove('is-saving', 'is-saved', 'is-offline', 'is-error');
+      btn.classList.remove('is-saving', 'is-saved', 'is-offline', 'is-error', 'is-guest-locked');
       btn.title = tooltip;
+      if (isGuestLocked) {
+        btn.disabled = false;
+        btn.classList.add('is-guest-locked');
+        btn.innerHTML = '<span aria-hidden="true">💾</span><span>Guardar</span>';
+        continue;
+      }
       btn.disabled = this.saveUiState === 'saving';
       if (this.saveUiState === 'saving') {
         btn.classList.add('is-saving');
@@ -311,6 +319,7 @@ export class GameMenuView {
       exitLabel: this.options.exitLabel,
       saveStatusLabel: this.options.getSaveStatusLabel?.(),
       saveUiState: this.saveUiState,
+      isGuestSaveLocked: Boolean(this.options.getIsGuestSaveLocked?.()),
     };
   }
 
@@ -342,7 +351,8 @@ export class GameMenuView {
       this.mode,
       this.options.exitLabel,
       this.saveUiState,
-      this.options.getSaveStatusLabel?.() ?? 'Guardar partida ahora'
+      this.options.getSaveStatusLabel?.() ?? 'Guardar partida ahora',
+      Boolean(this.options.getIsGuestSaveLocked?.())
     );
 
     if (this.mode === 'mapa') {

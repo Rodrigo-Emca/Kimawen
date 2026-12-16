@@ -112,6 +112,13 @@ function bootstrap(): void {
   const titleScene =
     titleCanvas instanceof HTMLCanvasElement ? new KimawenTitleScene(titleCanvas) : null;
   let activeView: AppView = 'title';
+  let characterCreatorView: CharacterOnboardingController | null = null;
+  let worldView: WorldView | null = null;
+  let isLoadingCreator = false;
+  let isLoadingWorld = false;
+  let disposeDevViewsRef: () => void = () => {};
+  let openDevLauncherRef: (() => void) | undefined;
+  let titleSettingsModal: TitleSettingsModal | null = null;
 
   const getDevSimulatedMaintenance = (): ScheduledMaintenanceWindow | null => {
     if (!import.meta.env.DEV) return null;
@@ -409,6 +416,12 @@ function bootstrap(): void {
         message: '💾 Partida guardada en este dispositivo (modo invitado)',
       };
     }
+    if (result.code === 'AUTH_REQUIRED') {
+      return {
+        status: 'error',
+        message: result.message,
+      };
+    }
     if (result.code === 'SAVE_CONFLICT' && result.remoteEnvelope) {
       openSaveConflictResolver(result.localEnvelope, result.remoteEnvelope);
       return {
@@ -454,13 +467,80 @@ function bootstrap(): void {
     worldView?.syncConnectionHealth();
   });
 
+  const openInGameAuthToSave = (snapshotPayload: KimawenSavePayloadV1): void => {
+    accountModal.open({
+      initialTab: 'sign-in',
+      initialNotice:
+        'Para guardar tu progreso, iniciá sesión o registrate. Con Google se guarda al completar el ingreso; con correo y contraseña asegurate de validar tu mail.',
+      onBeforeGoogleRedirect: () => {
+        const latest = worldView ? worldView.buildCurrentSavePayload() : snapshotPayload;
+        saveManager.stashPendingPostAuthSave(latest);
+      },
+      onAuthSuccess: async (authState) => {
+        if (!authState.user?.emailVerified) {
+          return;
+        }
+        const latestPayload = worldView ? worldView.buildCurrentSavePayload() : snapshotPayload;
+        saveManager.clearPendingPostAuthSave();
+        const feedback = await handleSaveProgress(latestPayload, { manual: true });
+        accountModal.close();
+        worldView?.syncConnectionHealth();
+        if (feedback) {
+          worldView?.showExternalToast(
+            feedback.message,
+            feedback.status === 'saved' ? 'info' : 'warning'
+          );
+          titleMenuHandle?.showToast(feedback.message);
+        }
+      },
+    });
+  };
+
   authService.subscribe((state) => {
     syncAccountMenuButtonUi(state);
+    worldView?.syncConnectionHealth();
     if (state.status === 'authenticated' && state.user) {
       if (lastSyncedAuthUserId === state.user.id) return;
       lastSyncedAuthUserId = state.user.id;
+
+      // Si el jugador volvió de Google OAuth tras pulsar Guardar en partida, guardamos su progreso pendiente
+      const pendingOAuthSave = saveManager.consumePendingPostAuthSave();
+      if (pendingOAuthSave) {
+        void (async () => {
+          const cloudRes = await saveManager.fetchCloudSave(state);
+          if (cloudRes.ok && cloudRes.hasSave && cloudRes.envelope) {
+            const pendingEnvelope: SaveEnvelope = {
+              playerId: state.user!.id,
+              characterName: pendingOAuthSave.character.name,
+              saveVersion: 0,
+              schemaVersion: pendingOAuthSave.schemaVersion,
+              mapId: pendingOAuthSave.location.mapId,
+              payload: pendingOAuthSave,
+              createdAt: pendingOAuthSave.character.createdAt,
+              updatedAt: new Date().toISOString(),
+              syncStatus: 'conflict',
+            };
+            openSaveConflictResolver(pendingEnvelope, cloudRes.envelope);
+            return;
+          }
+
+          const savedRes = await saveManager.saveProgress(pendingOAuthSave, state);
+          syncTitleSavedProfileUi();
+          if (savedRes.ok && savedRes.mode === 'cloud') {
+            lastCloudSyncFailed = false;
+            titleMenuHandle?.showToast(
+              `☁ ¡Cuenta conectada! Tu partida de ${savedRes.envelope.characterName} se guardó en la nube`
+            );
+          } else if (!savedRes.ok && savedRes.code === 'NAME_TAKEN') {
+            titleMenuHandle?.showToast(`⚠ ${savedRes.message}`);
+          }
+        })();
+        return;
+      }
+
       void saveManager.syncOnAuthChange(state).then((outcome) => {
         syncTitleSavedProfileUi();
+        worldView?.syncConnectionHealth();
         if (outcome.kind === 'pulled-cloud') {
           titleMenuHandle?.showToast(
             `☁ Partida de ${outcome.envelope.characterName} sincronizada desde la nube`
@@ -500,14 +580,6 @@ function bootstrap(): void {
     syncReleaseNotificationUi();
     syncTitleSavedProfileUi();
   }, 30_000);
-
-  let characterCreatorView: CharacterOnboardingController | null = null;
-  let worldView: WorldView | null = null;
-  let isLoadingCreator = false;
-  let isLoadingWorld = false;
-  let disposeDevViewsRef: () => void = () => {};
-  let openDevLauncherRef: (() => void) | undefined;
-  let titleSettingsModal: TitleSettingsModal | null = null;
 
   const disposeCharacterCreatorView = (): void => {
     if (characterCreatorView) {
@@ -628,7 +700,10 @@ function bootstrap(): void {
                 ? `Guardar en la nube (v${env.saveVersion})`
                 : 'Guardar y sincronizar en la nube';
             }
-            return 'Guardar partida en este dispositivo (modo invitado)';
+            if (saveManager.getPlatform() === 'pc') {
+              return 'Guardar partida en tu PC (recomendamos iniciar sesión)';
+            }
+            return 'Para guardar tu progreso, registrate o iniciá sesión con tu cuenta';
           },
           getConnectionHealth: () =>
             computeConnectionHealthSnapshot({
@@ -641,6 +716,7 @@ function bootstrap(): void {
             saveManager.saveLocalBackup(payload, authService.getState());
             syncTitleSavedProfileUi();
           },
+          onRequestAuthToSave: openInGameAuthToSave,
           onSaveProgress: handleSaveProgress,
           exitLabel: worldOverrides?.exitLabel,
           onExitToTitle: worldOverrides?.onExit ?? (() => showTitleView(true)),
@@ -700,19 +776,24 @@ function bootstrap(): void {
           },
         });
 
+        const canPersistLocal = saveManager.canPersistLocally(authService.getState());
         characterCreatorView = new OnboardingClass({
           root: characterCreatorRoot,
           nameRegistry,
           profileStore,
+          persistProfileLocally: canPersistLocal,
           onExitToTitle: overrides?.onExit ?? (() => showTitleView(true)),
           onConfirm: async (profile) => {
-            const initialPayload = createEmptySavePayload(profile);
-            const res = await saveManager.saveProgress(initialPayload, authService.getState());
-            syncTitleSavedProfileUi();
-            if (!res.ok && res.code === 'NAME_TAKEN') {
-              saveManager.clearLocalData(profile);
+            const authState = authService.getState();
+            if (saveManager.canPersistLocally(authState)) {
+              const initialPayload = createEmptySavePayload(profile);
+              const res = await saveManager.saveProgress(initialPayload, authState);
               syncTitleSavedProfileUi();
-              return res.message;
+              if (!res.ok && res.code === 'NAME_TAKEN') {
+                saveManager.clearLocalData(profile);
+                syncTitleSavedProfileUi();
+                return res.message;
+              }
             }
             void showWorldView(profile);
             return null;

@@ -25,6 +25,7 @@ export interface CharacterCreatorViewOptions {
   root: HTMLElement;
   nameRegistry?: CharacterNameRegistry;
   profileStore?: CharacterProfileStore;
+  persistProfileLocally?: boolean;
   mode?: CharacterCreatorMode;
   initialSpeciesId?: string;
   backLabel?: string;
@@ -49,6 +50,7 @@ export class CharacterCreatorView {
   private readonly root: HTMLElement;
   private readonly registry: CharacterNameRegistry;
   private readonly profileStore: CharacterProfileStore;
+  private readonly persistProfileLocally: boolean;
   private readonly onBack: () => void;
   private readonly onConfirm: (
     profile: PlayerCharacterProfile
@@ -91,6 +93,7 @@ export class CharacterCreatorView {
     this.root = options.root;
     this.registry = options.nameRegistry ?? new CharacterNameRegistry();
     this.profileStore = options.profileStore ?? new CharacterProfileStore();
+    this.persistProfileLocally = options.persistProfileLocally ?? true;
     this.onBack = options.onBack;
     this.onConfirm = options.onConfirm;
     this.mode = options.mode ?? 'full';
@@ -645,7 +648,9 @@ export class CharacterCreatorView {
         return;
       }
 
-      this.profileStore.saveActiveProfile(profile);
+      if (this.persistProfileLocally) {
+        this.profileStore.saveActiveProfile(profile);
+      }
     } catch {
       this.isSubmitting = false;
       this.confirmBtnEl.disabled = !(this.lastNameCheck?.available ?? false);

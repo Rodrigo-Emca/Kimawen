@@ -11,6 +11,10 @@ import {
 import type { StorageLike } from '../types';
 import type { PlayerWorldDiscoveryState } from '../world-atlas';
 import {
+  detectRuntimePlatform,
+  type RuntimePlatformKind,
+} from './connection-health';
+import {
   createEmptySavePayload,
   extractCharacterProfileFromSave,
   normalizeSavePayload,
@@ -24,6 +28,7 @@ import {
 } from './types';
 
 export const SAVE_ENVELOPE_STORAGE_KEY = 'kimawen_save_envelope_v1';
+export const PENDING_POST_AUTH_SAVE_KEY = 'kimawen_pending_post_auth_save_v1';
 
 export type SaveSyncOutcome =
   | { readonly kind: 'guest'; readonly localEnvelope: SaveEnvelope | null }
@@ -65,6 +70,11 @@ export type SaveProgressResult =
       readonly code: 'NAME_TAKEN';
       readonly message: string;
       readonly localEnvelope: SaveEnvelope;
+    }
+  | {
+      readonly ok: false;
+      readonly code: 'AUTH_REQUIRED';
+      readonly message: string;
     };
 
 export interface RemoteNameCheckResponse {
@@ -76,6 +86,8 @@ export interface RemoteNameCheckResponse {
 
 export interface SaveManagerOptions {
   readonly storage?: StorageLike | null;
+  readonly sessionStorage?: StorageLike | null;
+  readonly platform?: RuntimePlatformKind;
   readonly apiBaseUrl?: string;
   readonly fetchImpl?: typeof fetch;
 }
@@ -83,6 +95,14 @@ export interface SaveManagerOptions {
 function getBrowserStorage(): StorageLike | null {
   try {
     return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function getBrowserSessionStorage(): StorageLike | null {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage ? window.sessionStorage : null;
   } catch {
     return null;
   }
@@ -163,16 +183,71 @@ function buildAuthHeaders(authState?: AuthState): Record<string, string> {
  */
 export class SaveManager {
   private readonly storage: StorageLike | null;
+  private readonly sessionStorage: StorageLike | null;
+  private readonly platform: RuntimePlatformKind;
   private readonly profileStore: CharacterProfileStore;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: typeof fetch | null;
 
   constructor(options: SaveManagerOptions = {}) {
     this.storage = options.storage !== undefined ? options.storage : getBrowserStorage();
+    this.sessionStorage =
+      options.sessionStorage !== undefined ? options.sessionStorage : getBrowserSessionStorage();
+    this.platform = options.platform ?? detectRuntimePlatform();
     this.profileStore = new CharacterProfileStore(this.storage);
     this.apiBaseUrl = (options.apiBaseUrl ?? getBackendApiBaseUrl()).replace(/\/+$/, '');
     this.fetchImpl =
       options.fetchImpl ?? (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+  }
+
+  public getPlatform(): RuntimePlatformKind {
+    return this.platform;
+  }
+
+  /**
+   * En navegador/móvil sin cuenta no se persiste ni en BBDD ni en localStorage.
+   * En la app instalada de PC (`platform === 'pc'`) sí se permite guardar localmente sin cuenta.
+   */
+  public canPersistLocally(authState: AuthState): boolean {
+    if (authState.status === 'authenticated' && Boolean(authState.user)) {
+      return true;
+    }
+    return this.platform === 'pc';
+  }
+
+  public stashPendingPostAuthSave(payload: KimawenSavePayloadV1): void {
+    if (!this.sessionStorage) return;
+    try {
+      this.sessionStorage.setItem(PENDING_POST_AUTH_SAVE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+  }
+
+  public consumePendingPostAuthSave(): KimawenSavePayloadV1 | null {
+    if (!this.sessionStorage) return null;
+    try {
+      const raw = this.sessionStorage.getItem(PENDING_POST_AUTH_SAVE_KEY);
+      if (!raw) return null;
+      this.clearPendingPostAuthSave();
+      return normalizeSavePayload(JSON.parse(raw));
+    } catch {
+      this.clearPendingPostAuthSave();
+      return null;
+    }
+  }
+
+  public clearPendingPostAuthSave(): void {
+    if (!this.sessionStorage) return;
+    try {
+      if (this.sessionStorage.removeItem) {
+        this.sessionStorage.removeItem(PENDING_POST_AUTH_SAVE_KEY);
+      } else {
+        this.sessionStorage.setItem(PENDING_POST_AUTH_SAVE_KEY, '');
+      }
+    } catch {
+      // Ignorar errores de almacenamiento restringido
+    }
   }
 
   public loadLocalEnvelope(): SaveEnvelope | null {
@@ -434,7 +509,10 @@ export class SaveManager {
   public saveLocalBackup(
     rawPayload: KimawenSavePayloadV1,
     authState: AuthState
-  ): SaveEnvelope {
+  ): SaveEnvelope | null {
+    if (!this.canPersistLocally(authState)) {
+      return null;
+    }
     const payload = normalizeSavePayload(rawPayload) ?? rawPayload;
     const current = this.loadLocalEnvelope();
     const now = new Date().toISOString();
@@ -462,12 +540,20 @@ export class SaveManager {
     authState: AuthState,
     options: { forceOverwrite?: boolean; keepalive?: boolean } = {}
   ): Promise<SaveProgressResult> {
+    if (!this.canPersistLocally(authState)) {
+      return {
+        ok: false,
+        code: 'AUTH_REQUIRED',
+        message: 'Para guardar tu progreso, por favor registrate o iniciá sesión con tu cuenta.',
+      };
+    }
+
     const payload = normalizeSavePayload(rawPayload) ?? rawPayload;
     const current = this.loadLocalEnvelope();
     const isAuthenticated = authState.status === 'authenticated' && Boolean(authState.user);
     const samePlayer = Boolean(isAuthenticated && current?.playerId === authState.user?.id);
 
-    const localDraft = this.saveLocalBackup(payload, authState);
+    const localDraft = this.saveLocalBackup(payload, authState)!;
 
     if (!isAuthenticated) {
       return { ok: true, mode: 'local', envelope: localDraft };
