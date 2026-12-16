@@ -395,6 +395,7 @@ function bootstrap(): void {
 
       if (
         window.location.hash === '#dev' ||
+        window.location.hash === '#dev-maps' ||
         window.location.hash === '#dev-characters' ||
         window.location.hash === '#dev-quiz' ||
         window.location.hash === '#dev-world'
@@ -661,6 +662,9 @@ function bootstrap(): void {
           root: devEditorRoot,
           initialMap,
           initialDirty: isNew,
+          onBackToLauncher: () => {
+            void showDevLauncherView('maps');
+          },
           onExit: showTitleView,
         });
       } finally {
@@ -804,7 +808,9 @@ function bootstrap(): void {
       }
     };
 
-    const showDevLauncherView = async (): Promise<void> => {
+    const showDevLauncherView = async (
+      initialTab: 'overview' | 'maps' = 'overview'
+    ): Promise<void> => {
       if (!devEditorRoot || isLoadingDevModule) return;
       isLoadingDevModule = true;
       disposeCharacterCreatorView();
@@ -817,12 +823,27 @@ function bootstrap(): void {
 
       try {
         await import('./styles/dev-editor.css');
-        const { DevLauncherView: DevLauncherViewClass } = await import(
-          './ui/dev-editor/dev-launcher'
-        );
+        const [{ DevLauncherView: DevLauncherViewClass }, { resolveDevHubHashForTab }] =
+          await Promise.all([
+            import('./ui/dev-editor/dev-launcher'),
+            import('./ui/dev-editor/dev-hub-model'),
+          ]);
         if (activeView !== 'dev-launcher') return;
+        const syncHash = (tab: 'overview' | 'maps'): void => {
+          const nextHash = resolveDevHubHashForTab(tab);
+          if (window.location.hash !== nextHash) {
+            window.history.replaceState(
+              null,
+              '',
+              `${window.location.pathname}${window.location.search}${nextHash}`
+            );
+          }
+        };
+
         devLauncherView = new DevLauncherViewClass({
           root: devEditorRoot,
+          initialTab,
+          onTabChange: syncHash,
           onSelectMap: (selectedMap, opts) => {
             void showDevEditorView(selectedMap, Boolean(opts?.isNew));
           },
@@ -838,20 +859,14 @@ function bootstrap(): void {
           onExit: showTitleView,
         });
 
-        if (window.location.hash !== '#dev') {
-          window.history.replaceState(
-            null,
-            '',
-            `${window.location.pathname}${window.location.search}#dev`
-          );
-        }
+        syncHash(initialTab);
       } finally {
         isLoadingDevModule = false;
       }
     };
 
     openDevLauncherRef = () => {
-      void showDevLauncherView();
+      void showDevLauncherView('overview');
     };
 
     if (window.location.hash === '#dev-characters') {
@@ -860,18 +875,21 @@ function bootstrap(): void {
       void showDevQuizView();
     } else if (window.location.hash === '#dev-world') {
       void showDevWorldView();
+    } else if (window.location.hash === '#dev-maps') {
+      void showDevLauncherView('maps');
     } else if (window.location.hash === '#dev') {
-      void showDevLauncherView();
+      void showDevLauncherView('overview');
     } else {
       titleScene?.start();
     }
     return;
   }
 
-  // En Producción: eliminamos del DOM cualquier rastro del Modo Desarrollador e ignoramos #dev / #dev-characters / #dev-quiz / #dev-world
+  // En Producción: eliminamos del DOM cualquier rastro del Modo Desarrollador e ignoramos #dev / #dev-maps / #dev-characters / #dev-quiz / #dev-world
   devEditorRoot?.remove();
   if (
     window.location.hash === '#dev' ||
+    window.location.hash === '#dev-maps' ||
     window.location.hash === '#dev-characters' ||
     window.location.hash === '#dev-quiz' ||
     window.location.hash === '#dev-world'

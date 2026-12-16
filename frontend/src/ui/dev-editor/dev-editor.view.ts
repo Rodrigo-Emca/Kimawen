@@ -24,6 +24,7 @@ import { NewMapModal } from './new-map-modal';
 
 export interface DevEditorViewOptions {
   root: HTMLElement;
+  onBackToLauncher?: () => void;
   onExit: () => void;
   initialMap?: MapDocument;
   initialDirty?: boolean;
@@ -269,7 +270,7 @@ export class DevEditorView {
     this.syncHistoryButtons();
     this.syncMapBadge();
     this.setDirty(Boolean(options.initialDirty));
-    this.bindToolbarActions(options.onExit);
+    this.bindToolbarActions(options.onExit, options.onBackToLauncher);
     window.addEventListener('keydown', this.handleEditorHotkeys);
     window.addEventListener('keyup', this.handleEditorKeyUp);
     window.addEventListener('pointerdown', this.handleOutsidePointerDown);
@@ -305,10 +306,19 @@ export class DevEditorView {
             <button
               type="button"
               class="dev-hud-btn dev-hud-btn-back"
+              data-dev-action="back-launcher"
+              title="Volver al Centro de Desarrollador"
+            >
+              <span aria-hidden="true">←</span>
+              <span>Centro Dev</span>
+            </button>
+
+            <button
+              type="button"
+              class="dev-hud-btn"
               data-dev-action="exit"
               title="Volver al menú principal de Kimawen"
             >
-              <span aria-hidden="true">←</span>
               <span>Menú</span>
             </button>
 
@@ -492,7 +502,21 @@ export class DevEditorView {
     `;
   }
 
-  private bindToolbarActions(onExit: () => void): void {
+  private bindToolbarActions(onExit: () => void, onBackToLauncher?: () => void): void {
+    const leaveWithGuard = (destinationLabel: string, callback: () => void): void => {
+      if (!this.isDirty) {
+        callback();
+        return;
+      }
+      this.confirmModal.open({
+        title: '¿Salir con cambios sin guardar?',
+        message: `Tienes cambios sin guardar en "${this.state.getMap().name}". ¿Quieres volver ${destinationLabel} igualmente?`,
+        confirmLabel: 'Salir sin guardar',
+        cancelLabel: 'Seguir editando',
+        onConfirm: callback,
+      });
+    };
+
     this.root.querySelectorAll<HTMLButtonElement>('[data-dev-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tool = btn.dataset.devTool as EditorTool | undefined;
@@ -527,8 +551,10 @@ export class DevEditorView {
     this.root.querySelectorAll<HTMLButtonElement>('[data-dev-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.dataset.devAction;
-        if (action === 'exit') {
-          onExit();
+        if (action === 'back-launcher') {
+          leaveWithGuard('al Centro de Desarrollador', onBackToLauncher ?? onExit);
+        } else if (action === 'exit') {
+          leaveWithGuard('al menú principal', onExit);
         } else if (action === 'new-map') {
           this.newMapModal.open();
         } else if (action === 'save-map') {
