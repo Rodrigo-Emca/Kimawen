@@ -7,6 +7,7 @@ import {
 } from '../../core/characters';
 import { createStarterValleyMap } from '../../core/map-editor';
 import {
+  CONNECTION_HEALTH_PING_INTERVAL_MS,
   computeConnectionHealthSnapshot,
   createEmptySavePayload,
   restoreEquipmentFromSaveInventory,
@@ -47,6 +48,7 @@ export interface WorldViewOptions {
   initialSave?: SaveEnvelope | null;
   saveStatusLabel?: () => string;
   getConnectionHealth?: () => ConnectionHealthSnapshot;
+  onProbeConnection?: () => Promise<boolean>;
   onSaveLocalBackup?: (payload: KimawenSavePayloadV1) => void;
   onRequestAuthToSave?: (payload: KimawenSavePayloadV1) => void;
   onSaveProgress?: (
@@ -80,6 +82,7 @@ export class WorldView {
   private readonly onSaveLocalBackup?: WorldViewOptions['onSaveLocalBackup'];
   private readonly onRequestAuthToSave?: WorldViewOptions['onRequestAuthToSave'];
   private readonly getConnectionHealth?: () => ConnectionHealthSnapshot;
+  private readonly onProbeConnection?: () => Promise<boolean>;
   private readonly getSaveStatusLabel?: () => string;
   private readonly exitLabel: string;
   private readonly characterProfile: PlayerCharacterProfile;
@@ -108,6 +111,8 @@ export class WorldView {
   private activeInteractionMenu: ObjectInteractionMenu | null = null;
   private toastTimeout: number | undefined;
   private autoSaveIntervalId: number | undefined;
+  private connectionPingIntervalId: number | undefined;
+  private isProbingConnection = false;
   private lastSavedFingerprint = '';
   private isSwitchingMap = false;
   private isSaving = false;
@@ -122,6 +127,7 @@ export class WorldView {
     this.onSaveLocalBackup = options.onSaveLocalBackup;
     this.onRequestAuthToSave = options.onRequestAuthToSave;
     this.getConnectionHealth = options.getConnectionHealth;
+    this.onProbeConnection = options.onProbeConnection;
     this.getSaveStatusLabel = options.saveStatusLabel;
     this.exitLabel = options.exitLabel ?? 'Volver a la pantalla inicial';
     this.characterProfile =
@@ -339,6 +345,11 @@ export class WorldView {
       void this.runPeriodicHybridAutoSave();
     }, HYBRID_AUTOSAVE_INTERVAL_MS);
 
+    this.connectionPingIntervalId = window.setInterval(() => {
+      void this.runConnectionHeartbeat();
+    }, CONNECTION_HEALTH_PING_INTERVAL_MS);
+    void this.runConnectionHeartbeat();
+
     if (options.initialLoad.warning) {
       this.showToast(options.initialLoad.warning);
     } else {
@@ -361,6 +372,10 @@ export class WorldView {
     if (this.autoSaveIntervalId !== undefined) {
       window.clearInterval(this.autoSaveIntervalId);
       this.autoSaveIntervalId = undefined;
+    }
+    if (this.connectionPingIntervalId !== undefined) {
+      window.clearInterval(this.connectionPingIntervalId);
+      this.connectionPingIntervalId = undefined;
     }
     window.removeEventListener('keydown', this.handleGlobalKeyDown);
     window.removeEventListener('online', this.handleNetworkStatusChange);
@@ -802,6 +817,8 @@ export class WorldView {
   private readonly handleDocumentVisibilityChange = (): void => {
     if (document.visibilityState === 'hidden') {
       this.flushSaveOnHide();
+    } else if (document.visibilityState === 'visible') {
+      void this.runConnectionHeartbeat();
     }
   };
 
@@ -809,19 +826,41 @@ export class WorldView {
     this.flushSaveOnHide();
   };
 
-  private readonly handleNetworkStatusChange = (): void => {
-    if (this.disposed) return;
-    this.syncConnectionHealth();
-    const health = this.resolveConnectionHealth();
-    if (typeof navigator !== 'undefined' && navigator.onLine && health.tone !== 'guest') {
-      if (health.hasPendingLocalChanges) {
-        void this.triggerSave(false).then((feedback) => {
+  private async runConnectionHeartbeat(): Promise<void> {
+    if (this.disposed || this.isExiting || this.isProbingConnection) return;
+    if (!this.onProbeConnection) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+    const before = this.resolveConnectionHealth();
+    // En modo invitado (orbe gris) no hace falta sondear el servidor
+    if (before.tone === 'guest') return;
+
+    this.isProbingConnection = true;
+    try {
+      const reachable = await this.onProbeConnection();
+      if (this.disposed) return;
+
+      this.syncConnectionHealth();
+      const after = this.resolveConnectionHealth();
+
+      // Si recuperó conexión tras haber estado offline y quedaron cambios locales, sincronizar en silencio
+      if (before.tone === 'offline' && reachable && after.tone === 'online') {
+        if (after.hasPendingLocalChanges) {
+          const feedback = await this.triggerSave(false);
           if (feedback?.status === 'saved' && !this.disposed) {
             this.showToast('☁ Conexión recuperada: tu partida se sincronizó en la nube');
           }
-        });
+        }
       }
+    } finally {
+      this.isProbingConnection = false;
     }
+  }
+
+  private readonly handleNetworkStatusChange = (): void => {
+    if (this.disposed) return;
+    this.syncConnectionHealth();
+    void this.runConnectionHeartbeat();
   };
 
   private showPlayerContextMenu(event: { clientX: number; clientY: number }): void {

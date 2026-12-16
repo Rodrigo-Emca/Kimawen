@@ -20,7 +20,7 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ### Cambiado
 - **Rediseño del HUD superior en partida (`#018`):**
-  - Tarjeta superior izquierda unificada (`292 px`) con ícono del libro **`📖`** (portada), nombre del personaje (Perfil y Equipo), mapa actual debajo y **orbe de estado de conexión** (verde / rojo / gris) fijo al borde derecho con tooltip en hover y modal compacto **Salud de Conexión y Guardado** (`ConnectionHealthModal`).
+  - Tarjeta superior izquierda unificada (`292 px`) con ícono del libro **`📖`** (portada), nombre del personaje (Perfil y Equipo), mapa actual debajo y **orbe de estado de conexión** (verde / rojo / gris) fijo al borde derecho con sondeo liviano cada `20 s` a `/api/health` (`#019`, `docs/19 - Heartbeat de Conexion para el Orbe del HUD.md`), tooltip en hover y modal compacto **Salud de Conexión y Guardado** (`ConnectionHealthModal`).
   - Botón **`💾 Guardar`** siempre visible en la portada y barra superior de todas las secciones de la Guía del Viajero con indicador de carga, confirmación y estado offline.
   - Esquina superior derecha simplificada con **`🗺`** alineado junto a **`⛶`**.
 
