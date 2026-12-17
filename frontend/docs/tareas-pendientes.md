@@ -51,6 +51,10 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-043 | Jugabilidad + Modo Dev · Sistema de interactividad de objetos por PS (tala/recolección con herramientas por ataque y golpes/s), cultivos por semilla con tiempos de riego/brote/fruto y Editor Dev (`#dev-interactions`) | Alta | `#021` | Completada (17/12/2026) |
 | T-044 | Almacenamiento Realista · Cofre en cuadrícula espacial (`12×8`) con tamaños `W×H`, stacks `1–10`, drag-drop de grupo / contador al clic y Mochila de 4 bolsillos auto-organizados con arte Soft Pixel Art del bolso gastado | Alta | `#022` | Completada (17/12/2026) |
 | T-045 | Expansión de Almacenamiento · Compra de cofres adicionales en el pueblo, transporte como ítem en mochila o carreta y colocación libre en cualquier punto del mapa del jugador | Media | Por asignar | Pendiente |
+| T-046 | Guía de Estilo UI (`Madera y Pergamino`) · Normalización de paleta, tokens CSS (`tokens.css`) y documentación oficial (`docs/guia-de-estilo-ui.md`) | Alta | `#022` | Completada (17/12/2026) |
+| T-047 | Rediseño UI Almacenamiento Dual · Marcos de madera con brotes botánicos, cabeceras Mochila/Cofre igualadas en altura, fondos ilustrados integrados y slots biselados en pergamino | Alta | `#022` | Completada (17/12/2026) |
+| T-048 | Rediseño UI Portada del Libro («Guía del Viajero») · Tapa de cuero cosido, esquineros dorados, filigrana, anillo conector de 8 rombos y medallón central del farol | Alta | `#022` | Completada (17/12/2026) |
+| T-049 | Rediseño UI Páginas Internas del Libro Abierto · Hojas de pergamino cálido (`#EFE2C6`), separadores laterales de cuero a la derecha, Paper-Doll botánico y barras segmentadas | Alta | `#022` | Completada (17/12/2026) |
 
 ---
 

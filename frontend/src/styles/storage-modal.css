@@ -1,0 +1,931 @@
+/* ==========================================================================
+   Almacenamiento Dual (Mochila 1/3 + Cofre 2/3) y Cuadrículas Espaciales 2D
+   Paleta oficial «Madera y Pergamino» (frontend/docs/guia-de-estilo-ui.md)
+   ========================================================================== */
+
+.world-chest-host {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+}
+
+.world-chest-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(22px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right))
+    max(22px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
+  background: rgba(34, 21, 13, 0.62);
+  backdrop-filter: blur(5px);
+}
+
+.world-chest-layout {
+  width: min(1380px, 100%);
+  height: min(770px, calc(100vh - 48px));
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* ── Marco Principal de Madera Tallada con Brotes Botánicos ──────────────── */
+.world-chest-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--ui-wood-base);
+  border: 3px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--ui-wood-light),
+    inset 0 0 0 3.5px rgba(247, 239, 224, 0.28),
+    0 20px 44px rgba(34, 20, 12, 0.62);
+  color: var(--ui-ink-light);
+  overflow: visible;
+  transition:
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.world-chest-panel.is-drop-active {
+  border-color: var(--ui-accent-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--ui-accent-gold),
+    0 0 0 3px rgba(229, 181, 103, 0.35),
+    0 20px 44px rgba(34, 20, 12, 0.68);
+}
+
+/* Enredaderas y flores discretas únicamente en esquinas superiores exteriores */
+.world-wood-vine {
+  position: absolute;
+  top: -11px;
+  z-index: 8;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(58, 35, 20, 0.45));
+}
+
+.world-wood-vine.is-left {
+  left: -10px;
+}
+
+.world-wood-vine.is-right {
+  right: -10px;
+}
+
+/* ── Cabecera Unificada de 2 Niveles (ALTURA IDÉNTICA en Mochila y Cofre) ── */
+.world-wood-header-block {
+  flex-shrink: 0;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(180deg, #6d472c 0%, var(--ui-wood-base) 58%, #4d301d 100%);
+  border-bottom: 2.5px solid var(--ui-wood-dark);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.24);
+  overflow: hidden;
+}
+
+.world-wood-header-row {
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1.5px solid rgba(58, 35, 20, 0.72);
+  box-shadow: inset 0 -1px 0 rgba(247, 239, 224, 0.1);
+}
+
+.world-wood-subbar {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: rgba(58, 35, 20, 0.38);
+}
+
+.world-chest-title-group {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.world-wood-icon-tile {
+  width: 54px;
+  height: 54px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #4b2f1c 0%, #3a2314 100%);
+  border: 2px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.22),
+    0 2px 5px rgba(34, 20, 12, 0.42);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.world-wood-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.world-chest-title-col {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.world-chest-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.world-chest-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ui-ink-light);
+  text-shadow: 0 1px 2px rgba(58, 35, 20, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.world-chest-sub {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  line-height: 1.2;
+  color: var(--ui-ink-muted-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.world-chest-sub strong {
+  color: var(--ui-ink-light);
+}
+
+.world-bag-pocket-desc {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.69rem;
+  line-height: 1.2;
+  color: rgba(210, 192, 165, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.world-chest-capacity-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ui-tab-inactive);
+  border: 1.5px solid var(--ui-wood-dark);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.14);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.world-chest-capacity-pill.is-near-full {
+  background: #6c3322;
+  border-color: #3a2314;
+  color: #fce2d8;
+}
+
+.world-chest-capacity-bar {
+  margin-top: 3px;
+  width: 100%;
+  max-width: 260px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ui-wood-dark);
+  border: 1px solid rgba(247, 239, 224, 0.2);
+  overflow: hidden;
+}
+
+.world-chest-capacity-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ui-leaf-base), var(--ui-accent-gold));
+  transition: width 0.2s ease;
+}
+
+.world-chest-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+/* Botones tallados en madera y dorado */
+.world-wood-gold-btn {
+  padding: 6px 13px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-accent-gold-border);
+  background: linear-gradient(180deg, #f0c980 0%, var(--ui-accent-gold) 100%);
+  box-shadow:
+    inset 0 1px 0 var(--ui-slot-highlight),
+    0 2px 4px rgba(58, 35, 20, 0.4);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    filter 0.13s ease,
+    transform 0.11s ease;
+}
+
+.world-wood-gold-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.world-wood-gold-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.world-wood-dark-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #69452c 0%, var(--ui-tab-inactive) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.18),
+    0 2px 4px rgba(58, 35, 20, 0.38);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.13s ease,
+    border-color 0.13s ease;
+}
+
+.world-wood-dark-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--ui-wood-light) 0%, var(--ui-wood-base) 100%);
+  border-color: var(--ui-accent-gold);
+}
+
+.world-wood-dark-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.world-wood-gold-btn.is-compact,
+.world-wood-dark-btn.is-compact {
+  padding: 4px 9px;
+  font-size: 0.73rem;
+}
+
+.world-wood-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #74492e 0%, var(--ui-tab-inactive) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.2),
+    0 2px 4px rgba(58, 35, 20, 0.4);
+  color: var(--ui-ink-light);
+  font-size: 0.94rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.13s ease,
+    border-color 0.13s ease;
+}
+
+.world-wood-close-btn:hover {
+  background: linear-gradient(180deg, #9c4a38 0%, #6d3024 100%);
+  border-color: var(--ui-accent-gold);
+}
+
+/* Pestañas de 4 bolsillos (Izquierda) */
+.world-bag-pocket-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.world-bag-pocket-tab {
+  position: relative;
+  height: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #623f27 0%, var(--ui-tab-inactive) 100%);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.14);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.13s ease,
+    border-color 0.13s ease,
+    color 0.13s ease;
+}
+
+.world-bag-pocket-tab:hover {
+  border-color: var(--ui-accent-gold);
+}
+
+.world-bag-pocket-tab.is-active {
+  background: linear-gradient(180deg, #f2ce88 0%, var(--ui-accent-gold) 100%);
+  border-color: var(--ui-accent-gold-border);
+  box-shadow: inset 0 1px 0 var(--ui-slot-highlight);
+  color: var(--ui-ink-dark);
+}
+
+.world-bag-pocket-tab-icon {
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.world-bag-pocket-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.world-bag-pocket-tab-count {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ui-wood-base);
+  border: 1.2px solid var(--ui-wood-dark);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* Barra de filtros y buscador del cofre (Derecha, misma altura 52px) */
+.world-chest-toolbar {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.world-chest-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.world-chest-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #623f27 0%, var(--ui-tab-inactive) 100%);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.14);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.13s ease,
+    border-color 0.13s ease,
+    color 0.13s ease;
+}
+
+.world-chest-filter-btn:hover {
+  border-color: var(--ui-accent-gold);
+}
+
+.world-chest-filter-btn.is-active {
+  background: linear-gradient(180deg, #f2ce88 0%, var(--ui-accent-gold) 100%);
+  border-color: var(--ui-accent-gold-border);
+  box-shadow: inset 0 1px 0 var(--ui-slot-highlight);
+  color: var(--ui-ink-dark);
+}
+
+.world-chest-search {
+  min-width: 170px;
+  flex: 0 1 230px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ui-wood-dark);
+  background: #3d2516;
+  box-shadow: inset 0 2px 4px rgba(34, 20, 12, 0.5);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+}
+
+.world-chest-search::placeholder {
+  color: rgba(210, 192, 165, 0.7);
+}
+
+.world-chest-search:focus {
+  outline: none;
+  border-color: var(--ui-accent-gold);
+}
+
+/* Avisos y barra de contador al clic simple */
+.world-chest-notice {
+  padding: 6px 14px;
+  background: var(--ui-parchment-shade);
+  border-bottom: 1.5px solid var(--ui-slot-border);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.world-transfer-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #f6ead2 0%, var(--ui-parchment-shade) 100%);
+  border-bottom: 2px solid var(--ui-slot-border);
+  color: var(--ui-ink-dark);
+  flex-shrink: 0;
+}
+
+.world-transfer-counter-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.world-transfer-counter-icon {
+  font-size: 1.32rem;
+}
+
+.world-transfer-counter-info strong {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  color: var(--ui-ink-dark);
+}
+
+.world-transfer-counter-meta {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  color: var(--ui-ink-muted-light);
+}
+
+.world-transfer-counter-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.world-transfer-slider {
+  width: 96px;
+  accent-color: var(--ui-wood-base);
+  cursor: pointer;
+}
+
+.world-transfer-input {
+  width: 52px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ui-slot-border);
+  background: var(--ui-slot-highlight);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ── Escenario Pergamino con Ilustración Integrada del Contenedor ────────── */
+.world-parchment-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(
+    ellipse at center,
+    var(--ui-parchment-base) 42%,
+    var(--ui-parchment-shade) 100%
+  );
+  box-shadow: inset 0 0 24px rgba(92, 59, 36, 0.22);
+}
+
+.world-bag-parchment-stage {
+  isolation: isolate;
+}
+
+.world-bag-backdrop-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(330px, 88%);
+  max-height: 86%;
+  object-fit: contain;
+  opacity: 0.84;
+  pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 8px 16px rgba(92, 59, 36, 0.22));
+}
+
+.world-chest-parchment-stage {
+  isolation: isolate;
+}
+
+.world-chest-backdrop-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.86;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Marco sutil de bandeja que sostiene cada cuadrícula sobre la ilustración */
+.world-spatial-tray {
+  position: relative;
+  z-index: 2;
+  padding: 7px;
+  border-radius: 9px;
+  background: rgba(166, 124, 82, 0.56);
+  border: 2px solid var(--ui-accent-gold-border);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.5),
+    0 8px 20px rgba(58, 35, 20, 0.34);
+  backdrop-filter: blur(1px);
+}
+
+/* ── Cuadrículas y Casillas Biseladas en Pergamino (guia-de-estilo-ui.md) ── */
+.world-spatial-grid {
+  --cell-size: 46px;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), var(--cell-size));
+  grid-template-rows: repeat(var(--grid-rows), var(--cell-size));
+  gap: 3px;
+  position: relative;
+  user-select: none;
+}
+
+.world-spatial-grid.is-bag {
+  --cell-size: 38px;
+}
+
+.world-spatial-grid.is-chest {
+  --cell-size: 46px;
+}
+
+.world-spatial-cell {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ead8b8 0%, var(--ui-slot-bg) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -1.5px 0 rgba(92, 59, 36, 0.16);
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.world-spatial-cell.is-cell-hover {
+  background: #f5dfb0;
+  border-color: var(--ui-wood-base);
+  box-shadow: inset 0 0 0 2px var(--ui-accent-gold);
+}
+
+.world-spatial-item {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fbf3e2 0%, #ebd8b4 100%);
+  border: 1.8px solid var(--ui-accent-gold-border);
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -2px 0 rgba(92, 59, 36, 0.18),
+    0 2px 5px rgba(58, 35, 20, 0.28);
+  cursor: grab;
+  overflow: hidden;
+  transition:
+    transform 0.11s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    opacity 0.15s ease;
+}
+
+.world-spatial-item:active {
+  cursor: grabbing;
+}
+
+.world-spatial-item:hover {
+  border-color: var(--ui-wood-dark);
+  background: linear-gradient(180deg, #fff9ec 0%, #f4e2bc 100%);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ui-accent-gold),
+    0 4px 10px rgba(58, 35, 20, 0.36);
+  transform: translateY(-1px);
+  z-index: 5;
+}
+
+.world-spatial-item.is-selected {
+  border-color: var(--ui-wood-dark);
+  background: linear-gradient(180deg, #fff6df 0%, #f3d598 100%);
+  box-shadow:
+    0 0 0 2px var(--ui-accent-gold),
+    0 5px 12px rgba(58, 35, 20, 0.42);
+  z-index: 6;
+}
+
+.world-spatial-item.is-dragging {
+  opacity: 0.4;
+}
+
+.world-spatial-item.is-dimmed {
+  opacity: 0.26;
+  filter: grayscale(0.5);
+}
+
+/* Sutil acento de categoría en el borde inferior del bloque */
+.world-spatial-item.is-cat-resource {
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -3px 0 rgba(122, 81, 52, 0.48),
+    0 2px 5px rgba(58, 35, 20, 0.25);
+}
+
+.world-spatial-item.is-cat-seed {
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -3px 0 rgba(94, 138, 69, 0.56),
+    0 2px 5px rgba(58, 35, 20, 0.25);
+}
+
+.world-spatial-item.is-cat-consumable {
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -3px 0 rgba(200, 109, 81, 0.52),
+    0 2px 5px rgba(58, 35, 20, 0.25);
+}
+
+.world-spatial-item.is-cat-equipment {
+  box-shadow:
+    inset 0 1.5px 0 var(--ui-slot-highlight),
+    inset 0 -3px 0 rgba(138, 90, 43, 0.55),
+    0 2px 5px rgba(58, 35, 20, 0.25);
+}
+
+.world-spatial-item-icon {
+  font-size: 1.32rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(58, 35, 20, 0.32));
+}
+
+.world-spatial-item.is-wide .world-spatial-item-icon,
+.world-spatial-item.is-tall .world-spatial-item-icon {
+  font-size: 1.55rem;
+}
+
+/* Badge numérico oficial: #5C3B24 con texto #FDF6E7 */
+.world-spatial-item-qty {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ui-wood-base);
+  border: 1px solid var(--ui-wood-dark);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.world-spatial-item-dim {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-family: var(--font-ui);
+  font-size: 0.52rem;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(110, 82, 58, 0.62);
+  pointer-events: none;
+}
+
+.world-grid-empty-hint {
+  position: relative;
+  z-index: 2;
+  max-width: 470px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(239, 226, 198, 0.88);
+  border: 1px solid rgba(166, 124, 82, 0.55);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-ink-dark);
+}
+
+/* Barra inferior de madera en ambos paneles (misma altura 44px) */
+.world-wood-footer-bar {
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 0 0 9px 9px;
+  background: linear-gradient(180deg, var(--ui-wood-base) 0%, #482d1a 100%);
+  border-top: 2px solid var(--ui-wood-dark);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.16);
+}
+
+.world-wood-foot-hint {
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  color: var(--ui-ink-muted-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Mochila 4 bolsillos en Drawer («Mi Perfil») y Libro Abierto ────────── */
+.world-bag-mini-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.world-bag-btn-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.world-bag-panel.is-pocketed {
+  width: 356px;
+  max-width: calc(100vw - 380px);
+  background: var(--ui-wood-base);
+  border: 2.5px solid var(--ui-wood-dark);
+}
+
+.world-bag-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.world-bag-drawer-art {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 9px;
+  padding: 3px;
+  background: var(--ui-tab-inactive);
+  border: 1.5px solid var(--ui-wood-dark);
+  flex-shrink: 0;
+}
+
+.world-bag-drawer-grid-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(
+    ellipse at center,
+    var(--ui-parchment-base) 40%,
+    var(--ui-parchment-shade) 100%
+  );
+}
+
+.world-spatial-grid.is-drawer-bag {
+  --cell-size: 36px;
+}
+
+.world-book-bag-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.world-bag-satchel-art {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ui-parchment-shade);
+  border: 1.5px solid var(--ui-slot-border);
+  filter: drop-shadow(0 3px 6px rgba(58, 35, 20, 0.25));
+}
+
+.world-book-spatial-wrap {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(223, 204, 166, 0.55);
+  border: 1.5px solid var(--ui-slot-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.world-spatial-grid.is-book-bag {
+  --cell-size: 42px;
+}
+
+@media (max-width: 1280px) {
+  .world-spatial-grid.is-chest {
+    --cell-size: 38px;
+  }
+  .world-spatial-grid.is-bag {
+    --cell-size: 33px;
+  }
+}
+
+@media (max-width: 960px) {
+  .world-chest-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(280px, 44%) minmax(320px, 56%);
+    height: calc(100vh - 28px);
+  }
+  .world-wood-header-row {
+    height: auto;
+    min-height: 68px;
+  }
+  .world-wood-subbar {
+    height: auto;
+    min-height: 46px;
+    padding: 6px 10px;
+  }
+}

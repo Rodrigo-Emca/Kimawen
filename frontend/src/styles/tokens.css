@@ -5,21 +5,42 @@
   --sky-peach: #da8d6b;
   --sky-amber: #f3c784;
 
-  /* Pergamino, madera y acentos cálidos */
-  --parchment: #faf1df;
-  --linen: #efe0c2;
-  --ink-sepia: #352620;
-  --wood-dark: #4d352b;
-  --wood-warm: #7d5540;
-  --honey-gold: #e8a85a;
-  --lantern-warm: #ffd88a;
+  /* ── Paleta Oficial Normalizada UI: Madera y Pergamino (frontend/docs/guia-de-estilo-ui.md) ── */
+  --ui-wood-base: #5c3b24;
+  --ui-wood-dark: #3a2314;
+  --ui-wood-light: #7a5134;
+  --ui-parchment-base: #efe2c6;
+  --ui-parchment-shade: #dfcca6;
+  --ui-slot-bg: #e2ceab;
+  --ui-slot-border: #a67c52;
+  --ui-slot-highlight: #f7efe0;
+  --ui-accent-gold: #e5b567;
+  --ui-accent-gold-border: #8a5a2b;
+  --ui-tab-inactive: #4a2f1d;
+  --ui-ink-dark: #332012;
+  --ui-ink-light: #fdf6e7;
+  --ui-ink-muted-dark: #d2c0a5;
+  --ui-ink-muted-light: #6e523a;
+  --ui-leaf-base: #5e8a45;
+  --ui-leaf-light: #8cb35e;
+  --ui-flower-pink: #e8a598;
+  --ui-flower-cream: #f5e6c4;
+
+  /* Alias semánticos heredados sincronizados con la guía oficial */
+  --parchment: var(--ui-ink-light);
+  --linen: var(--ui-parchment-base);
+  --ink-sepia: var(--ui-ink-dark);
+  --wood-dark: var(--ui-wood-dark);
+  --wood-warm: var(--ui-wood-light);
+  --honey-gold: var(--ui-accent-gold);
+  --lantern-warm: #f5d89a;
   --clay-accent: #c86d51;
-  --meadow-light: #88a96b;
+  --meadow-light: var(--ui-leaf-light);
 
   /* Superficies UI */
-  --panel-bg: rgba(42, 31, 34, 0.72);
-  --panel-border: rgba(243, 199, 132, 0.42);
-  --panel-inner-line: rgba(250, 241, 223, 0.14);
+  --panel-bg: rgba(58, 35, 20, 0.88);
+  --panel-border: rgba(229, 181, 103, 0.56);
+  --panel-inner-line: rgba(247, 239, 224, 0.22);
 
   /* Tipografías */
   --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;

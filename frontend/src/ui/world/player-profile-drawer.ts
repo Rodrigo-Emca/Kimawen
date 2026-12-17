@@ -1,3 +1,4 @@
+import '../../styles/storage-modal.css';
 import {
   BAG_CLOSED_SPRITE_URL,
   BAG_POCKETS,
@@ -403,7 +404,6 @@ export class PlayerProfileDrawer {
             title="${escapeHtml(tooltip)}"
           >
             <span class="world-spatial-item-icon" aria-hidden="true">${escapeHtml(item.icon)}</span>
-            ${w >= 2 || h >= 2 ? `<span class="world-spatial-item-label">${escapeHtml(item.name)}</span>` : ''}
             ${qty > 1 || item.stackable ? `<span class="world-spatial-item-qty">×${qty}</span>` : ''}
             <span class="world-spatial-item-dim">${w}×${h}</span>
           </button>

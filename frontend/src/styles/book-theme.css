@@ -1,0 +1,619 @@
+/* ==========================================================================
+   Rediseño Oficial del Libro («Guía del Viajero») — Madera, Cuero y Pergamino
+   Alineado con `frontend/docs/guia-de-estilo-ui.md` y referencias T-048 / T-049
+   ========================================================================== */
+
+.gmenu-root {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(92, 59, 36, 0.56) 0%, rgba(42, 26, 16, 0.88) 72%, rgba(30, 18, 11, 0.96) 100%);
+  color: var(--ui-ink-light);
+}
+
+/* ── Barra superior en madera tallada cálida ─────────────────────────────── */
+.gmenu-topbar {
+  background: linear-gradient(180deg, #6e482c 0%, var(--ui-wood-base) 56%, #4a2e1b 100%);
+  border-bottom: 2.5px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.22),
+    0 6px 20px rgba(34, 20, 12, 0.48);
+}
+
+.gmenu-top-nav-btn {
+  background: linear-gradient(180deg, #f3ce88 0%, var(--ui-accent-gold) 100%);
+  border: 1.5px solid var(--ui-accent-gold-border);
+  box-shadow: inset 0 1px 0 var(--ui-slot-highlight);
+  color: var(--ui-ink-dark);
+  font-weight: 800;
+}
+
+.gmenu-top-nav-btn:hover {
+  background: linear-gradient(180deg, #f8d99c 0%, #ecc075 100%);
+  border-color: var(--ui-wood-dark);
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-keycap-btn {
+  background: var(--ui-tab-inactive);
+  border: 1.5px solid var(--ui-wood-dark);
+  color: var(--ui-accent-gold);
+}
+
+.gmenu-top-tab {
+  color: var(--ui-ink-muted-dark);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+.gmenu-top-tab:hover {
+  color: var(--ui-ink-light);
+  background: rgba(247, 239, 224, 0.12);
+}
+
+.gmenu-top-tab.is-active {
+  color: var(--ui-ink-dark);
+  background: linear-gradient(180deg, #f3ce88 0%, var(--ui-accent-gold) 100%);
+  border: 1px solid var(--ui-accent-gold-border);
+  box-shadow: inset 0 1px 0 var(--ui-slot-highlight);
+}
+
+.gmenu-top-tab.is-active::after {
+  display: none;
+}
+
+.gmenu-top-save-btn {
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #f7eedc 0%, var(--ui-parchment-base) 100%);
+  color: var(--ui-ink-dark);
+  box-shadow:
+    inset 0 1px 0 var(--ui-slot-highlight),
+    0 3px 8px rgba(34, 20, 12, 0.35);
+}
+
+.gmenu-top-save-btn:hover:not(:disabled) {
+  border-color: var(--ui-accent-gold);
+  background: linear-gradient(180deg, #fff9ec 0%, #f3e4c6 100%);
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-top-exit-btn {
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #f6e7d4 0%, #e5ccb0 100%);
+  color: #5b251c;
+  box-shadow:
+    inset 0 1px 0 var(--ui-slot-highlight),
+    0 3px 8px rgba(34, 20, 12, 0.35);
+}
+
+.gmenu-top-exit-btn:hover {
+  border-color: #a64a38;
+  background: linear-gradient(180deg, #fcece2 0%, #efc2b4 100%);
+  color: #4a1a12;
+}
+
+.gmenu-top-close-btn {
+  border: 1.5px solid var(--ui-wood-dark);
+  background: linear-gradient(180deg, #f7eedc 0%, var(--ui-parchment-base) 100%);
+  color: var(--ui-ink-dark);
+  box-shadow:
+    inset 0 1px 0 var(--ui-slot-highlight),
+    0 3px 8px rgba(34, 20, 12, 0.35);
+}
+
+.gmenu-top-close-btn:hover {
+  border-color: var(--ui-accent-gold-border);
+  background: linear-gradient(180deg, #f2cf8a 0%, var(--ui-accent-gold) 100%);
+  color: var(--ui-ink-dark);
+}
+
+/* ── PARTE 3 (T-048): PORTADA DE CUERO COSIDO («GUÍA DEL VIAJERO») ───────── */
+.gmenu-hub-book-cover {
+  --hub-cover-w: min(1080px, 92vw);
+  width: min(1080px, 92vw);
+  height: clamp(540px, calc(100dvh - 134px), 740px);
+}
+
+.gmenu-hub-book-cover::before {
+  top: 8px;
+  bottom: 8px;
+  width: 100%;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(138, 90, 48, 0.36) 0%, transparent 56%),
+    linear-gradient(155deg, #694329 0%, #52331e 48%, #3f2515 100%);
+  border: 3.5px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 0 0 4px #7b5134,
+    inset 0 0 0 9px rgba(58, 35, 20, 0.72),
+    inset 0 0 0 11px rgba(229, 181, 103, 0.42),
+    0 24px 64px rgba(30, 18, 10, 0.72);
+}
+
+/* Costura perimetral grabada en el cuero */
+.gmenu-hub-book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 22px 24px;
+  border-radius: 11px;
+  border: 1.5px dashed rgba(229, 181, 103, 0.36);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.gmenu-book-rays {
+  top: 34px;
+  bottom: 34px;
+  width: calc(100% - 88px);
+  background:
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      rgba(229, 181, 103, 0.24) 0deg 1.6deg,
+      transparent 1.6deg 9deg
+    );
+}
+
+/* Anillo dorado conector de los 8 rombos alrededor del farol */
+.gmenu-hub-ring-connector {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -48%);
+  width: clamp(320px, 46vh, 450px);
+  height: clamp(320px, 46vh, 450px);
+  border-radius: 50%;
+  border: 3px solid rgba(229, 181, 103, 0.56);
+  box-shadow:
+    inset 0 0 0 5px rgba(58, 35, 20, 0.65),
+    inset 0 0 0 7px rgba(229, 181, 103, 0.28);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.gmenu-book-spine {
+  top: 18px;
+  bottom: 18px;
+  left: 34px;
+  width: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(58, 35, 20, 0.8),
+    rgba(229, 181, 103, 0.28),
+    rgba(58, 35, 20, 0.75)
+  );
+}
+
+/* Dos lengüetas de cuero en el borde izquierdo (como la referencia) */
+.gmenu-book-clasp {
+  left: -10px;
+  width: 48px;
+  height: 36px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #744a2c 0%, #53331e 55%, #402615 100%);
+  border: 2px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(229, 181, 103, 0.45),
+    0 4px 10px rgba(34, 20, 12, 0.55);
+}
+
+.gmenu-book-clasp.is-top {
+  top: 24%;
+  transform: none;
+}
+
+.gmenu-book-clasp.is-bottom {
+  top: auto;
+  bottom: 20%;
+  transform: none;
+}
+
+/* Esquineros de bronce en las 4 puntas de la tapa */
+.gmenu-cover-corner {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  pointer-events: none;
+  z-index: 3;
+  border: 3px solid var(--ui-accent-gold-border);
+  box-shadow: inset 0 0 0 2px rgba(247, 239, 224, 0.32);
+}
+
+.gmenu-cover-corner.is-tl {
+  top: 12px;
+  left: 12px;
+  border-right: none;
+  border-bottom: none;
+  border-top-left-radius: 14px;
+}
+
+.gmenu-cover-corner.is-tr {
+  top: 12px;
+  right: 12px;
+  border-left: none;
+  border-bottom: none;
+  border-top-right-radius: 14px;
+  background: linear-gradient(225deg, rgba(229, 181, 103, 0.42) 0%, transparent 62%);
+}
+
+.gmenu-cover-corner.is-bl {
+  bottom: 12px;
+  left: 12px;
+  border-right: none;
+  border-top: none;
+  border-bottom-left-radius: 14px;
+}
+
+.gmenu-cover-corner.is-br {
+  bottom: 12px;
+  right: 12px;
+  border-left: none;
+  border-top: none;
+  border-bottom-right-radius: 14px;
+  background: linear-gradient(315deg, rgba(229, 181, 103, 0.42) 0%, transparent 62%);
+}
+
+/* Placa superior con título en oro y retrato circular */
+.gmenu-hub-crest-top {
+  top: 24px;
+  gap: 5px;
+}
+
+.gmenu-hub-crest-kicker {
+  padding: 2px 18px;
+  background: transparent;
+  border: none;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.5vh, 1.3rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ui-accent-gold);
+  text-shadow: 0 2px 6px rgba(42, 24, 14, 0.9);
+}
+
+.gmenu-hub-level-hex {
+  width: clamp(74px, 8.8vh, 92px);
+  height: clamp(74px, 8.8vh, 92px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, var(--ui-parchment-base) 0%, var(--ui-parchment-shade) 100%);
+  border: 3px solid var(--ui-accent-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--ui-wood-dark),
+    0 8px 20px rgba(34, 20, 12, 0.58);
+}
+
+.gmenu-hub-traveler-caption strong {
+  color: var(--ui-ink-light);
+  text-shadow: 0 2px 4px rgba(42, 24, 14, 0.85);
+}
+
+.gmenu-hub-traveler-caption span {
+  color: var(--ui-ink-muted-dark);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+/* Medallón central de pergamino con farol KIMAWEN */
+.gmenu-hub-center-seal {
+  width: clamp(168px, 21vh, 216px);
+  height: clamp(168px, 21vh, 216px);
+  background: radial-gradient(circle at 46% 40%, #fbf3e2 0%, var(--ui-parchment-base) 56%, var(--ui-parchment-shade) 100%);
+  border: 4px solid var(--ui-accent-gold);
+  box-shadow:
+    inset 0 0 0 4px var(--ui-accent-gold-border),
+    inset 0 0 0 7px rgba(247, 239, 224, 0.55),
+    0 0 0 3px var(--ui-wood-dark),
+    0 14px 34px rgba(34, 20, 12, 0.58);
+}
+
+.gmenu-hub-seal-word {
+  color: var(--ui-ink-dark);
+  font-weight: 800;
+  text-shadow: none;
+}
+
+/* Rombos dorados y madera oscura sobre la tapa */
+.gmenu-slot-left-1 { top: 20%; right: calc(50% + clamp(148px, 19vh, 210px)); }
+.gmenu-slot-left-2 { top: 39%; right: calc(50% + clamp(188px, 24vh, 260px)); }
+.gmenu-slot-left-3 { top: 58%; right: calc(50% + clamp(186px, 23.5vh, 255px)); }
+.gmenu-slot-left-4 { top: 75%; right: calc(50% + clamp(136px, 17.5vh, 195px)); }
+
+.gmenu-slot-right-1 { top: 20%; left: calc(50% + clamp(148px, 19vh, 210px)); }
+.gmenu-slot-right-2 { top: 39%; left: calc(50% + clamp(188px, 24vh, 260px)); }
+.gmenu-slot-right-3 { top: 58%; left: calc(50% + clamp(186px, 23.5vh, 255px)); }
+.gmenu-slot-right-4 { top: 75%; left: calc(50% + clamp(136px, 17.5vh, 195px)); }
+
+.gmenu-slot-bottom {
+  bottom: 24px;
+}
+
+.gmenu-diamond-frame {
+  width: clamp(60px, 7.2vh, 76px);
+  height: clamp(60px, 7.2vh, 76px);
+  background: linear-gradient(135deg, #6e482c 0%, var(--ui-tab-inactive) 70%, var(--ui-wood-dark) 100%);
+  border: 2.5px solid var(--ui-accent-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--ui-wood-dark),
+    0 8px 18px rgba(34, 20, 12, 0.56);
+}
+
+.gmenu-diamond-bag-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.gmenu-diamond-alert {
+  bottom: -14px;
+  right: -12px;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(180deg, #c94c3c 0%, #962e22 100%);
+  border: 1.5px solid var(--ui-slot-highlight);
+  color: var(--ui-ink-light);
+  font-family: var(--font-ui);
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(34, 20, 12, 0.6);
+}
+
+.gmenu-hub-label-line {
+  width: 18px;
+  background: linear-gradient(90deg, rgba(229, 181, 103, 0.72), transparent);
+}
+
+.gmenu-hub-label-title {
+  font-family: var(--font-ui);
+  font-weight: 800;
+  color: var(--ui-ink-light);
+}
+
+.gmenu-hub-label-title kbd {
+  background: var(--ui-tab-inactive);
+  border: 1px solid var(--ui-accent-gold-border);
+  color: var(--ui-accent-gold);
+}
+
+.gmenu-hub-label-sub {
+  color: var(--ui-ink-muted-dark);
+}
+
+.gmenu-hub-footer {
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #674329 0%, var(--ui-wood-base) 100%);
+  border: 2px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.18),
+    0 8px 20px rgba(34, 20, 12, 0.45);
+}
+
+.gmenu-hub-hint {
+  color: var(--ui-ink-muted-dark);
+}
+
+.gmenu-pill-primary {
+  border: 1.5px solid var(--ui-accent-gold-border);
+  background: linear-gradient(180deg, #f3ce88 0%, var(--ui-accent-gold) 100%);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-weight: 800;
+}
+
+/* ── PARTE 4 (T-049): PÁGINAS INTERNAS DEL LIBRO EN PERGAMINO CÁLIDO ────── */
+.gmenu-book-binding {
+  background: linear-gradient(160deg, #694329 0%, var(--ui-wood-base) 52%, var(--ui-wood-dark) 100%);
+  border: 3px solid var(--ui-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--ui-wood-light),
+    0 20px 56px rgba(34, 20, 12, 0.62);
+}
+
+.gmenu-spread,
+.gmenu-single-book {
+  background:
+    radial-gradient(ellipse at 25% 32%, rgba(255, 250, 236, 0.72) 0%, transparent 56%),
+    radial-gradient(ellipse at 75% 36%, rgba(255, 249, 232, 0.68) 0%, transparent 54%),
+    radial-gradient(ellipse at 50% 50%, var(--ui-parchment-base) 38%, var(--ui-parchment-shade) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  color: var(--ui-ink-dark);
+}
+
+/* Brotes botánicos sutiles en esquinas superiores internas de cada página */
+.gmenu-page-botanical {
+  position: absolute;
+  top: 4px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.88;
+}
+
+.gmenu-page-botanical.is-left {
+  left: 4px;
+}
+
+.gmenu-page-botanical.is-right {
+  right: 4px;
+}
+
+/* Pestañas de cuero en el borde DERECHO del libro abierto */
+.gmenu-book-thumb-index {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  margin-left: -4px;
+  margin-right: 0;
+  padding: 18px 0;
+  z-index: 4;
+}
+
+.gmenu-thumb-tab {
+  width: 44px;
+  height: 44px;
+  border-radius: 0 10px 10px 0 !important;
+  border: 2px solid var(--ui-wood-dark) !important;
+  border-left: none !important;
+  background: linear-gradient(90deg, #623e26 0%, #865938 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(247, 239, 224, 0.22),
+    3px 4px 10px rgba(34, 20, 12, 0.42);
+  color: var(--ui-ink-light);
+  transform-origin: left center;
+}
+
+.gmenu-thumb-tab:hover {
+  transform: translateX(4px) !important;
+  background: linear-gradient(90deg, #744c2e 0%, #9c6c46 100%) !important;
+}
+
+.gmenu-thumb-tab.is-current {
+  width: 52px;
+  background: linear-gradient(90deg, #d79e4f 0%, var(--ui-accent-gold) 100%) !important;
+  border-color: var(--ui-accent-gold-border) !important;
+  color: var(--ui-ink-dark);
+  transform: translateX(4px) !important;
+}
+
+.gmenu-thumb-bag-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+/* Títulos, botones y cajas sobre pergamino */
+.gmenu-page-kicker {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-page-head h2 {
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-page-sub {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-parchment-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #fbf4e4 0%, var(--ui-slot-bg) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  box-shadow: inset 0 1px 0 var(--ui-slot-highlight);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-weight: 800;
+}
+
+.gmenu-parchment-btn:hover {
+  background: linear-gradient(180deg, #f6d592 0%, var(--ui-accent-gold) 100%);
+  border-color: var(--ui-accent-gold-border);
+  color: var(--ui-ink-dark);
+}
+
+/* Ranuras Paper-Doll en pergamino limpio */
+.gmenu-gear-slot {
+  background: linear-gradient(180deg, #f8f0df 0%, var(--ui-slot-bg) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  box-shadow:
+    inset 0 1px 0 var(--ui-slot-highlight),
+    0 2px 6px rgba(92, 59, 36, 0.12);
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-gear-slot:hover {
+  border-color: var(--ui-accent-gold-border);
+  background: linear-gradient(180deg, #fff8eb 0%, #f1dcb6 100%);
+}
+
+.gmenu-gear-slot-kicker {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-gear-slot-name {
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-gear-slot-mod {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-portrait-pedestal {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 250, 238, 0.78) 0%, rgba(223, 204, 166, 0.25) 70%, transparent 100%);
+  border: 1.5px dashed rgba(166, 124, 82, 0.45);
+  border-radius: 16px;
+}
+
+/* Barras de estadísticas horizontales segmentadas (0–10 dorado + bonus verde) */
+.gmenu-stat-name strong,
+.gmenu-stat-nums strong {
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-stat-name em {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-stat-delta.is-pos {
+  color: var(--ui-leaf-base);
+  font-weight: 800;
+}
+
+.gmenu-stat-track {
+  height: 12px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent calc(13.333% - 1px),
+      rgba(110, 82, 58, 0.28) calc(13.333% - 1px),
+      rgba(110, 82, 58, 0.28) 13.333%
+    ),
+    linear-gradient(180deg, #d7c099 0%, var(--ui-slot-bg) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  box-shadow: inset 0 1px 2px rgba(58, 35, 20, 0.22);
+}
+
+.gmenu-stat-fill-base {
+  background: linear-gradient(180deg, #f3cd83 0%, var(--ui-accent-gold) 100%);
+  border-right: 1px solid var(--ui-accent-gold-border);
+}
+
+.gmenu-stat-fill-bonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, var(--ui-leaf-light) 0%, var(--ui-leaf-base) 100%);
+  border-right: 1px solid #3c5d2b;
+  color: var(--ui-ink-light);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.gmenu-page-footnote-box {
+  background: rgba(226, 206, 171, 0.68);
+  border: 1.5px solid var(--ui-slot-border);
+  color: var(--ui-ink-dark);
+}
+
+.gmenu-footnote-metric span {
+  color: var(--ui-ink-muted-light);
+}
+
+.gmenu-footnote-metric strong {
+  color: var(--ui-ink-dark);
+}
+
+/* Filtros / pestañas de bolsillos sobre pergamino del libro */
+.gmenu-filter-pill {
+  background: linear-gradient(180deg, #f8f0df 0%, var(--ui-slot-bg) 100%);
+  border: 1.5px solid var(--ui-slot-border);
+  color: var(--ui-ink-dark);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+.gmenu-filter-pill.is-active {
+  background: linear-gradient(180deg, #f3ce88 0%, var(--ui-accent-gold) 100%);
+  border-color: var(--ui-accent-gold-border);
+  color: var(--ui-ink-dark);
+}

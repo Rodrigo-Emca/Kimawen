@@ -1,3 +1,4 @@
+import '../../styles/storage-modal.css';
 import {
   CHARACTER_STAT_LIST,
   EQUIPMENT_EXTRA_STAT_MAX,
@@ -145,21 +146,24 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
     if (sectionId === 'desafios') {
       badgeHtml = `<span class="gmenu-diamond-pct">${ctx.progress.challengesPercent}%</span>`;
     } else if (sectionId === 'correo' && unreadMailCount > 0) {
-      badgeHtml = `<span class="gmenu-diamond-alert" title="${unreadMailCount} carta(s) sin leer">!</span>`;
+      badgeHtml = `<span class="gmenu-diamond-alert" title="${unreadMailCount} carta(s) sin leer">${unreadMailCount}</span>`;
     } else if (sectionId === 'misiones' && openQuestsCount > 0) {
-      badgeHtml = `<span class="gmenu-diamond-alert" title="${openQuestsCount} misión(es) activas">!</span>`;
+      badgeHtml = `<span class="gmenu-diamond-alert" title="${openQuestsCount} misión(es) activas">${openQuestsCount}</span>`;
     }
 
+    const usedBagCells = countUsedGridCells(ctx.equipment.bagItems);
     const subtitleText =
       sectionId === 'mapa'
         ? `${ctx.progress.discoveredSettlements} descubiertos · ${ctx.progress.customMarkersCount}/25 marcas`
         : sectionId === 'inventario'
-          ? `${ctx.progress.bagItemsCount}/${getBagCapacity(ctx.equipment)} huecos`
+          ? `${usedBagCells}/${getBagCapacity(ctx.equipment)} casilleros`
           : sectionId === 'correo'
             ? unreadMailCount > 0
               ? `${unreadMailCount} sin leer`
               : 'Todo leído'
-            : meta.subtitle;
+            : sectionId === 'desafios'
+              ? `${ctx.progress.challengesPercent}% · Progreso del viaje`
+              : meta.subtitle;
 
     const labelBlock = `
       <span class="gmenu-hub-label-wrap ${isLeft ? 'is-left' : isBottom ? 'is-bottom' : 'is-right'}">
@@ -185,7 +189,11 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
         ${isLeft ? labelBlock : ''}
         <span class="gmenu-diamond-frame">
           <span class="gmenu-diamond-inner">
-            <span class="gmenu-diamond-icon" aria-hidden="true">${meta.icon}</span>
+            <span class="gmenu-diamond-icon" aria-hidden="true">${
+              sectionId === 'inventario'
+                ? `<img class="gmenu-diamond-bag-img" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+                : meta.icon
+            }</span>
             ${badgeHtml}
           </span>
         </span>
@@ -229,40 +237,47 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
 
       <div class="gmenu-hub-book-cover" role="navigation" aria-label="Portada de la Guía del Viajero">
         <div class="gmenu-book-rays" aria-hidden="true"></div>
+        <div class="gmenu-hub-ring-connector" aria-hidden="true"></div>
         <div class="gmenu-book-spine" aria-hidden="true"></div>
-        <div class="gmenu-book-clasp" aria-hidden="true"></div>
+        <div class="gmenu-book-clasp is-top" aria-hidden="true"></div>
+        <div class="gmenu-book-clasp is-bottom" aria-hidden="true"></div>
+        <div class="gmenu-cover-corner is-tl" aria-hidden="true"></div>
+        <div class="gmenu-cover-corner is-tr" aria-hidden="true"></div>
+        <div class="gmenu-cover-corner is-bl" aria-hidden="true"></div>
+        <div class="gmenu-cover-corner is-br" aria-hidden="true"></div>
 
         <!-- Placa superior de Viajero / Nivel -->
         <div class="gmenu-hub-crest-top">
-          <span class="gmenu-hub-crest-kicker">GUÍA DEL VIAJERO</span>
+          <span class="gmenu-hub-crest-kicker">✦ GUÍA DEL VIAJERO ✦</span>
           <div class="gmenu-hub-level-hex" title="${escapeMenuHtml(`${ctx.profile.name} · ${ctx.profile.latinSpeciesName}`)}">
             <img
               class="gmenu-hub-level-portrait"
               src="${escapeMenuHtml(ctx.profile.portraitUrl)}"
               alt="${escapeMenuHtml(ctx.profile.latinSpeciesName)}"
-              width="52"
-              height="52"
+              width="58"
+              height="58"
               draggable="false"
             />
-            <span class="gmenu-hub-level-badge">Nv. 1</span>
           </div>
           <div class="gmenu-hub-traveler-caption">
             <strong>${escapeMenuHtml(ctx.profile.name)}</strong>
-            <span>${escapeMenuHtml(ctx.profile.latinSpeciesName)}</span>
+            <span>Nv. 1 · ${escapeMenuHtml(ctx.profile.latinSpeciesName)}</span>
           </div>
         </div>
 
-        <!-- Medallón central grabado en el cuero del libro -->
+        <!-- Medallón central de pergamino y bronce con el farol KIMAWEN -->
         <div class="gmenu-hub-center-seal" aria-hidden="true">
           <div class="gmenu-hub-seal-ring">
-            <svg viewBox="0 0 24 24" width="52" height="52" shape-rendering="crispEdges">
-              <rect x="10" y="2" width="4" height="2" fill="#f3c784" />
-              <rect x="8" y="4" width="8" height="2" fill="#b77e4b" />
-              <rect x="7" y="6" width="10" height="10" rx="1" fill="#2d1a14" />
-              <rect x="9" y="7" width="6" height="8" fill="#ffd88a" />
-              <rect x="11" y="9" width="2" height="4" fill="#fff8ea" />
-              <rect x="6" y="16" width="12" height="2" fill="#b77e4b" />
-              <rect x="8" y="18" width="8" height="2" fill="#2d1a14" />
+            <svg viewBox="0 0 64 64" width="64" height="64">
+              <path d="M26 10 Q32 4 38 10" fill="none" stroke="#6E4420" stroke-width="3" stroke-linecap="round" />
+              <rect x="23" y="10" width="18" height="5" rx="2" fill="#B8843F" stroke="#3A2314" stroke-width="2" />
+              <path d="M21 16 L43 16 L46 46 L18 46 Z" fill="#FBE5A4" stroke="#3A2314" stroke-width="2.2" />
+              <ellipse cx="32" cy="31" rx="7" ry="11" fill="#FFF7D6" />
+              <path d="M32 23 C35 28 36 33 32 37 C28 33 29 28 32 23 Z" fill="#E89A3C" />
+              <line x1="25" y1="16" x2="23" y2="46" stroke="#7A5134" stroke-width="1.8" />
+              <line x1="39" y1="16" x2="41" y2="46" stroke="#7A5134" stroke-width="1.8" />
+              <rect x="17" y="46" width="30" height="6" rx="2" fill="#9E6C32" stroke="#3A2314" stroke-width="2.2" />
+              <rect x="22" y="52" width="20" height="4" rx="1.5" fill="#5C3B24" stroke="#3A2314" stroke-width="1.8" />
             </svg>
             <span class="gmenu-hub-seal-word">KIMAWEN</span>
           </div>
@@ -383,7 +398,7 @@ export function renderGameMenuTopbar(
 export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
   const effective = computeEffectiveStats(ctx.profile.baseStats, ctx.equipment);
   const bagCap = getBagCapacity(ctx.equipment);
-  const bagCount = ctx.equipment.bagItems.length;
+  const bagUsedCells = countUsedGridCells(ctx.equipment.bagItems);
   const dividerPct = (NATURAL_STAT_MAX / TOTAL_STAT_DISPLAY_MAX) * 100;
 
   const renderSlot = (slotId: EquipmentSlotId): string => {
@@ -402,7 +417,13 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
         )}"
       >
         <span class="gmenu-gear-slot-kicker">${escapeMenuHtml(slotMeta.label)}</span>
-        <span class="gmenu-gear-slot-icon" aria-hidden="true">${item ? item.icon : slotMeta.icon}</span>
+        <span class="gmenu-gear-slot-icon" aria-hidden="true">${
+          slotMeta.id === 'bag'
+            ? `<img class="world-bag-mini-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+            : item
+              ? item.icon
+              : slotMeta.icon
+        }</span>
         <strong class="gmenu-gear-slot-name">${item ? escapeMenuHtml(item.name) : 'Vacío'}</strong>
         <small class="gmenu-gear-slot-mod">${item ? escapeMenuHtml(modSummary) : 'Sin equipar'}</small>
       </button>
@@ -430,7 +451,7 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
           <div class="gmenu-stat-fill-base" style="width:${basePct}%"></div>
           ${
             bonusWidth > 0
-              ? `<div class="gmenu-stat-fill-bonus" style="left:${basePct}%;width:${bonusWidth}%"></div>`
+              ? `<div class="gmenu-stat-fill-bonus" style="left:${basePct}%;width:${bonusWidth}%"><span>+${info.bonus}</span></div>`
               : ''
           }
           <span class="gmenu-stat-cap" style="left:${dividerPct}%"></span>
@@ -456,7 +477,8 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
         <p class="gmenu-page-sub">${escapeMenuHtml(ctx.profile.latinSpeciesName)} · ${escapeMenuHtml(ctx.profile.commonSpeciesName)} · ${escapeMenuHtml(getGenderLabel(ctx.profile.gender))}</p>
       </div>
       <button type="button" class="gmenu-parchment-btn" data-gmenu-open="inventario">
-        🎒 Abrir Bolsa (${bagCount}/${bagCap})
+        <img class="world-bag-btn-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" aria-hidden="true" />
+        <span>Abrir Bolsa (${bagUsedCells}/${bagCap})</span>
       </button>
     </div>
 
@@ -491,7 +513,7 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
       </div>
       <div class="gmenu-footnote-metric">
         <span>Capacidad de bolsa</span>
-        <strong>${bagCount} / ${bagCap} huecos</strong>
+        <strong>${bagUsedCells} / ${bagCap} casilleros</strong>
       </div>
       <div class="gmenu-footnote-metric">
         <span>Fortalezas destacadas</span>
@@ -594,7 +616,6 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
           title="${escapeMenuHtml(tip)}"
         >
           <span class="world-spatial-item-icon" aria-hidden="true">${escapeMenuHtml(item.icon)}</span>
-          ${w >= 2 || h >= 2 ? `<span class="world-spatial-item-label">${escapeMenuHtml(item.name)}</span>` : ''}
           ${qty > 1 || item.stackable ? `<span class="world-spatial-item-qty">×${qty}</span>` : ''}
           <span class="world-spatial-item-dim">${w}×${h}</span>
         </button>

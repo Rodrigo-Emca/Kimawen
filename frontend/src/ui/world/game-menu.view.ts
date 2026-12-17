@@ -1,4 +1,5 @@
 import '../../styles/game-menu.css';
+import '../../styles/book-theme.css';
 import {
   equipItemFromBag,
   unequipSlotToBag,

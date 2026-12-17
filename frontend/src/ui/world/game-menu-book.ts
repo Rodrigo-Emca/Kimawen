@@ -1,3 +1,4 @@
+import { BAG_CLOSED_SPRITE_URL } from '../../core/gameplay';
 import {
   GAME_MENU_SECTIONS,
   type GameMenuSectionId,
@@ -13,9 +14,31 @@ function escapeBookHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function renderPageBotanicalSprig(side: 'left' | 'right'): string {
+  const flip = side === 'right' ? 'transform="scale(-1 1) translate(-64 0)"' : '';
+  return `
+    <svg class="gmenu-page-botanical is-${side}" viewBox="0 0 64 52" width="64" height="52" aria-hidden="true">
+      <g ${flip}>
+        <path d="M6 42 C7 22, 16 10, 44 7" fill="none" stroke="#5E8A45" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
+        <path d="M16 17 C12 10, 18 6, 24 12 C21 16, 18 17, 16 17 Z" fill="#8CB35E" stroke="#5E8A45" stroke-width="0.9" />
+        <path d="M32 9 C35 3, 42 4, 42 10 C38 12, 35 11, 32 9 Z" fill="#8CB35E" stroke="#5E8A45" stroke-width="0.9" />
+        <path d="M9 29 C3 26, 4 19, 11 21 C12 24, 11 27, 9 29 Z" fill="#5E8A45" opacity="0.85" />
+        <g transform="translate(22 22)">
+          <circle cx="0" cy="-3.2" r="2.5" fill="#E8A598" />
+          <circle cx="3" cy="-0.8" r="2.5" fill="#E8A598" />
+          <circle cx="1.9" cy="2.7" r="2.5" fill="#E8A598" />
+          <circle cx="-1.9" cy="2.7" r="2.5" fill="#E8A598" />
+          <circle cx="-3" cy="-0.8" r="2.5" fill="#E8A598" />
+          <circle cx="0" cy="0" r="1.6" fill="#F5E6C4" />
+        </g>
+      </g>
+    </svg>
+  `;
+}
+
 /**
- * Renderiza el índice lateral con lengüetas sobresalientes (solo iconos grandes)
- * adheridas al borde izquierdo del libro abierto para navegar en 1 clic entre vistas.
+ * Renderiza el índice lateral con lengüetas de cuero sobresalientes en el borde derecho
+ * del libro abierto para navegar en 1 clic entre capítulos.
  */
 export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
   const tabsHtml = GAME_MENU_SECTIONS.map((sec, idx) => {
@@ -23,6 +46,10 @@ export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
     const labelText = isCurrent
       ? `${sec.label} (sección actual)`
       : `Ir a ${sec.label}${sec.shortcutHint ? ` (${sec.shortcutHint})` : ''}`;
+    const iconHtml =
+      sec.id === 'inventario'
+        ? `<img class="gmenu-thumb-bag-img" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+        : sec.icon;
     return `
       <button
         type="button"
@@ -33,7 +60,7 @@ export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
         aria-label="${escapeBookHtml(labelText)}"
         title="${escapeBookHtml(labelText)}"
       >
-        <span class="gmenu-thumb-icon" aria-hidden="true">${sec.icon}</span>
+        <span class="gmenu-thumb-icon" aria-hidden="true">${iconHtml}</span>
         <span class="gmenu-thumb-notch" aria-hidden="true"></span>
       </button>
     `;
@@ -84,19 +111,21 @@ export function renderOpenBookSpread(
   return `
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
-        ${renderBookThumbIndex(activeSection)}
         <div class="gmenu-book-binding">
           <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
           <div class="${spreadClasses.join(' ')}">
             <section class="gmenu-page gmenu-page-left">
+              ${renderPageBotanicalSprig('left')}
               ${leftPageHtml}
             </section>
             <section class="gmenu-page gmenu-page-right">
+              ${renderPageBotanicalSprig('right')}
               ${rightPageHtml}
             </section>
             ${pageTurnOverlayHtml}
           </div>
         </div>
+        ${renderBookThumbIndex(activeSection)}
       </div>
     </div>
   `;
@@ -133,7 +162,6 @@ export function renderMapBookFrame(transition: GameMenuTransitionKind = 'none'):
   return `
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
-        ${renderBookThumbIndex('mapa')}
         <div class="gmenu-book-binding">
           <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
           <div class="${spreadClasses.join(' ')}">
@@ -141,6 +169,7 @@ export function renderMapBookFrame(transition: GameMenuTransitionKind = 'none'):
             ${pageTurnOverlayHtml}
           </div>
         </div>
+        ${renderBookThumbIndex('mapa')}
       </div>
     </div>
   `;

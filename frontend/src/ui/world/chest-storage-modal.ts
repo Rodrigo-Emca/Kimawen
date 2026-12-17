@@ -1,3 +1,4 @@
+import '../../styles/storage-modal.css';
 import {
   getBagItemsByPocket,
   getItemQty,
@@ -5,6 +6,7 @@ import {
   type PlayerEquipmentState,
 } from '../../core/characters/equipment';
 import {
+  BAG_CLOSED_SPRITE_URL,
   BAG_POCKETS,
   countChestTotalItems,
   countChestUsedCells,
@@ -73,14 +75,45 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function renderBotanicalCornerSvg(side: 'left' | 'right', withBlossom = false): string {
+  const flip = side === 'right' ? 'transform="scale(-1 1) translate(-72 0)"' : '';
+  return `
+    <svg class="world-wood-vine is-${side}" viewBox="0 0 72 60" width="72" height="60" aria-hidden="true">
+      <g ${flip}>
+        <path d="M5 48 C6 28, 12 12, 34 7 C46 5, 58 6, 67 4" fill="none" stroke="#3A2314" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M5 48 C6 28, 12 12, 34 7 C46 5, 58 6, 67 4" fill="none" stroke="#5E8A45" stroke-width="1.9" stroke-linecap="round" />
+        <path d="M16 18 C11 10, 17 5, 25 11 C21 16, 18 18, 16 18 Z" fill="#5E8A45" stroke="#3A2314" stroke-width="1.2" />
+        <path d="M17 15 C15 11, 18 8, 22 11" fill="none" stroke="#8CB35E" stroke-width="1" />
+        <path d="M36 9 C38 2, 47 2, 48 10 C43 12, 39 11, 36 9 Z" fill="#8CB35E" stroke="#3A2314" stroke-width="1.2" />
+        <path d="M9 32 C2 28, 3 20, 11 22 C12 26, 11 30, 9 32 Z" fill="#8CB35E" stroke="#3A2314" stroke-width="1.2" />
+        <path d="M54 7 C57 1, 64 2, 63 9 C59 10, 56 9, 54 7 Z" fill="#5E8A45" stroke="#3A2314" stroke-width="1.1" />
+        ${
+          withBlossom
+            ? `
+          <g transform="translate(22 24)">
+            <circle cx="0" cy="-4.5" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
+            <circle cx="4.3" cy="-1.2" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
+            <circle cx="2.7" cy="3.8" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
+            <circle cx="-2.7" cy="3.8" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
+            <circle cx="-4.3" cy="-1.2" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
+            <circle cx="0" cy="0" r="2.3" fill="#F5E6C4" stroke="#3A2314" stroke-width="0.9" />
+          </g>
+        `
+            : `
+          <circle cx="29" cy="14" r="2.4" fill="#F5E6C4" stroke="#3A2314" stroke-width="0.9" />
+        `
+        }
+      </g>
+    </svg>
+  `;
+}
+
 /**
- * Modal dual espacial de almacenamiento (#022):
- * - Izquierda (1/3): Mochila gastada de 4 bolsillos auto-organizados (arte Soft Pixel Art dinámico
- *   que abre cada bolsillo) + cuadrícula sutil por bolsillo.
- * - Derecha (2/3 centrado): Cofre en cuadrícula espacial (12×8 = 96 casilleros · ~500 ítems mixtos).
- * - Interacción:
- *   · Arrastrar (Drag & Drop): mueve el grupo entero (al otro inventario o reubica/fusiona dentro de la misma cuadrícula).
- *   · Clic simple: abre el selector de cantidad para transferir exactamente las unidades elegidas.
+ * Modal dual de almacenamiento en estilo oficial «Madera y Pergamino» (`docs/guia-de-estilo-ui.md`):
+ * - Marcos tallados en madera (`#5C3B24` / `#3A2314` / `#7A5134`) con enredaderas discretas en esquinas superiores.
+ * - Cabeceras de Mochila y Cofre estrictamente igualadas en altura (`134px` en 2 niveles) para alinear ambos pergaminos.
+ * - Fondo ilustrado del bolso gastado detrás de la grilla de cada bolsillo y fondo del cofre abierto detrás de la grilla `12×8`.
+ * - Casillas biseladas en pergamino (`#E2CEAB` / `#A67C52` / `#F7EFE0`) con ícono limpio + badge `#5C3B24`.
  */
 export class ChestStorageModal {
   private readonly opts: ChestStorageModalOptions;
@@ -226,9 +259,7 @@ export class ChestStorageModal {
 
     const bagCellsHtml = this.renderGridCells('bag', pocketSpec.cols, pocketSpec.rows);
     const bagItemsHtml = pocketEntries
-      .map(({ item, bagIndex }) =>
-        this.renderSpatialItemBlock(item, 'bag', bagIndex, false)
-      )
+      .map(({ item, bagIndex }) => this.renderSpatialItemBlock(item, 'bag', bagIndex, false))
       .join('');
 
     const normalizedQuery = this.searchQuery.trim().toLowerCase();
@@ -265,112 +296,137 @@ export class ChestStorageModal {
         <div class="world-chest-layout" role="dialog" aria-modal="true" aria-label="${escapeHtml(chest.label)}">
           <!-- Panel Izquierdo (1/3): Mochila de 4 Bolsillos -->
           <section class="world-chest-panel world-chest-panel-bag" data-drop-zone="bag" aria-label="Mochila del jugador">
-            <header class="world-chest-panel-head">
-              <div class="world-chest-title-group">
-                <img
-                  class="world-bag-satchel-art"
-                  src="${escapeHtml(pocketSpec.spriteUrl)}"
-                  alt="${escapeHtml(pocketSpec.label)}"
-                />
-                <div class="world-chest-title-col">
-                  <h2 class="world-chest-title">Mochila de ${escapeHtml(this.opts.getPlayerName())}</h2>
-                  <p class="world-chest-sub">
-                    <strong>${escapeHtml(pocketSpec.label)}</strong> · ${pocketUsedCells}/${pocketTotalCells} casilleros (${pocketSpec.cols}×${pocketSpec.rows})
-                  </p>
-                  <p class="world-bag-pocket-desc">${escapeHtml(pocketSpec.description)}</p>
-                </div>
-              </div>
-            </header>
+            ${renderBotanicalCornerSvg('left', false)}
+            ${renderBotanicalCornerSvg('right', true)}
 
-            <div class="world-bag-pocket-tabs" role="tablist" aria-label="Bolsillos de la mochila">
-              ${pocketTabsHtml}
+            <!-- Cabecera unificada de 2 niveles (misma altura exacta que la del Cofre) -->
+            <div class="world-wood-header-block">
+              <header class="world-wood-header-row">
+                <div class="world-chest-title-group">
+                  <div class="world-wood-icon-tile">
+                    <img
+                      class="world-wood-icon-img"
+                      src="${BAG_CLOSED_SPRITE_URL}"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div class="world-chest-title-col">
+                    <h2 class="world-chest-title">Mochila de ${escapeHtml(this.opts.getPlayerName())}</h2>
+                    <p class="world-chest-sub">
+                      <strong>${escapeHtml(pocketSpec.label)}</strong> · ${pocketUsedCells}/${pocketTotalCells} casilleros (${pocketSpec.cols}×${pocketSpec.rows})
+                    </p>
+                    <p class="world-bag-pocket-desc">${escapeHtml(pocketSpec.description)}</p>
+                  </div>
+                </div>
+              </header>
+
+              <div class="world-wood-subbar world-bag-pocket-tabs" role="tablist" aria-label="Bolsillos de la mochila">
+                ${pocketTabsHtml}
+              </div>
             </div>
 
-            <div class="world-bag-grid-stage">
-              <div
-                class="world-spatial-grid is-bag"
-                style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
-                data-grid-board="bag"
-              >
-                ${bagCellsHtml}
-                ${bagItemsHtml}
+            <!-- Interior Pergamino con ilustración del bolso abierto detrás de la cuadrícula -->
+            <div class="world-parchment-stage world-bag-parchment-stage">
+              <img
+                class="world-bag-backdrop-art"
+                src="${escapeHtml(pocketSpec.spriteUrl)}"
+                alt="${escapeHtml(pocketSpec.label)}"
+                aria-hidden="true"
+              />
+              <div class="world-spatial-tray is-bag-tray">
+                <div
+                  class="world-spatial-grid is-bag"
+                  style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
+                  data-grid-board="bag"
+                >
+                  ${bagCellsHtml}
+                  ${bagItemsHtml}
+                </div>
               </div>
               ${
                 pocketEntries.length === 0
-                  ? `<div class="world-grid-empty-hint">Este bolsillo está vacío. Los objetos compatibles se organizan aquí automáticamente.</div>`
+                  ? `<div class="world-grid-empty-hint">Bolsillo vacío · Los objetos compatibles se organizan aquí automáticamente.</div>`
                   : ''
               }
             </div>
 
-            <div class="world-bag-quick-bar">
+            <footer class="world-wood-footer-bar">
               <button
                 type="button"
-                class="world-chest-action-pill"
+                class="world-wood-gold-btn"
                 data-chest-deposit-resources
                 ${hasQuickResources ? '' : 'disabled'}
                 title="Deposita recursos y cosechas en el cofre dejando herramientas y semillas en la mochila"
               >
                 Guardar recursos →
               </button>
-              <span class="world-bag-quick-hint">Arrastrá = todo · Clic = elegir cantidad</span>
-            </div>
+              <span class="world-wood-foot-hint">Arrastrá = todo · Clic = elegir cantidad</span>
+            </footer>
           </section>
 
           <!-- Panel Derecho (2/3): Cofre Espacial 12×8 -->
           <section class="world-chest-panel world-chest-panel-storage" data-drop-zone="chest" aria-label="${escapeHtml(chest.label)}">
-            <header class="world-chest-panel-head world-chest-storage-head">
-              <div class="world-chest-title-group">
-                <img
-                  class="world-chest-sprite-thumb"
-                  src="./assets/library/estructuras/struct-chest-wood-mossy.png"
-                  alt=""
-                  aria-hidden="true"
-                />
-                <div class="world-chest-title-col">
-                  <div class="world-chest-title-row">
-                    <h2 class="world-chest-title">${escapeHtml(chest.label)}</h2>
-                    <span class="world-chest-capacity-pill ${chestPct >= 90 ? 'is-near-full' : ''}">
-                      ${chestTotalUnits} ítems · ${chestUsedCells}/${chestTotalCells} casilleros
-                    </span>
+            ${renderBotanicalCornerSvg('right', false)}
+
+            <!-- Cabecera unificada de 2 niveles (misma altura exacta que la de la Mochila) -->
+            <div class="world-wood-header-block">
+              <header class="world-wood-header-row">
+                <div class="world-chest-title-group">
+                  <div class="world-wood-icon-tile">
+                    <img
+                      class="world-wood-icon-img"
+                      src="./assets/library/estructuras/struct-chest-wood-mossy.png"
+                      alt=""
+                      aria-hidden="true"
+                    />
                   </div>
-                  <div class="world-chest-capacity-bar" aria-hidden="true">
-                    <div class="world-chest-capacity-fill" style="width:${chestPct}%"></div>
+                  <div class="world-chest-title-col">
+                    <div class="world-chest-title-row">
+                      <h2 class="world-chest-title">${escapeHtml(chest.label)}</h2>
+                      <span class="world-chest-capacity-pill ${chestPct >= 90 ? 'is-near-full' : ''}">
+                        ${chestTotalUnits} ítems · ${chestUsedCells}/${chestTotalCells} casilleros
+                      </span>
+                    </div>
+                    <div class="world-chest-capacity-bar" aria-hidden="true">
+                      <div class="world-chest-capacity-fill" style="width:${chestPct}%"></div>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="world-chest-head-controls">
-                <button
-                  type="button"
-                  class="world-chest-action-pill"
-                  data-chest-sort
-                  ${chest.items.length > 1 ? '' : 'disabled'}
-                  title="Ordenar y compactar stacks en la cuadrícula del cofre"
-                >
-                  ↕ Ordenar
-                </button>
-                <button
-                  type="button"
-                  class="world-chest-close-btn"
-                  data-chest-close
-                  aria-label="Cerrar cofre"
-                  title="Cerrar (Esc)"
-                >
-                  ✕
-                </button>
-              </div>
-            </header>
+                <div class="world-chest-head-controls">
+                  <button
+                    type="button"
+                    class="world-wood-dark-btn"
+                    data-chest-sort
+                    ${chest.items.length > 1 ? '' : 'disabled'}
+                    title="Ordenar y compactar stacks en la cuadrícula del cofre"
+                  >
+                    ↕ Ordenar
+                  </button>
+                  <button
+                    type="button"
+                    class="world-wood-close-btn"
+                    data-chest-close
+                    aria-label="Cerrar cofre"
+                    title="Cerrar (Esc)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </header>
 
-            <div class="world-chest-toolbar">
-              <div class="world-chest-filters">${filtersHtml}</div>
-              <input
-                type="search"
-                class="world-chest-search"
-                data-chest-search
-                placeholder="Resaltar ítem en el cofre..."
-                value="${escapeHtml(this.searchQuery)}"
-                aria-label="Buscar ítem en el cofre"
-              />
+              <div class="world-wood-subbar world-chest-toolbar">
+                <div class="world-chest-filters">${filtersHtml}</div>
+                <input
+                  type="search"
+                  class="world-chest-search"
+                  data-chest-search
+                  placeholder="🔍 Resaltar ítem en el cofre..."
+                  value="${escapeHtml(this.searchQuery)}"
+                  aria-label="Buscar ítem en el cofre"
+                />
+              </div>
             </div>
 
             <div class="world-chest-notice ${this.statusNotice ? '' : 'hidden'}" data-chest-notice>
@@ -379,14 +435,23 @@ export class ChestStorageModal {
 
             ${transferBarHtml}
 
-            <div class="world-chest-grid-scroll is-spatial">
-              <div
-                class="world-spatial-grid is-chest"
-                style="--grid-cols:${chest.gridCols};--grid-rows:${chest.gridRows};"
-                data-grid-board="chest"
-              >
-                ${chestCellsHtml}
-                ${chestItemsHtml}
+            <!-- Interior Pergamino con ilustración del cofre abierto detrás de la cuadrícula 12×8 -->
+            <div class="world-parchment-stage world-chest-parchment-stage">
+              <img
+                class="world-chest-backdrop-art"
+                src="./assets/ui/cofre/chest-interior-bg.jpg"
+                alt=""
+                aria-hidden="true"
+              />
+              <div class="world-spatial-tray is-chest-tray">
+                <div
+                  class="world-spatial-grid is-chest"
+                  style="--grid-cols:${chest.gridCols};--grid-rows:${chest.gridRows};"
+                  data-grid-board="chest"
+                >
+                  ${chestCellsHtml}
+                  ${chestItemsHtml}
+                </div>
               </div>
               ${
                 chest.items.length === 0
@@ -397,8 +462,10 @@ export class ChestStorageModal {
               }
             </div>
 
-            <footer class="world-chest-panel-foot">
-              Cuadrícula ${chest.gridCols}×${chest.gridRows} · Arrastrar: mueve el grupo completo (o reordena dentro de la cuadrícula) · Clic simple: abre contador de cantidad · Guardado persistente
+            <footer class="world-wood-footer-bar">
+              <span class="world-wood-foot-hint">
+                Cuadrícula ${chest.gridCols}×${chest.gridRows} · Arrastrar: mueve el grupo completo (o reordena) · Clic simple: abre contador de cantidad · Guardado persistente
+              </span>
             </footer>
           </section>
         </div>
@@ -447,6 +514,7 @@ export class ChestStorageModal {
       .filter(Boolean)
       .join(' ');
 
+    // Guía de estilo UI §3: mostrar solo ícono nítido + badge numérico pequeño en la esquina (sin textos recortados)
     return `
       <div
         class="${classes}"
@@ -458,11 +526,6 @@ export class ChestStorageModal {
         title="${escapeHtml(tooltip)}"
       >
         <span class="world-spatial-item-icon" aria-hidden="true">${escapeHtml(item.icon)}</span>
-        ${
-          w >= 2 || h >= 2
-            ? `<span class="world-spatial-item-label">${escapeHtml(item.name)}</span>`
-            : ''
-        }
         ${
           qty > 1 || item.stackable
             ? `<span class="world-spatial-item-qty">×${qty}</span>`
@@ -500,7 +563,7 @@ export class ChestStorageModal {
           </div>
         </div>
         <div class="world-transfer-counter-controls">
-          <button type="button" class="world-chest-mini-btn" data-tc-step="-1" ${qty <= 1 ? 'disabled' : ''}>−</button>
+          <button type="button" class="world-wood-dark-btn is-compact" data-tc-step="-1" ${qty <= 1 ? 'disabled' : ''}>−</button>
           <input
             type="range"
             class="world-transfer-slider"
@@ -518,16 +581,16 @@ export class ChestStorageModal {
             max="${maxQty}"
             value="${qty}"
           />
-          <button type="button" class="world-chest-mini-btn" data-tc-step="1" ${qty >= maxQty ? 'disabled' : ''}>+</button>
+          <button type="button" class="world-wood-dark-btn is-compact" data-tc-step="1" ${qty >= maxQty ? 'disabled' : ''}>+</button>
           ${
             maxQty > 1
-              ? `<button type="button" class="world-chest-mini-btn" data-tc-max>Todo (${maxQty})</button>`
+              ? `<button type="button" class="world-wood-dark-btn is-compact" data-tc-max>Todo (${maxQty})</button>`
               : ''
           }
-          <button type="button" class="world-chest-mini-btn is-primary" data-tc-confirm>
+          <button type="button" class="world-wood-gold-btn is-compact" data-tc-confirm>
             ${escapeHtml(directionLabel)} (${qty})
           </button>
-          <button type="button" class="world-chest-mini-btn" data-tc-cancel title="Cancelar">✕</button>
+          <button type="button" class="world-wood-dark-btn is-compact" data-tc-cancel title="Cancelar">✕</button>
         </div>
       </div>
     `;
@@ -558,7 +621,6 @@ export class ChestStorageModal {
       this.opts.onSortChest();
     });
 
-    // Cambio de bolsillo en la mochila (actualiza el arte del bolso abierto y la cuadrícula)
     root.querySelectorAll<HTMLButtonElement>('[data-bag-pocket]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextPocket = btn.dataset.bagPocket as BagPocketId | undefined;
@@ -571,7 +633,6 @@ export class ChestStorageModal {
       });
     });
 
-    // Filtros del cofre
     root.querySelectorAll<HTMLButtonElement>('[data-chest-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = btn.dataset.chestFilter as ChestFilterId | undefined;
@@ -586,7 +647,6 @@ export class ChestStorageModal {
       this.refresh();
     });
 
-    // Clic simple en un bloque de ítem => abre el contador de cantidad
     root.querySelectorAll<HTMLElement>('[data-spatial-item]').forEach((el) => {
       const [sideRaw, idxRaw] = (el.dataset.spatialItem ?? '').split(':');
       const side = sideRaw as 'bag' | 'chest';
@@ -613,7 +673,6 @@ export class ChestStorageModal {
         this.render();
       });
 
-      // Drag & Drop (mueve el grupo entero)
       el.addEventListener('dragstart', (event) => {
         this.dragSource = { side, index };
         el.classList.add('is-dragging');
@@ -628,7 +687,6 @@ export class ChestStorageModal {
           .forEach((node) => node.classList.remove('is-drop-active', 'is-cell-hover'));
       });
 
-      // Permitir soltar encima de otro ítem (para fusionar stacks o transferir)
       el.addEventListener('dragover', (event) => {
         if (!this.dragSource) return;
         event.preventDefault();
@@ -639,11 +697,13 @@ export class ChestStorageModal {
         event.stopPropagation();
         const gx = Number(el.dataset.itemGx);
         const gy = Number(el.dataset.itemGy);
-        this.handleDropOnTarget(side, Number.isInteger(gx) && Number.isInteger(gy) ? { x: gx, y: gy } : undefined);
+        this.handleDropOnTarget(
+          side,
+          Number.isInteger(gx) && Number.isInteger(gy) ? { x: gx, y: gy } : undefined
+        );
       });
     });
 
-    // Celdas de la cuadrícula como destinos exactos de Drag & Drop
     root.querySelectorAll<HTMLElement>('[data-grid-cell]').forEach((cell) => {
       const [sideRaw, xRaw, yRaw] = (cell.dataset.gridCell ?? '').split(':');
       const targetSide = sideRaw as 'bag' | 'chest';
@@ -668,7 +728,6 @@ export class ChestStorageModal {
       });
     });
 
-    // Drop general sobre el panel completo (auto-ubica en el primer espacio libre)
     root.querySelectorAll<HTMLElement>('[data-drop-zone]').forEach((zone) => {
       const targetSide = zone.dataset.dropZone as 'bag' | 'chest';
       zone.addEventListener('dragover', (event) => {
@@ -686,7 +745,6 @@ export class ChestStorageModal {
       });
     });
 
-    // Eventos del contador de transferencia al clic simple
     const counterEl = root.querySelector<HTMLElement>('[data-transfer-counter]');
     if (counterEl && this.selectedTransfer) {
       const sel = this.selectedTransfer;
@@ -758,13 +816,11 @@ export class ChestStorageModal {
     this.selectedTransfer = null;
 
     if (src.side === 'bag' && targetSide === 'chest') {
-      // Arrastrar de Mochila -> Cofre mueve el grupo entero
       this.opts.onDepositBagItem(src.index, undefined, cellPos);
       return;
     }
 
     if (src.side === 'chest' && targetSide === 'bag') {
-      // Arrastrar de Cofre -> Mochila mueve el grupo entero al bolsillo correspondiente
       const chest = this.opts.getActiveChest();
       const draggedItem = chest?.items[src.index];
       const expectedPocket = draggedItem ? resolveItemBagPocket(draggedItem) : null;
