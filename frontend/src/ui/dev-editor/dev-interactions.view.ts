@@ -41,6 +41,7 @@ export interface DevInteractionsViewOptions {
 const MODE_LABELS: Record<ObjectInteractivityMode, string> = {
   harvestable: 'Recolectable / Talable (con PS)',
   'farm-plot': 'Parcela fértil (Huerta)',
+  storage: 'Almacenamiento / Cofre',
   inspect: 'Solo inspeccionar',
   none: 'Decorativo (sin interacción)',
 };
@@ -513,9 +514,11 @@ export class DevInteractionsView {
             ? `<span class="dev-int-chip is-hp">${cfg.rarityTier ? `${'★'.repeat(cfg.rarityTier)} · ` : ''}${cfg.maxHp} PS</span>`
             : cfg.mode === 'farm-plot'
               ? `<span class="dev-int-chip is-farm">🌱 Huerta</span>`
-              : cfg.mode === 'inspect'
-                ? `<span class="dev-int-chip is-inspect">👁 Ver</span>`
-                : `<span class="dev-int-chip is-none">Decor.</span>`;
+              : cfg.mode === 'storage'
+                ? `<span class="dev-int-chip is-farm">🧰 ${cfg.storage?.capacityItems ?? 500} ítems</span>`
+                : cfg.mode === 'inspect'
+                  ? `<span class="dev-int-chip is-inspect">👁 Ver</span>`
+                  : `<span class="dev-int-chip is-none">Decor.</span>`;
 
         return `
           <button
@@ -1178,6 +1181,10 @@ export class DevInteractionsView {
             mode: nextMode,
             maxHp: nextMode === 'harvestable' ? Math.max(10, cur.maxHp || 50) : cur.maxHp,
             farmPlot: nextMode === 'farm-plot' ? cur.farmPlot ?? { fertile: true, allowSeeds: true } : cur.farmPlot,
+            storage:
+              nextMode === 'storage'
+                ? cur.storage ?? { capacityItems: 500, defaultLabel: 'Cofre de Almacenamiento' }
+                : cur.storage,
           };
         } else if (field === 'actionLabel') {
           next = { ...next, actionLabel: el.value };

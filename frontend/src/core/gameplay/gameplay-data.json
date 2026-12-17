@@ -448,6 +448,22 @@
         "allowSeeds": true
       },
       "inspectText": "Tierra fértil recién arada, lista para plantar semillas de tu bolsa."
+    },
+    "struct-chest-wood-mossy": {
+      "assetId": "struct-chest-wood-mossy",
+      "mode": "storage",
+      "actionLabel": "Abrir cofre",
+      "actionIcon": "🧰",
+      "maxHp": 0,
+      "requiredToolKind": "none",
+      "bareHandDamage": 0,
+      "drops": [],
+      "leaveAssetId": null,
+      "storage": {
+        "capacityItems": 500,
+        "defaultLabel": "Cofre de la Cabaña"
+      },
+      "inspectText": "Un robusto cofre de madera con musgo para guardar tus recursos, herramientas y cosechas (hasta 500 ítems)."
     }
   }
 }

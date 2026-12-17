@@ -12,20 +12,29 @@ import {
 import {
   advanceFarmPlot,
   applyHarvestHit,
+  createEmptyChestStorage,
   createPlantedFarmPlot,
   createRegrowingObjectState,
+  depositBagItemToChest,
+  depositResourcesFromBagToChest,
   getGameplayItemById,
   getObjectInteractivityConfig,
   harvestFarmPlot,
   inspectRegrowingObject,
   makeFarmPlotKey,
   recoverOrphanRegrowingStumps,
+  resolveChestStorageId,
   resolveHarvestTool,
+  restoreChestsFromSave,
   restoreFarmPlotsFromSave,
   restoreRegrowingObjectsFromSave,
+  serializeChestsToSave,
   serializeFarmPlotsToSave,
   serializeRegrowingObjectsToSave,
+  sortAndCompactChest,
   waterFarmPlot,
+  withdrawChestItemToBag,
+  type ChestStorageState,
   type FarmPlotRuntimeState,
   type ObjectRuntimeHealth,
   type RegrowingObjectRuntimeState,
@@ -59,6 +68,7 @@ import {
 import { TouchJoystickController } from '../../platform/touch-joystick';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
 import { AuthRequiredToSaveModal } from './auth-required-save-modal';
+import { ChestStorageModal } from './chest-storage-modal';
 import { ConnectionHealthModal } from './connection-health-modal';
 import { GameMenuView } from './game-menu.view';
 import { PlayerProfileDrawer } from './player-profile-drawer';
@@ -124,6 +134,7 @@ export class WorldView {
   private readonly worldUiSettingsStore: WorldUiSettingsStore;
   private readonly profileDrawer: PlayerProfileDrawer;
   private readonly gameMenu: GameMenuView;
+  private readonly chestModal: ChestStorageModal;
   private readonly connectionHealthModal = new ConnectionHealthModal();
   private readonly authRequiredModal = new AuthRequiredToSaveModal();
 
@@ -134,6 +145,8 @@ export class WorldView {
   private readonly floatingFeedbackLayerEl: HTMLElement;
 
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
+  private chestStorages = new Map<string, ChestStorageState>();
+  private activeChestId: string | null = null;
   private readonly objectHealthMap = new Map<string, ObjectRuntimeHealth>();
   private farmPlots = new Map<string, FarmPlotRuntimeState>();
   private regrowingNodes = new Map<string, RegrowingObjectRuntimeState>();
@@ -186,6 +199,7 @@ export class WorldView {
         ? restoreEquipmentFromSaveInventory(options.initialSave.payload.inventory)
         : createStarterEquipmentState()
     );
+    this.chestStorages = restoreChestsFromSave(options.initialSave?.payload.inventory.chests);
     const savedHomestead = options.initialSave?.payload.homestead;
     if (savedHomestead && savedHomestead.mapId === this.activeFilename) {
       const nowMs = Date.now();
@@ -259,9 +273,34 @@ export class WorldView {
       onEquipmentChange: (next) => {
         this.equipmentState = next;
         this.gameMenu.refreshIfOpen();
+        this.chestModal.refresh();
         void this.triggerEventAutoSave();
       },
       onNotify: (msg) => this.showToast(msg),
+    });
+
+    const chestHostEl = this.requireElement<HTMLElement>('[data-world-chest-host]');
+    this.chestModal = new ChestStorageModal({
+      host: chestHostEl,
+      getPlayerName: () => this.characterProfile.name,
+      getEquipmentState: () => this.equipmentState,
+      getActiveChest: () => (this.activeChestId ? this.chestStorages.get(this.activeChestId) ?? null : null),
+      onDepositBagItem: (bagIndex, qty) => this.handleDepositBagItemToActiveChest(bagIndex, qty),
+      onWithdrawChestItem: (chestIndex, qty) => this.handleWithdrawActiveChestItemToBag(chestIndex, qty),
+      onDepositAllResources: () => this.handleDepositAllResourcesToActiveChest(),
+      onSortChest: () => this.handleSortActiveChest(),
+      onClose: () => {
+        this.activeChestId = null;
+        if (
+          !this.disposed &&
+          !this.gameMenu.isOpen() &&
+          !this.authRequiredModal.isOpen() &&
+          !this.connectionHealthModal.isOpen()
+        ) {
+          this.viewport.setPaused(false);
+          this.stepLiveWorldEntities();
+        }
+      },
     });
 
     const gameMenuHostEl = this.requireElement<HTMLElement>('[data-world-game-menu-host]');
@@ -390,6 +429,7 @@ export class WorldView {
           healthMap: this.objectHealthMap,
           farmPlots: this.farmPlots,
           regrowingNodes: this.regrowingNodes,
+          chests: this.chestStorages,
           nowMs: Date.now(),
         });
       },
@@ -455,6 +495,7 @@ export class WorldView {
     this.disposed = true;
     this.authRequiredModal.close();
     this.connectionHealthModal.close();
+    this.chestModal.close(false);
     this.exitingOverlayEl?.remove();
     this.exitingOverlayEl = null;
     this.stopActiveHarvestLoop();
@@ -562,6 +603,8 @@ export class WorldView {
         ></div>
 
         <div class="world-profile-host hidden" data-world-profile-host></div>
+
+        <div class="world-chest-host hidden" data-world-chest-host></div>
 
         <div class="hidden" data-world-game-menu-host></div>
 
@@ -680,7 +723,7 @@ export class WorldView {
       },
       inventory: serializeEquipmentToSaveInventory(
         this.equipmentState,
-        this.baseSavePayload.inventory.chests
+        serializeChestsToSave(this.chestStorages)
       ),
       world: worldProgress,
       homestead: {
@@ -1097,6 +1140,15 @@ export class WorldView {
       return;
     }
 
+    if (action.kind === 'open-storage') {
+      const storageId = action.payload || resolveChestStorageId(menu.object.uid, menu.object.assetId);
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        this.openChestStorage(storageId, menu.object.assetId, menu.title);
+      });
+      return;
+    }
+
     if (action.kind === 'plant-seed' && action.payload) {
       const seedId = action.payload;
       this.stopActiveHarvestLoop();
@@ -1142,6 +1194,102 @@ export class WorldView {
     this.equipmentState = next;
     this.profileDrawer.setEquipmentState(next);
     this.gameMenu.refreshIfOpen();
+    this.chestModal.refresh();
+  }
+
+  private openChestStorage(storageId: string, assetId: string, fallbackLabel: string): void {
+    if (this.disposed) return;
+    if (!this.chestStorages.has(storageId)) {
+      this.chestStorages.set(
+        storageId,
+        createEmptyChestStorage(storageId, {
+          assetId,
+          label: fallbackLabel,
+        })
+      );
+    }
+    this.activeChestId = storageId;
+    this.hideInteractionMenu();
+    this.profileDrawer.close();
+    if (this.gameMenu.isOpen()) {
+      this.gameMenu.close();
+    }
+    this.viewport.setPaused(true);
+    this.chestModal.open();
+  }
+
+  private handleDepositBagItemToActiveChest(bagIndex: number, qty?: number): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const res = depositBagItemToChest(this.equipmentState, chest, bagIndex, qty);
+    if (res.movedQty > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      this.chestModal.setNotice(
+        res.message ??
+          (res.item
+            ? `Guardaste ${res.movedQty}× ${res.item.name} en el cofre.`
+            : '')
+      );
+      void this.triggerEventAutoSave();
+    } else if (res.message) {
+      this.chestModal.setNotice(res.message);
+    }
+  }
+
+  private handleWithdrawActiveChestItemToBag(chestIndex: number, qty?: number): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const res = withdrawChestItemToBag(this.equipmentState, chest, chestIndex, qty);
+    if (res.movedQty > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      this.chestModal.setNotice(
+        res.message ??
+          (res.item
+            ? `Retiraste ${res.movedQty}× ${res.item.name} a tu mochila.`
+            : '')
+      );
+      void this.triggerEventAutoSave();
+    } else if (res.message) {
+      this.chestModal.setNotice(res.message);
+    }
+  }
+
+  private handleDepositAllResourcesToActiveChest(): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const res = depositResourcesFromBagToChest(this.equipmentState, chest);
+    if (res.movedTotal > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      this.chestModal.setNotice(
+        res.message ?? `Guardaste ${res.movedTotal} unidades de recursos en el cofre.`
+      );
+      void this.triggerEventAutoSave();
+    } else {
+      this.chestModal.setNotice(
+        res.message ?? 'No hay recursos ni cosechas pendientes para guardar en el cofre.'
+      );
+    }
+  }
+
+  private handleSortActiveChest(): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const sorted = sortAndCompactChest(chest);
+    this.chestStorages.set(this.activeChestId, sorted);
+    this.chestModal.setNotice('Cofre ordenado y stacks compactados.');
+    this.chestModal.refresh();
+    void this.triggerEventAutoSave();
   }
 
   private stopActiveHarvestLoop(): void {
@@ -1463,6 +1611,12 @@ export class WorldView {
       }
       return;
     }
+    if (this.chestModal.isOpen()) {
+      if (source === 'escape') {
+        this.chestModal.close(true);
+      }
+      return;
+    }
     if (this.gameMenu.handleEscape()) {
       return;
     }
@@ -1492,11 +1646,19 @@ export class WorldView {
 
     const bookToggleKey = resolveBookToggleKey(event);
     if (bookToggleKey === 'tab') {
-      if (this.authRequiredModal.isOpen() || this.connectionHealthModal.isOpen()) {
+      if (
+        this.authRequiredModal.isOpen() ||
+        this.connectionHealthModal.isOpen() ||
+        this.chestModal.isOpen()
+      ) {
         return;
       }
       event.preventDefault();
       this.handleBookOrOverlayToggle('tab');
+      return;
+    }
+
+    if (this.chestModal.isOpen()) {
       return;
     }
 
@@ -1522,11 +1684,6 @@ export class WorldView {
     this.toastEl.textContent = tone === 'warning' ? `⚠ ${message}` : message;
     this.toastEl.classList.toggle('is-warning', tone === 'warning');
     this.toastEl.classList.add('is-visible');
-    this.stopActiveHarvestLoop();
-    if (this.farmTickIntervalId !== undefined) {
-      window.clearInterval(this.farmTickIntervalId);
-      this.farmTickIntervalId = undefined;
-    }
     if (this.toastTimeout !== undefined) {
       window.clearTimeout(this.toastTimeout);
     }

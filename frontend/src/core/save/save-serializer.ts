@@ -87,7 +87,8 @@ export function restoreEquipmentFromSaveInventory(
   const hasBagData =
     (Array.isArray(saved.bagStacks) && saved.bagStacks.length > 0) ||
     saved.bagItemIds.length > 0;
-  if (!hasExplicitEquipped && !hasBagData) {
+  const hasChestData = Boolean(saved.chests && Object.keys(saved.chests).length > 0);
+  if (!hasExplicitEquipped && !hasBagData && !hasChestData) {
     return createStarterEquipmentState();
   }
 

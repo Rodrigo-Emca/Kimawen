@@ -53,6 +53,7 @@ function cloneObjectConfig(cfg: ObjectInteractivityConfig): ObjectInteractivityC
     drops: cfg.drops.map((d) => ({ ...d })),
     ...(cfg.regrowth ? { regrowth: { ...cfg.regrowth } } : {}),
     ...(cfg.farmPlot ? { farmPlot: { ...cfg.farmPlot } } : {}),
+    ...(cfg.storage ? { storage: { ...cfg.storage } } : {}),
   };
 }
 
@@ -273,6 +274,12 @@ export function validateGameplayConfig(doc: GameplayConfigDocument): GameplayVal
           if (!Number.isFinite(drop.chance) || drop.chance < 0 || drop.chance > 1) {
             errors.push(`Probabilidad de drop inválida en "${assetId}" (${drop.itemId}).`);
           }
+        }
+      }
+      if (cfg.mode === 'storage') {
+        const cap = cfg.storage?.capacityItems;
+        if (!Number.isInteger(cap) || (cap ?? 0) < 1) {
+          errors.push(`El almacenamiento "${assetId}" requiere storage.capacityItems >= 1.`);
         }
       }
     }

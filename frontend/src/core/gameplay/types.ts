@@ -3,7 +3,7 @@ import type { CharacterStatKey } from '../characters/types';
 export type GameplayToolKind = 'axe' | 'pickaxe' | 'watering-can' | 'hoe';
 export type RequiredToolKind = 'none' | 'any' | 'axe' | 'pickaxe';
 export type GameplayItemCategory = 'tool' | 'resource' | 'seed' | 'consumable';
-export type ObjectInteractivityMode = 'none' | 'harvestable' | 'farm-plot' | 'inspect';
+export type ObjectInteractivityMode = 'none' | 'harvestable' | 'farm-plot' | 'storage' | 'inspect';
 export type RarityTier = 1 | 2 | 3 | 4 | 5;
 
 export interface ItemToolStats {
@@ -60,6 +60,13 @@ export interface FarmPlotConfig {
   readonly allowSeeds: boolean;
 }
 
+export interface StorageContainerConfig {
+  /** Capacidad total máxima de unidades de ítems guardados en el cofre (ej. 500). */
+  readonly capacityItems: number;
+  /** Título por defecto al abrir el modal del cofre. */
+  readonly defaultLabel?: string;
+}
+
 export interface ObjectRegrowthConfig {
   readonly enabled: boolean;
   /** Segundos reales tras talar hasta que el tocón muestre un brote (ej. 300 s = 5 min). */
@@ -86,6 +93,7 @@ export interface ObjectInteractivityConfig {
   /** Configuración opcional de regeneración (Tocón → Brote → Adulto). */
   readonly regrowth?: ObjectRegrowthConfig;
   readonly farmPlot?: FarmPlotConfig;
+  readonly storage?: StorageContainerConfig;
   readonly inspectText?: string;
 }
 

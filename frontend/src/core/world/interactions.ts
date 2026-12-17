@@ -6,6 +6,8 @@ import {
   type PlayerEquipmentState,
 } from '../characters/equipment';
 import {
+  DEFAULT_CHEST_CAPACITY_ITEMS,
+  countChestTotalItems,
   formatDurationShort,
   formatRarityStars,
   getObjectInteractivityConfig,
@@ -13,7 +15,9 @@ import {
   inspectFarmPlot,
   inspectRegrowingObject,
   makeFarmPlotKey,
+  resolveChestStorageId,
   resolveHarvestTool,
+  type ChestStorageState,
   type FarmPlotRuntimeState,
   type ObjectRuntimeHealth,
   type RegrowingObjectRuntimeState,
@@ -23,6 +27,7 @@ import type { PlacedObject } from '../map-editor';
 export type ObjectActionKind =
   | 'walk-here'
   | 'harvest'
+  | 'open-storage'
   | 'open-submenu'
   | 'plant-seed'
   | 'water-crop'
@@ -72,6 +77,7 @@ export interface ObjectInteractionContext {
   healthMap?: ReadonlyMap<string, ObjectRuntimeHealth>;
   farmPlots?: ReadonlyMap<string, FarmPlotRuntimeState>;
   regrowingNodes?: ReadonlyMap<string, RegrowingObjectRuntimeState>;
+  chests?: ReadonlyMap<string, ChestStorageState>;
   nowMs?: number;
 }
 
@@ -299,6 +305,49 @@ export function buildObjectInteractionMenu(
       subtitle: '🌱 Tierra fértil lista para sembrar',
       icon: config.actionIcon || '🌱',
       actions,
+    };
+  }
+
+  // ── 1b. Cofre / almacenamiento persistente ──────────────────────────────
+  if (config?.mode === 'storage' || asset.id === 'struct-chest-wood-mossy') {
+    const storageId = resolveChestStorageId(object.uid, asset.id);
+    const chestState = context.chests?.get(storageId);
+    const capacity =
+      chestState?.capacityItems ?? config?.storage?.capacityItems ?? DEFAULT_CHEST_CAPACITY_ITEMS;
+    const storedCount = chestState ? countChestTotalItems(chestState) : 0;
+    const chestTitle = chestState?.label || config?.storage?.defaultLabel || asset.name;
+    const subtitle =
+      storedCount > 0
+        ? `🧰 ${storedCount} / ${capacity} ítems guardados`
+        : `🧰 Vacío · Capacidad ${capacity} ítems`;
+
+    return {
+      object,
+      asset,
+      title: chestTitle,
+      subtitle,
+      icon: config?.actionIcon || '🧰',
+      actions: [
+        {
+          id: 'open-storage-chest',
+          label: config?.actionLabel || 'Abrir cofre',
+          tooltip: 'Abrir el cofre junto a tu mochila para guardar o retirar ítems',
+          icon: config?.actionIcon || '🧰',
+          kind: 'open-storage',
+          payload: storageId,
+          primary: true,
+        },
+        walkAction,
+        {
+          id: 'inspect-storage-chest',
+          label: 'Observar',
+          icon: '👁',
+          kind: 'inspect',
+          placeholderMessage:
+            config?.inspectText ||
+            `Un cofre de madera con espacio para hasta ${capacity} ítems.`,
+        },
+      ],
     };
   }
 
