@@ -61,7 +61,7 @@ export class AuthRequiredToSaveModal {
           </p>
         </div>
 
-        <footer class="kimawen-settings-footer kimawen-confirm-actions">
+        <footer class="kimawen-settings-footer world-conn-actions">
           <button
             type="button"
             class="kimawen-settings-btn"
@@ -74,7 +74,7 @@ export class AuthRequiredToSaveModal {
             class="kimawen-settings-btn kimawen-settings-btn-primary"
             data-auth-save-action="open-auth"
           >
-            ✦ Iniciar sesión / Registrarse
+            Iniciar sesión / Registrarse
           </button>
         </footer>
       </div>

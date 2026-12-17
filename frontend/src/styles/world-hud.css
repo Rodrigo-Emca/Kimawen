@@ -215,13 +215,18 @@
 
 /* Modal compacto de Salud de Conexión y Guardado (#018) */
 .world-conn-modal-card {
-  width: min(460px, 94vw);
+  width: min(490px, 94vw);
 }
 
 .world-conn-title {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 9px;
+  line-height: 1.2;
+}
+
+.world-conn-title .world-connection-orb {
+  margin-left: 0;
 }
 
 .world-conn-body {
@@ -230,9 +235,9 @@
   gap: 12px;
 }
 
-.world-conn-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.world-conn-stats-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -240,14 +245,10 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border-radius: 10px;
   background: rgba(20, 14, 18, 0.52);
   border: 1px solid rgba(243, 199, 132, 0.2);
-}
-
-.world-conn-stat-wide {
-  grid-column: 1 / -1;
 }
 
 .world-conn-stat-label {
@@ -260,7 +261,7 @@
 
 .world-conn-stat-value {
   font-family: var(--font-ui);
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   color: var(--parchment);
 }
 
@@ -283,6 +284,30 @@
 .world-conn-guidance.is-offline {
   border-color: rgba(248, 113, 113, 0.45);
   background: rgba(74, 24, 24, 0.45);
+}
+
+.world-conn-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.world-conn-actions .kimawen-settings-btn {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 14px;
+  font-size: 0.86rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+@media (max-width: 440px) {
+  .world-conn-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .world-conn-save-btn-guest-locked {

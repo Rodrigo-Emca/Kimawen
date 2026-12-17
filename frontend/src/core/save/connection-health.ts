@@ -120,7 +120,7 @@ export function computeConnectionHealthSnapshot(params: {
         'Sin cuenta vinculada · Guardado desactivado en navegador/móvil (iniciá sesión o registrate para guardar)',
       autosaveLabel: 'Desactivado · Requiere cuenta para guardar tu progreso',
       guidance:
-        'Estás jugando sin cuenta desde el navegador. No guardamos el progreso en modo invitado: registrate o iniciá sesión con tu cuenta para guardar tu viaje en la nube.',
+        'Estás jugando sin cuenta desde el navegador. Registrate o iniciá sesión con tu cuenta para poder guardar tu viaje.',
       saveVersion: null,
       lastSavedAt: null,
       hasPendingLocalChanges: false,
@@ -157,12 +157,12 @@ export function computeConnectionHealthSnapshot(params: {
     return {
       tone: 'offline',
       platform,
-      statusTitle: 'Sin conexión · Respaldo en navegador',
+      statusTitle: 'Sin Conexión',
       hoverTooltip:
         'Sin conexión · Autoguardado online desactivado (respaldo periódico en el navegador). Guardá manualmente y reconectate.',
       autosaveLabel: 'Online desactivado · Respaldo periódico en el navegador',
       guidance:
-        'Revisá tu conexión a internet. No te preocupes, guardamos tu partida en local en el navegador; presioná «💾 Guardar» para asegurar tus avances, no cierres el navegador e intentá reconectarte.',
+        'Revisá tu conexión a internet. No te preocupes, guardamos de momento tu partida en el navegador; no lo cierres e intentá reconectarte cuanto antes para asegurar el guardado de tu partida.',
       saveVersion,
       lastSavedAt,
       hasPendingLocalChanges: true,
