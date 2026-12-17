@@ -25,6 +25,21 @@ export interface DevInteractionSimulatorOptions {
 
 type SimHarvestPhase = 'adult' | 'stump' | 'sapling' | 'gone';
 
+/** Altura base del personaje en el motor 3D (`player-mesh.ts`: `DEFAULT_CHARACTER_SIZE_TILES`). */
+const PLAYER_SIZE_TILES = 1.56;
+/** Compensación del margen inferior transparente del spritesheet `3×3` del personaje. */
+const PLAYER_GROUND_BASELINE_RATIO = 0.05;
+
+interface StageScaleMetrics {
+  readonly pxPerTile: number;
+  readonly playerPx: number;
+  readonly objectWidthPx: number;
+  readonly objectHeightPx: number;
+  readonly stumpPx: number;
+  readonly objectHeightTiles: number;
+  readonly isFlatTile: boolean;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -307,7 +322,49 @@ export class DevInteractionSimulator {
     this.render();
   }
 
-  private renderObjectSpriteHtml(): string {
+  private computeStageScaleMetrics(): StageScaleMetrics {
+    const span = Math.max(this.asset.footprint.width, this.asset.footprint.height);
+    const isFlatTile = this.asset.renderStyle === 'tile';
+    const rawHeightTiles = isFlatTile
+      ? 0.55
+      : this.asset.renderStyle === 'billboard'
+        ? Math.max((this.asset.heightTiles ?? 1.1) * 0.96, span * 0.95)
+        : Math.max(this.asset.heightTiles ?? 1.0, span * 0.72);
+
+    const objectWidthTiles = isFlatTile
+      ? Math.max(1.15, this.asset.footprint.width * 1.15)
+      : this.asset.renderStyle === 'billboard'
+        ? rawHeightTiles
+        : Math.max(rawHeightTiles, this.asset.footprint.width * 0.95);
+
+    const maxSceneHeightTiles = Math.max(PLAYER_SIZE_TILES, rawHeightTiles, 1.8);
+    // Escala compartida para personaje y objeto (siempre mantiene proporción 1:1 del juego)
+    const pxPerTile = Math.max(40, Math.min(62, Math.floor(204 / maxSceneHeightTiles)));
+
+    const playerPx = Math.round(PLAYER_SIZE_TILES * pxPerTile);
+    const objectHeightPx = isFlatTile
+      ? Math.round(Math.max(0.62, this.asset.footprint.height * 0.62) * pxPerTile)
+      : Math.round(rawHeightTiles * pxPerTile);
+    const objectWidthPx = Math.round(objectWidthTiles * pxPerTile);
+
+    const stumpAsset = getAssetById(this.config.leaveAssetId || 'res-stump');
+    const stumpTiles = stumpAsset
+      ? Math.max((stumpAsset.heightTiles ?? 0.75) * 0.96, stumpAsset.footprint.width * 0.85)
+      : 0.78;
+    const stumpPx = Math.round(stumpTiles * pxPerTile);
+
+    return {
+      pxPerTile,
+      playerPx,
+      objectWidthPx,
+      objectHeightPx,
+      stumpPx,
+      objectHeightTiles: Math.round((this.asset.heightTiles ?? 1) * 100) / 100,
+      isFlatTile,
+    };
+  }
+
+  private renderObjectSpriteHtml(scale: StageScaleMetrics): string {
     if (this.config.mode === 'farm-plot') {
       const plotInfo = this.farmPlot ? inspectFarmPlot(this.farmPlot, this.simNowMs) : null;
       const stageBadge = plotInfo
@@ -318,18 +375,31 @@ export class DevInteractionSimulator {
             : `<span class="dev-sim-crop-badge is-grow">🌱 ${plotInfo.progressPercent}%</span>`
         : '';
 
+      const cropSizePx = !plotInfo
+        ? 0
+        : plotInfo.stage === 'seed'
+          ? Math.round(scale.pxPerTile * 0.34)
+          : plotInfo.stage === 'sprout'
+            ? Math.round(scale.pxPerTile * 0.62)
+            : Math.round(scale.pxPerTile * 0.9);
+
       const stageVisual = !plotInfo
         ? ''
         : plotInfo.stage === 'seed'
-          ? `<div class="dev-sim-crop-layer is-seed" title="Semilla">🌰</div>`
+          ? `<div class="dev-sim-crop-layer is-seed" style="font-size:${cropSizePx}px" title="Semilla">🌰</div>`
           : plotInfo.stage === 'sprout'
-            ? `<div class="dev-sim-crop-layer is-sprout" title="Brote">🌱</div>`
-            : `<div class="dev-sim-crop-layer is-mature" style="--crop-accent:${escapeHtml(plotInfo.profile?.accentColor ?? '#f3c75a')}" title="Fruto maduro">${plotInfo.harvestItem?.icon ?? '🌾'}</div>`;
+            ? `<div class="dev-sim-crop-layer is-sprout" style="font-size:${cropSizePx}px" title="Brote">🌱</div>`
+            : `<div class="dev-sim-crop-layer is-mature" style="font-size:${cropSizePx}px;--crop-accent:${escapeHtml(plotInfo.profile?.accentColor ?? '#f3c75a')}" title="Fruto maduro">${plotInfo.harvestItem?.icon ?? '🌾'}</div>`;
 
       return `
-        <div class="dev-sim-object-wrap">
+        <div class="dev-sim-object-wrap is-flat-plot" style="width:${scale.objectWidthPx}px;height:${scale.objectHeightPx}px">
           ${stageBadge}
-          <img class="dev-sim-object-img" src="${escapeHtml(this.asset.spriteUrl ?? '')}" alt="${escapeHtml(this.asset.name)}" />
+          <img
+            class="dev-sim-object-img is-flat-tile"
+            src="${escapeHtml(this.asset.spriteUrl ?? '')}"
+            alt="${escapeHtml(this.asset.name)}"
+            style="width:${scale.objectWidthPx}px;height:${scale.objectHeightPx}px"
+          />
           ${stageVisual}
         </div>
       `;
@@ -342,26 +412,43 @@ export class DevInteractionSimulator {
     if (this.phase === 'stump' || this.phase === 'sapling') {
       const stumpAsset = getAssetById(this.config.leaveAssetId || 'res-stump');
       const spriteUrl = stumpAsset?.spriteUrl ?? './assets/library/piedras-madera/res-stump.png';
+      const sproutSizePx = Math.round(scale.pxPerTile * 0.65);
       return `
-        <div class="dev-sim-object-wrap ${this.phase === 'sapling' ? 'is-sapling' : ''}">
-          <img class="dev-sim-object-img is-stump" src="${escapeHtml(spriteUrl)}" alt="Tocón talado" />
+        <div class="dev-sim-object-wrap ${this.phase === 'sapling' ? 'is-sapling' : ''}" style="width:${scale.stumpPx}px;height:${scale.stumpPx}px">
+          <span class="dev-sim-ground-shadow" style="width:${Math.round(scale.stumpPx * 0.85)}px"></span>
+          <img
+            class="dev-sim-object-img is-stump"
+            src="${escapeHtml(spriteUrl)}"
+            alt="Tocón talado"
+            style="width:${scale.stumpPx}px;height:${scale.stumpPx}px"
+          />
           ${
             this.phase === 'sapling'
-              ? `<span class="dev-sim-sapling-sprout" title="Este árbol aún está creciendo. Dale tiempo.">🌿</span>`
+              ? `<span class="dev-sim-sapling-sprout" style="font-size:${sproutSizePx}px;bottom:${Math.round(scale.stumpPx * 0.56)}px" title="Este árbol aún está creciendo. Dale tiempo.">🌿</span>`
               : ''
           }
         </div>
       `;
     }
 
+    const shadowWidthPx = Math.round(
+      Math.max(scale.objectWidthPx * 0.62, this.asset.footprint.width * scale.pxPerTile * 0.82)
+    );
     return `
-      <div class="dev-sim-object-wrap">
-        <img class="dev-sim-object-img" src="${escapeHtml(this.asset.spriteUrl ?? '')}" alt="${escapeHtml(this.asset.name)}" />
+      <div class="dev-sim-object-wrap" style="width:${scale.objectWidthPx}px;height:${scale.objectHeightPx}px">
+        <span class="dev-sim-ground-shadow" style="width:${shadowWidthPx}px"></span>
+        <img
+          class="dev-sim-object-img"
+          src="${escapeHtml(this.asset.spriteUrl ?? '')}"
+          alt="${escapeHtml(this.asset.name)}"
+          style="width:${scale.objectWidthPx}px;height:${scale.objectHeightPx}px"
+        />
       </div>
     `;
   }
 
   private render(): void {
+    const scale = this.computeStageScaleMetrics();
     const maxHp = Math.max(1, Math.round(this.config.maxHp || 50));
     const hpPct =
       this.phase === 'adult' ? Math.max(0, Math.min(100, Math.round((this.currentHp / maxHp) * 100))) : 0;
@@ -369,6 +456,14 @@ export class DevInteractionSimulator {
     const tools = this.getCompatibleTools();
     const seeds = this.draft.items.filter((i) => i.category === 'seed' && Boolean(i.cropProfile));
     const rarityLabel = this.config.rarityTier ? formatRarityStars(this.config.rarityTier) : '';
+    const spriteUrl = this.character.spriteSheetUrl ?? this.character.portraitUrl ?? '';
+    const usesSpriteSheet = Boolean(this.character.spriteSheetUrl);
+    const charBaselineShiftPx = Math.round(scale.playerPx * PLAYER_GROUND_BASELINE_RATIO);
+    const charShadowWidthPx = Math.round(scale.pxPerTile * 0.78);
+    // En spritesheet 3×3: fila 1 = perfil derecho mirando al objeto; col 0 reposo, col 1 golpeando
+    const sheetCol = this.isSwinging ? 1 : 0;
+    const sheetBgPosX = `${sheetCol * 50}%`;
+    const sheetBgPosY = '50%';
 
     let controlsHtml = '';
     if (this.config.mode === 'harvestable') {
@@ -464,35 +559,51 @@ export class DevInteractionSimulator {
 
         <div class="dev-sim-stage ${this.isSwinging ? 'is-hitting' : ''}">
           <div class="dev-sim-ground"></div>
+          <span class="dev-sim-scale-tag" title="Proporción real del motor HD-2D en tiles">
+            Escala 1:1 · Personaje ${PLAYER_SIZE_TILES}u · Objeto ${scale.isFlatTile ? `${this.asset.footprint.width}×${this.asset.footprint.height} tile` : `${scale.objectHeightTiles}u`}
+          </span>
 
-          <div class="dev-sim-actor">
-            <img
-              class="dev-sim-char-img"
-              src="${escapeHtml(this.character.portraitUrl ?? '')}"
-              alt="${escapeHtml(this.character.latinName)}"
-              width="68"
-              height="68"
-            />
-            <span class="dev-sim-actor-label">${escapeHtml(this.character.commonName)}</span>
-          </div>
-
-          <div class="dev-sim-target">
-            ${
-              this.config.mode === 'harvestable' && this.phase === 'adult'
-                ? `
-              <div class="dev-sim-hp-bar">
-                <div class="dev-sim-hp-track"><div class="dev-sim-hp-fill" style="width:${hpPct}%"></div></div>
-                <span>${this.currentHp} / ${maxHp} PS</span>
+          <div class="dev-sim-scene-row">
+            <div class="dev-sim-actor">
+              <div class="dev-sim-char-box" style="width:${scale.playerPx}px;height:${scale.playerPx}px">
+                <span class="dev-sim-ground-shadow" style="width:${charShadowWidthPx}px"></span>
+                ${
+                  usesSpriteSheet
+                    ? `<div
+                        class="dev-sim-char-sprite"
+                        role="img"
+                        aria-label="${escapeHtml(this.character.latinName)}"
+                        style="width:${scale.playerPx}px;height:${scale.playerPx}px;margin-bottom:-${charBaselineShiftPx}px;background-image:url('${escapeHtml(spriteUrl)}');background-position:${sheetBgPosX} ${sheetBgPosY}"
+                      ></div>`
+                    : `<img
+                        class="dev-sim-char-img"
+                        src="${escapeHtml(spriteUrl)}"
+                        alt="${escapeHtml(this.character.latinName)}"
+                        style="width:${scale.playerPx}px;height:${scale.playerPx}px"
+                      />`
+                }
               </div>
-            `
-                : ''
-            }
-            ${
-              this.lastFloatText
-                ? `<span class="dev-sim-float-pill">${escapeHtml(this.lastFloatText)}</span>`
-                : ''
-            }
-            ${this.renderObjectSpriteHtml()}
+              <span class="dev-sim-actor-label">${escapeHtml(this.character.commonName)}</span>
+            </div>
+
+            <div class="dev-sim-target">
+              ${
+                this.config.mode === 'harvestable' && this.phase === 'adult'
+                  ? `
+                <div class="dev-sim-hp-bar">
+                  <div class="dev-sim-hp-track"><div class="dev-sim-hp-fill" style="width:${hpPct}%"></div></div>
+                  <span>${this.currentHp} / ${maxHp} PS</span>
+                </div>
+              `
+                  : ''
+              }
+              ${
+                this.lastFloatText
+                  ? `<span class="dev-sim-float-pill">${escapeHtml(this.lastFloatText)}</span>`
+                  : ''
+              }
+              ${this.renderObjectSpriteHtml(scale)}
+            </div>
           </div>
         </div>
 
