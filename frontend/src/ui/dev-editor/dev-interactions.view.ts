@@ -103,6 +103,7 @@ export class DevInteractionsView {
 
   private activeTab: DevInteractionsTab = 'objects';
   private objectCategoryFilter: AssetCategoryId | 'all' = 'all';
+  private onlyInteractiveFilter = false;
   private objectSearch = '';
   private selectedAssetId: string;
   private selectedItemId: string;
@@ -446,11 +447,12 @@ export class DevInteractionsView {
     if (this.activeTab === 'objects') {
       const simHost = this.root.querySelector<HTMLElement>('[data-di-simulator-host]');
       const selectedAsset = getAssetById(this.selectedAssetId) ?? this.propAssets[0];
-      if (simHost && selectedAsset) {
+      const selectedCfg = selectedAsset ? this.getMutableObjectConfig(selectedAsset.id) : null;
+      if (simHost && selectedAsset && selectedCfg && selectedCfg.mode !== 'none') {
         this.simulator = new DevInteractionSimulator({
           host: simHost,
           asset: selectedAsset,
-          config: this.getMutableObjectConfig(selectedAsset.id),
+          config: selectedCfg,
           draft: this.draft,
         });
       }
@@ -463,6 +465,9 @@ export class DevInteractionsView {
       if (this.objectCategoryFilter !== 'all' && asset.category !== this.objectCategoryFilter) {
         return false;
       }
+      if (this.onlyInteractiveFilter && this.getMutableObjectConfig(asset.id).mode === 'none') {
+        return false;
+      }
       if (!q) return true;
       return (
         asset.name.toLowerCase().includes(q) ||
@@ -472,6 +477,7 @@ export class DevInteractionsView {
     });
 
     const catPills = [
+      `<button type="button" class="dev-int-pill is-interactive-toggle ${this.onlyInteractiveFilter ? 'is-active' : ''}" data-di-only-interactive title="Mostrar únicamente objetos con interactividad activa">✦ Solo interactivos</button>`,
       `<button type="button" class="dev-int-pill ${this.objectCategoryFilter === 'all' ? 'is-active' : ''}" data-di-cat="all">Todos</button>`,
       ...ASSET_CATEGORIES.filter((c) => c.id !== 'terrenos').map(
         (cat) => `
@@ -773,7 +779,7 @@ export class DevInteractionsView {
         </label>
       </div>
 
-      <div data-di-simulator-host></div>
+      ${cfg.mode !== 'none' ? '<div data-di-simulator-host></div>' : ''}
     `;
   }
 
@@ -1106,6 +1112,11 @@ export class DevInteractionsView {
       const ref = this.root.querySelector<HTMLInputElement>('[data-di-obj-search]');
       ref?.focus();
       ref?.setSelectionRange(pos, pos);
+    });
+
+    this.root.querySelector('[data-di-only-interactive]')?.addEventListener('click', () => {
+      this.onlyInteractiveFilter = !this.onlyInteractiveFilter;
+      this.render();
     });
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-di-cat]').forEach((btn) => {

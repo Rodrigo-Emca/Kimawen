@@ -193,6 +193,18 @@
   color: #fff6e4;
 }
 
+.dev-int-pill.is-interactive-toggle {
+  border-color: rgba(134, 214, 140, 0.36);
+  color: #c8f2ca;
+}
+
+.dev-int-pill.is-interactive-toggle.is-active {
+  background: rgba(98, 174, 108, 0.28);
+  border-color: #86d68c;
+  color: #ebffec;
+  font-weight: 700;
+}
+
 .dev-int-list {
   flex: 1;
   overflow-y: auto;
