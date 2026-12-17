@@ -12,7 +12,9 @@ export {
   cycleGameMenuSection,
   getGameMenuSectionMeta,
   isBookSpreadSection,
+  resolveBookToggleKey,
   resolveMenuTransition,
+  type BookToggleKeyKind,
   type ComputeGuideProgressInput,
   type GameMenuHubSlot,
   type GameMenuMode,
@@ -28,6 +30,7 @@ export {
   type GuideQuestItem,
   type GuideQuestStatus,
   type GuideQuestStep,
+  type ShortcutKeyLike,
 } from './game-menu';
 export {
   buildObjectInteractionMenu,

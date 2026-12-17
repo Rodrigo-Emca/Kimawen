@@ -116,11 +116,13 @@ Verificar rama activa, estado limpio y últimas ramas/documentos correlativos. V
 2. Validar pruebas automatizadas y build en `frontend/` y `backend/`.
 3. Actualizar documentación incremental (`crear-documentacion`) referenciando `#NNN` y la nueva versión.
 4. Integrar `<NNN>-<tipo>-<slug>` en `develop` mediante merge `--no-ff` (o Pull Request) y probar en entorno `develop` (`DB_SCHEMA=develop`).
+5. **LIMPIEZA OBLIGATORIA DE PREVIEW ENVIRONMENTS RESIDUALES EN AWS:** cada vez que se actualice `develop` (y tras subir `origin/develop`), auditar las ramas de backend de AWS Amplify Gen 3 con `aws amplifygen3 branch list --all --profile Kimawen`. Si existen ramas residuales en el entorno `preview` distintas de **`develop`** (por ejemplo ramas de Nivel 3 `016-*`, `017-*`, `018-*` generadas al pushear), **conservar únicamente `develop` en `preview`** (junto a `production` en `production`): listar las ramas residuales detectadas y, tras confirmación del usuario, eliminarlas con `aws amplifygen3 branch delete --name <rama> --env preview --profile Kimawen`.
 
 ### 5. Promoción `develop` → `main` (Producción / Release)
-1. Aplicar la skill **`gestionar-versiones`** actualizando `package.json` y `CHANGELOG.md`.
+1. Aplicar la skill **`gestionar-versiones`** actualizando `package.json` y `CHANGELOG.md` (si corresponde ajuste de versión/notas).
 2. Integrar `develop` en `main` (`--no-ff` o Pull Request).
 3. Crear el tag anotado `vX.Y.Z` sobre `main`.
+4. **PREGUNTA OBLIGATORIA DE EJECUTABLES PC (`generar-ejecutable-pc`):** en todo pasaje `develop` → `main`, comprobar qué versión tienen actualmente las carpetas locales `frontend/PC-PORTABLE/` (`Kimawen v<actual>/`) y `frontend/PC-INSTALADOR/` (`Kimawen Setup <actual>.exe`), y **preguntar explícitamente al usuario** si desea actualizar el **Ejecutable PC (Instalador) y Portable**, indicando la versión actual y la nueva versión objetivo (ej. *"Actualmente en `v0.3.1` → se actualizaría a `v0.4.0`"*). Si confirma, ejecutar la skill `generar-ejecutable-pc`.
 
 ### 6. Publicación en remoto (`origin`)
 * **No ejecutar `git push` automáticamente** salvo que el usuario lo solicite explícitamente.

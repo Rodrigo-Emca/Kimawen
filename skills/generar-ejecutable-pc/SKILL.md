@@ -26,8 +26,9 @@ Esta skill estandariza el empaquetado del videojuego web (Vite + TypeScript + HT
 
 ## Pasos
 
-0. **Confirmar versión (skill `gestionar-versiones`)**
+0. **Confirmar versión y disparador en pasajes a `main` (skills `gestionar-versiones` y `gestionar-repositorios`)**
    * Verificar `"version"` en `frontend/package.json`: `electron-builder.json` usa automáticamente `${version}` para nombrar `PC-INSTALADOR/Kimawen Setup <version>.exe`. Si corresponde un nuevo release (`patch`/`minor`/`major`), aplicar primero la skill `gestionar-versiones`.
+   * Cada vez que se realice un pasaje **`develop` → `main`**, el asistente debe comprobar qué versión existe actualmente en `frontend/PC-PORTABLE/` y `frontend/PC-INSTALADOR/` y preguntar explícitamente al usuario si desea regenerar ambos binarios (indicando *"versión actual → nueva versión"*).
 
 1. **Validar la lógica antes de empaquetar**
    * Ejecutar `npm test` y confirmar que todas las pruebas unitarias pasan.

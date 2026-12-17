@@ -47,3 +47,19 @@ git push origin develop
 # Subir main y tags tras un release
 git push origin main --follow-tags
 ```
+
+## 6. Limpiar Preview Environments residuales en AWS Amplify Gen 3 (al actualizar `develop`)
+
+```powershell
+# Listar todas las ramas de backend activas (conservar solo `develop` en preview y `production` en production)
+aws amplifygen3 branch list --all --profile Kimawen
+
+# Eliminar una rama residual del entorno preview (solo tras confirmación del usuario)
+aws amplifygen3 branch delete --name <nombre-rama-residual> --env preview --app kimawen --yes --profile Kimawen
+```
+
+## 7. Comprobar versión actual de Ejecutable PC y Portable (al pasar `develop` → `main`)
+
+```powershell
+Get-ChildItem -Path "frontend\PC-PORTABLE", "frontend\PC-INSTALADOR" -ErrorAction SilentlyContinue | Format-Table Name, LastWriteTime -AutoSize
+```

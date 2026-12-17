@@ -31,6 +31,30 @@ export type GameMenuMode = 'hub' | GameMenuSectionId;
 
 export type GameMenuTransitionKind = 'none' | 'turn-forward' | 'turn-backward' | 'fade';
 
+export type BookToggleKeyKind = 'escape' | 'tab' | null;
+
+export interface ShortcutKeyLike {
+  readonly key: string;
+  readonly repeat?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly metaKey?: boolean;
+  readonly altKey?: boolean;
+}
+
+/**
+ * Resuelve si una pulsación corresponde al atajo de abrir/cerrar la Guía del Viajero (`B-009`):
+ * - `Tab`: atajo dedicado 100 % compatible con Pantalla Completa en todos los navegadores.
+ * - `Escape`: atajo clásico (protegido con Keyboard Lock en Pantalla Completa en Chromium/Electron;
+ *   ignora `repeat: true` para que mantener pulsado `Esc` salga de Pantalla Completa sin parpadear).
+ */
+export function resolveBookToggleKey(event: ShortcutKeyLike): BookToggleKeyKind {
+  if (event.repeat) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (event.key === 'Tab') return 'tab';
+  if (event.key === 'Escape') return 'escape';
+  return null;
+}
+
 export function isBookSpreadSection(mode: GameMenuMode): boolean {
   return mode !== 'hub';
 }
