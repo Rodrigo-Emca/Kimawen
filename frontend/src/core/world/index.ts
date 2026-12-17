@@ -40,6 +40,19 @@ export {
   type ObjectInteractionMenu,
 } from './interactions';
 export {
+  RADIAL_ACTION_FILL_ORDER_PAGED,
+  RADIAL_ACTION_FILL_ORDER_SINGLE_PAGE,
+  RADIAL_BACK_SLOT,
+  RADIAL_CLOCK_SLOTS_COUNT,
+  RADIAL_NEXT_SLOT,
+  clockNumberToAngleDeg,
+  computeRadialClockLayout,
+  type RadialClockLayout,
+  type RadialClockSlot,
+  type RadialMenuActionInput,
+  type RadialSlotRole,
+} from './radial-menu';
+export {
   fetchPublishedMapsIndex,
   loadWorldMap,
   sortPublishedMaps,

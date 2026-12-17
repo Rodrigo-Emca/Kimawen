@@ -163,6 +163,7 @@ export class WorldViewport {
     isHoldMoving: boolean;
   } | null = null;
   private hoveredInteractiveUid: string | null = null;
+  private focusedInteractionUid: string | null = null;
   private elapsedSec = 0;
   private paused = false;
   private disposed = false;
@@ -623,6 +624,43 @@ export class WorldViewport {
     return true;
   }
 
+  public setFocusedInteractionObject(uid: string | null): void {
+    this.focusedInteractionUid = uid;
+    if (uid !== null) {
+      this.propsLayer.setHoveredObject(uid, 'select');
+    } else {
+      this.propsLayer.setHoveredObject(this.hoveredInteractiveUid, 'select');
+    }
+  }
+
+  public getObjectScreenFocusPoint(
+    object: PlacedObject
+  ): { clientX: number; clientY: number } | null {
+    const center = this.getObjectWorldCenter(object);
+    const focusY = Math.min(0.95, Math.max(0.15, center.height * 0.36));
+    const projected = this.projectWorldToScreen(center.x, focusY, center.z);
+    if (!projected.visible) return null;
+    const rect = this.container.getBoundingClientRect();
+    return {
+      clientX: rect.left + projected.x,
+      clientY: rect.top + projected.y,
+    };
+  }
+
+  public getPlayerScreenFocusPoint(): { clientX: number; clientY: number } | null {
+    const projected = this.projectWorldToScreen(
+      this.playerState.x,
+      this.playerState.y + 0.72,
+      this.playerState.z
+    );
+    if (!projected.visible) return null;
+    const rect = this.container.getBoundingClientRect();
+    return {
+      clientX: rect.left + projected.x,
+      clientY: rect.top + projected.y,
+    };
+  }
+
   public projectWorldToScreen(
     worldX: number,
     worldY: number,
@@ -797,7 +835,9 @@ export class WorldViewport {
     const nextUid = picked ? picked.uid : null;
     if (nextUid !== this.hoveredInteractiveUid) {
       this.hoveredInteractiveUid = nextUid;
-      this.propsLayer.setHoveredObject(nextUid, 'select');
+      if (this.focusedInteractionUid === null) {
+        this.propsLayer.setHoveredObject(nextUid, 'select');
+      }
     }
     this.renderer.domElement.style.cursor = overPlayer || nextUid ? 'pointer' : '';
     this.playerMesh.setHovered(overPlayer);
@@ -923,7 +963,9 @@ export class WorldViewport {
   private clearHoverHighlight(): void {
     if (this.hoveredInteractiveUid !== null) {
       this.hoveredInteractiveUid = null;
-      this.propsLayer.setHoveredObject(null);
+      if (this.focusedInteractionUid === null) {
+        this.propsLayer.setHoveredObject(null);
+      }
       if (this.renderer.domElement.style.cursor === 'pointer') {
         this.renderer.domElement.style.cursor = '';
       }

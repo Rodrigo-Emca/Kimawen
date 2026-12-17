@@ -61,6 +61,7 @@ import { AuthRequiredToSaveModal } from './auth-required-save-modal';
 import { ConnectionHealthModal } from './connection-health-modal';
 import { GameMenuView } from './game-menu.view';
 import { PlayerProfileDrawer } from './player-profile-drawer';
+import { RadialContextMenu } from './radial-context-menu';
 
 const HYBRID_AUTOSAVE_INTERVAL_MS = 180_000; // 3 minutos (solo si hubo cambios)
 
@@ -128,7 +129,7 @@ export class WorldView {
   private readonly mapNameEl: HTMLElement;
   private readonly connectionOrbEl: HTMLButtonElement;
   private readonly toastEl: HTMLElement;
-  private readonly contextMenuEl: HTMLElement;
+  private readonly radialMenu: RadialContextMenu;
   private readonly floatingFeedbackLayerEl: HTMLElement;
 
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
@@ -245,7 +246,8 @@ export class WorldView {
     this.mapNameEl = this.requireElement<HTMLElement>('[data-world-map-name]');
     this.connectionOrbEl = this.requireElement<HTMLButtonElement>('[data-world-connection-orb]');
     this.toastEl = this.requireElement<HTMLElement>('[data-world-toast]');
-    this.contextMenuEl = this.requireElement<HTMLElement>('[data-world-context-menu]');
+    const radialHostEl = this.requireElement<HTMLElement>('[data-world-radial-menu]');
+    this.radialMenu = new RadialContextMenu(radialHostEl, this.root);
     this.floatingFeedbackLayerEl = this.requireElement<HTMLElement>('[data-world-floating-layer]');
 
     const profileHostEl = this.requireElement<HTMLElement>('[data-world-profile-host]');
@@ -554,10 +556,8 @@ export class WorldView {
         <div class="world-floating-layer" data-world-floating-layer aria-hidden="true"></div>
 
         <div
-          class="world-context-menu hidden"
-          data-world-context-menu
-          role="menu"
-          aria-label="Acciones"
+          class="world-radial-host hidden"
+          data-world-radial-menu
         ></div>
 
         <div class="world-profile-host hidden" data-world-profile-host></div>
@@ -584,24 +584,6 @@ export class WorldView {
   private bindHudEvents(): void {
     this.root.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
-
-      const playerActionBtn = target?.closest<HTMLButtonElement>('[data-player-action-id]');
-      if (playerActionBtn) {
-        const playerAction = playerActionBtn.dataset.playerActionId;
-        if (playerAction) {
-          this.handlePlayerActionClick(playerAction);
-        }
-        return;
-      }
-
-      const interactionBtn = target?.closest<HTMLButtonElement>('[data-object-action-id]');
-      if (interactionBtn) {
-        const actionId = interactionBtn.dataset.objectActionId;
-        if (actionId) {
-          this.handleObjectActionClick(actionId);
-        }
-        return;
-      }
 
       const btn = target?.closest<HTMLButtonElement>('[data-world-action]');
       if (!btn) return;
@@ -977,48 +959,28 @@ export class WorldView {
 
   private showPlayerContextMenu(event: { clientX: number; clientY: number }): void {
     this.activeInteractionMenu = null;
+    this.viewport.setFocusedInteractionObject(null);
     const title = this.characterProfile.name;
+    const anchor = this.viewport.getPlayerScreenFocusPoint() ?? event;
 
-    const playerActions: ReadonlyArray<{
-      id: string;
-      icon: string;
-      label: string;
-      primary?: boolean;
-    }> = [
-      { id: 'open-profile', icon: '✦', label: 'Mi Perfil (rápido)', primary: true },
-      { id: 'open-bag', icon: '🎒', label: 'Abrir Bolsa' },
-      { id: 'open-activities', icon: '📊', label: 'Actividades y Bonus' },
-      { id: 'open-guide', icon: '📖', label: 'Abrir Guía del Viajero' },
-      { id: 'emote-whistle', icon: '♪', label: 'Silbar melodía' },
-      { id: 'emote-play', icon: '✿', label: 'Jugar / Distraerse' },
-      { id: 'emote-sleep', icon: '💤', label: 'Dormitar' },
-    ];
-
-    const actionsHtml = playerActions
-      .map(
-        (action) => `
-          <button
-            type="button"
-            class="world-context-item${action.primary ? ' is-primary' : ''}"
-            data-player-action-id="${action.id}"
-            role="menuitem"
-          >
-            <span class="world-context-item-icon" aria-hidden="true">${action.icon}</span>
-            <span>${escapeHtml(action.label)}</span>
-          </button>
-        `
-      )
-      .join('');
-
-    this.contextMenuEl.innerHTML = `
-      <div class="world-context-header">
-        <span aria-hidden="true">🐾</span>
-        <span class="world-context-title">${escapeHtml(title)}</span>
-      </div>
-      <div class="world-context-list">${actionsHtml}</div>
-    `;
-
-    this.positionAndShowContextMenu(event.clientX, event.clientY);
+    this.radialMenu.open({
+      title,
+      icon: '🐾',
+      subtitle: `${this.characterProfile.latinSpeciesName} · Acciones del viajero`,
+      actions: [
+        { id: 'open-profile', icon: '✦', label: 'Mi Perfil', primary: true, tooltip: 'Mi Perfil (rápido)' },
+        { id: 'open-bag', icon: '🎒', label: 'Bolsa', tooltip: 'Abrir Bolsa' },
+        { id: 'open-guide', icon: '📖', label: 'Guía', tooltip: 'Abrir Guía del Viajero' },
+        { id: 'open-activities', icon: '📊', label: 'Bonus', tooltip: 'Actividades y Bonus' },
+        { id: 'emote-whistle', icon: '♪', label: 'Silbar', tooltip: 'Silbar melodía' },
+        { id: 'emote-play', icon: '✿', label: 'Jugar', tooltip: 'Jugar / Distraerse' },
+        { id: 'emote-sleep', icon: '💤', label: 'Dormitar', tooltip: 'Dormitar' },
+      ],
+      anchorClientX: anchor.clientX,
+      anchorClientY: anchor.clientY,
+      onSelectAction: (actionId) => this.handlePlayerActionClick(actionId),
+      onClose: () => this.hideInteractionMenu(),
+    });
   }
 
   private handlePlayerActionClick(actionId: string): void {
@@ -1046,69 +1008,38 @@ export class WorldView {
     }
   }
 
-  private positionAndShowContextMenu(clientX: number, clientY: number): void {
-    this.contextMenuEl.classList.remove('hidden');
-
-    const stageRect = this.root.getBoundingClientRect();
-    const menuWidth = this.contextMenuEl.offsetWidth || 210;
-    const menuHeight = this.contextMenuEl.offsetHeight || 150;
-    const margin = 12;
-
-    let left = clientX - stageRect.left + 12;
-    let top = clientY - stageRect.top - 12;
-
-    if (left + menuWidth + margin > stageRect.width) {
-      left = Math.max(margin, clientX - stageRect.left - menuWidth - 12);
-    }
-    if (top + menuHeight + margin > stageRect.height) {
-      top = Math.max(margin, stageRect.height - menuHeight - margin);
-    }
-    top = Math.max(margin, top);
-
-    this.contextMenuEl.style.left = `${Math.round(left)}px`;
-    this.contextMenuEl.style.top = `${Math.round(top)}px`;
-  }
-
   private showInteractionMenu(event: WorldObjectInteractEvent): void {
     this.activeInteractionMenu = event.menu;
-    const actionsHtml = event.menu.actions
-      .map(
-        (action) => `
-          <button
-            type="button"
-            class="world-context-item${action.primary || action.kind === 'walk-here' && !event.menu.actions.some((a) => a.primary) ? ' is-primary' : ''}${action.disabled ? ' is-disabled' : ''}"
-            data-object-action-id="${escapeHtml(action.id)}"
-            role="menuitem"
-            ${action.disabled ? 'aria-disabled="true"' : ''}
-          >
-            <span class="world-context-item-icon" aria-hidden="true">${escapeHtml(action.icon)}</span>
-            <span>${escapeHtml(action.label)}</span>
-          </button>
-        `
-      )
-      .join('');
+    this.viewport.setFocusedInteractionObject(event.menu.object.uid);
+    const anchor = this.viewport.getObjectScreenFocusPoint(event.menu.object) ?? {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+    const hasPrimary = event.menu.actions.some((a) => a.primary);
 
-    const subtitleHtml = event.menu.subtitle
-      ? `<div class="world-context-subtitle">${escapeHtml(event.menu.subtitle)}</div>`
-      : '';
-
-    this.contextMenuEl.innerHTML = `
-      <div class="world-context-header">
-        <span aria-hidden="true">${escapeHtml(event.menu.icon)}</span>
-        <span class="world-context-title">${escapeHtml(event.menu.title)}</span>
-      </div>
-      ${subtitleHtml}
-      <div class="world-context-list">${actionsHtml}</div>
-    `;
-
-    this.positionAndShowContextMenu(event.clientX, event.clientY);
+    this.radialMenu.open({
+      title: event.menu.title,
+      icon: event.menu.icon,
+      subtitle: event.menu.subtitle,
+      actions: event.menu.actions.map((action) => ({
+        id: action.id,
+        label: action.label,
+        icon: action.icon,
+        primary: action.primary || (!hasPrimary && action.kind === 'walk-here'),
+        disabled: action.disabled,
+        tooltip: action.label,
+      })),
+      anchorClientX: anchor.clientX,
+      anchorClientY: anchor.clientY,
+      onSelectAction: (actionId) => this.handleObjectActionClick(actionId),
+      onClose: () => this.hideInteractionMenu(),
+    });
   }
 
   private hideInteractionMenu(): void {
-    if (!this.activeInteractionMenu && this.contextMenuEl.classList.contains('hidden')) return;
     this.activeInteractionMenu = null;
-    this.contextMenuEl.classList.add('hidden');
-    this.contextMenuEl.innerHTML = '';
+    this.radialMenu.close(false);
+    this.viewport.setFocusedInteractionObject(null);
   }
 
   private handleObjectActionClick(actionId: string): void {
@@ -1498,7 +1429,7 @@ export class WorldView {
     if (this.gameMenu.handleEscape()) {
       return;
     }
-    if (!this.contextMenuEl.classList.contains('hidden')) {
+    if (this.radialMenu.isOpen()) {
       this.hideInteractionMenu();
       return;
     }

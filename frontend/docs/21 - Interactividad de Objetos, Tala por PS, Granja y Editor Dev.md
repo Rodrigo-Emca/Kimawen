@@ -24,15 +24,15 @@ Se implementó el primer ciclo completo de jugabilidad interactiva en el valle H
   - Soporte de stacks apilables (`qty`, `stackable`, `maxStack`), `addItemToBag()`, `consumeItemFromBag()`, `countItemInBag()`, `getSeedsInBag()` y bolsa inicial ampliada a `18` huecos con hacha básica, pico, regadera y kit inicial de semillas.
   - Persistencia compatible hacia atrás en `KimawenSavePayloadV1` (`inventory.bagStacks` + `homestead.removedObjectIds`, `homestead.placedObjects` y `homestead.crops`).
   - Badges de cantidad (`×N`) y metadatos de herramientas/semillas en `PlayerProfileDrawer` y `GameMenuView` (Inventario).
-- **Escena HD-2D y HUD (`src/core/world/interactions.ts`, `src/scenes/world/`, `src/ui/world/world.view.ts`):**
-  - Menús contextuales vivos con PS actuales/restantes, golpes estimados, selector de semillas de la bolsa y estado de riego/crecimiento.
-  - `FarmCropsRenderLayer`: renderizado 3D de humedad, semilla, brote, fruto con color de acento e insignias flotantes (`💧` / fruto listo).
-  - Feedback in-game: caminata automática al objeto (`walkToObjectAndRun`), bucle rítmico por `hitsPerSecond`, sacudida del árbol/roca, partículas, barra de vida `PS` y textos flotantes (`-10 PS`, `+3 🪵 Tronco de Madera`, `💧 Regado`).
+- **Escena HD-2D, Menú Radial y HUD (`src/core/world/interactions.ts`, `src/core/world/radial-menu.ts`, `src/scenes/world/`, `src/ui/world/`):**
+  - **Menú radial tipo reloj de 12 casilleros (`RadialContextMenu`):** reemplaza el desplegable clásico por un anillo translúcido de 12 sectores centrado sobre el objeto o personaje clickeado (con foco dorado 3D bloqueado en `WorldViewport.setFocusedInteractionObject`), reservando el **casillero 8** para **Volver** (cerrar/deseleccionar en pág. 1) o **Anterior** (en págs. > 1) y el **casillero 4** para **Siguiente** cuando se superan las 11 acciones disponibles.
+  - **Reloj unificado `WorldClock` y hitbox compacta (`B-010`, `B-011`):** cultivos (`FarmCropsRenderLayer`) y rebrotes de árboles (`TreeRegrowthRenderLayer`) se sincronizan automáticamente desde el bucle de render (`WorldViewport.onWorldClockTick` cada `~250 ms` reales, sin bloquearse en pausa ni pérdida de foco), y la zona clicable del personaje se redujo a un óvalo central cabeza-torso para no tapar parcelas vecinas.
+  - Feedback in-game: caminata automática al objeto (`walkToObjectAndRun`), bucle rítmico por `hitsPerSecond`, sacudida del árbol/roca, partículas y textos flotantes (`+3 🪵 Madera Común`, `💧 Regado`, sin exponer números de PS in-game).
 - **Modo Desarrollador (Solo `DEV`):**
   - `scripts/vite-dev-interactions-plugin.mjs` montado en `vite.tunnel.config.mjs` (`GET/PUT /__dev/interactions`).
   - `DevInteractionsRepository`, `DevInteractionsView`, `styles/dev-interactions.css` e integración en `DevHubModel`, `DevLauncherView` y `src/main.ts` (excluido completamente de `dist/`).
 
 ## Verificación
 
-- `npm --prefix frontend test`: **177 / 177 tests aprobados** (`25 / 25` archivos, incluyendo `tests/gameplay-interactions.test.ts` y `tests/dev-hub.test.ts`).
-- `npm --prefix frontend run build`: compilación limpia sin errores (`3.39s`, `0` chunks dev en `dist/`).
+- `npm --prefix frontend test`: **183 / 183 tests aprobados** (`26 / 26` archivos, incluyendo `tests/gameplay-interactions.test.ts`, `tests/radial-menu.test.ts` y `tests/dev-hub.test.ts`).
+- `npm --prefix frontend run build`: compilación limpia sin errores (`4.13s`, `0` chunks dev en `dist/`).
