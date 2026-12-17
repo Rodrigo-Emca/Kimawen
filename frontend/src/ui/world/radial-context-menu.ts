@@ -4,12 +4,12 @@ import {
   type RadialMenuActionInput,
 } from '../../core/world';
 
-const WHEEL_SIZE = 340;
-const CENTER = WHEEL_SIZE / 2; // 170
-const R_INNER = 64;
-const R_OUTER = 156;
-const R_LABEL = 112;
-const SECTOR_GAP_DEG = 2.4;
+const WHEEL_SIZE = 420;
+const CENTER = WHEEL_SIZE / 2; // 210
+const R_INNER = 76;
+const R_OUTER = 198;
+const R_LABEL = 139;
+const SECTOR_GAP_DEG = 2.0;
 
 export interface RadialContextMenuOpenOptions {
   readonly title: string;
@@ -21,6 +21,14 @@ export interface RadialContextMenuOpenOptions {
   readonly anchorClientY: number;
   readonly onSelectAction: (actionId: string) => void;
   readonly onClose: () => void;
+}
+
+interface RadialMenuLevelState {
+  readonly title: string;
+  readonly icon: string;
+  readonly subtitle?: string;
+  readonly actions: readonly RadialMenuActionInput[];
+  page: number;
 }
 
 function escapeHtml(text: string): string {
@@ -65,28 +73,28 @@ function buildAnnularSectorPath(
   ].join(' ');
 }
 
-function compactRadialLabel(label: string): string {
+function formatRadialLabel(label: string): string {
   const cleaned = label
     .replace(/^Plantar\s+Semillas\s+de\s+/i, '')
-    .replace(/^Plantar\s+/i, '')
-    .replace(/^Cosechar\s+/i, 'Cosechar ')
+    .replace(/^Semillas\s+de\s+/i, '')
     .trim();
-  if (cleaned.length <= 14) return cleaned;
-  return `${cleaned.slice(0, 12).trimEnd()}…`;
+  if (cleaned.length <= 24) return cleaned;
+  return `${cleaned.slice(0, 22).trimEnd()}…`;
 }
 
 /**
  * Menú radial translúcido tipo reloj de 12 casilleros (estilo Los Sims / Fortnite):
  * - El centro queda abierto sobre el objeto enfocado.
  * - Alrededor se dibujan los 12 casilleros del reloj (1..12).
- * - Casillero 8: «Volver» (cerrar/deseleccionar) en página 1 o «Anterior» en páginas > 1.
+ * - Casillero 8: «Volver» (al menú padre si es submenú, o cerrar/deseleccionar) en pág. 1, o «Anterior» en págs. > 1.
  * - Casillero 4: «Siguiente» cuando existen más opciones que casilleros disponibles.
+ * - Soporta submenús anidados (ej. Parcela -> Sembrar -> Semillas de la bolsa) sin soltar el foco 3D.
  */
 export class RadialContextMenu {
   private readonly host: HTMLElement;
   private readonly stageRoot: HTMLElement;
   private currentOptions: RadialContextMenuOpenOptions | null = null;
-  private currentPage = 0;
+  private levelStack: RadialMenuLevelState[] = [];
 
   constructor(host: HTMLElement, stageRoot: HTMLElement) {
     this.host = host;
@@ -99,14 +107,22 @@ export class RadialContextMenu {
 
   public open(options: RadialContextMenuOpenOptions): void {
     this.currentOptions = options;
-    this.currentPage = 0;
+    this.levelStack = [
+      {
+        title: options.title,
+        icon: options.icon,
+        subtitle: options.subtitle,
+        actions: options.actions,
+        page: 0,
+      },
+    ];
     this.render();
   }
 
   public close(notify = false): void {
     const prev = this.currentOptions;
     this.currentOptions = null;
-    this.currentPage = 0;
+    this.levelStack = [];
     this.host.classList.add('hidden');
     this.host.innerHTML = '';
     if (notify && prev) {
@@ -116,9 +132,11 @@ export class RadialContextMenu {
 
   private render(): void {
     const opts = this.currentOptions;
-    if (!opts) return;
+    const level = this.levelStack[this.levelStack.length - 1];
+    if (!opts || !level) return;
 
-    const layout = computeRadialClockLayout(opts.actions, this.currentPage);
+    const hasParentMenu = this.levelStack.length > 1;
+    const layout = computeRadialClockLayout(level.actions, level.page, hasParentMenu);
     const halfGap = SECTOR_GAP_DEG / 2;
 
     const sectorsSvg = layout.slots
@@ -134,15 +152,15 @@ export class RadialContextMenu {
       ? `<span class="world-radial-page-pill">Pág. ${layout.page + 1}/${layout.totalPages}</span>`
       : '';
 
-    const defaultSubtext = opts.subtitle ?? 'Elegí una acción alrededor del objeto';
+    const defaultSubtext = level.subtitle ?? 'Elegí una acción alrededor del objeto';
 
     this.host.classList.remove('hidden');
     this.host.innerHTML = `
-      <div class="world-radial-wrap" role="menu" aria-label="${escapeHtml(opts.title)}">
+      <div class="world-radial-wrap" role="menu" aria-label="${escapeHtml(level.title)}">
         <div class="world-radial-header">
           <div class="world-radial-header-top">
-            <span class="world-radial-header-icon" aria-hidden="true">${escapeHtml(opts.icon)}</span>
-            <strong class="world-radial-header-title">${escapeHtml(opts.title)}</strong>
+            <span class="world-radial-header-icon" aria-hidden="true">${escapeHtml(level.icon)}</span>
+            <strong class="world-radial-header-title">${escapeHtml(level.title)}</strong>
             ${pagePillHtml}
           </div>
           <div class="world-radial-header-sub" data-radial-subtext>${escapeHtml(defaultSubtext)}</div>
@@ -160,7 +178,7 @@ export class RadialContextMenu {
               class="world-radial-focus-ring"
               cx="${CENTER}"
               cy="${CENTER}"
-              r="${R_INNER - 6}"
+              r="${R_INNER - 7}"
             />
             ${sectorsSvg}
           </svg>
@@ -212,10 +230,14 @@ export class RadialContextMenu {
 
   private renderSlotLabel(slot: RadialClockSlot): string {
     const pos = polarToCartesian(CENTER, CENTER, R_LABEL, slot.midAngleDeg);
-    const shortLabel = compactRadialLabel(slot.label ?? '');
+    const shortLabel = formatRadialLabel(slot.label ?? '');
     const classes = ['world-radial-slot-label', `is-${slot.role}`];
     if (slot.primary) classes.push('is-primary');
     if (slot.disabled) classes.push('is-disabled');
+
+    const badgeHtml = slot.badge
+      ? `<span class="world-radial-slot-badge">${escapeHtml(slot.badge)}</span>`
+      : '';
 
     return `
       <div
@@ -225,16 +247,27 @@ export class RadialContextMenu {
       >
         <span class="world-radial-slot-icon">${escapeHtml(slot.icon ?? '')}</span>
         <span class="world-radial-slot-text">${escapeHtml(shortLabel)}</span>
+        ${badgeHtml}
       </div>
     `;
   }
 
   private positionCentered(anchorClientX: number, anchorClientY: number): void {
     const stageRect = this.stageRoot.getBoundingClientRect();
-    const radius = WHEEL_SIZE / 2;
-    const marginX = radius + 14;
-    const marginTop = radius + 76; // Espacio para el encabezado sobre el círculo
-    const marginBottom = radius + 16;
+    const wrapEl = this.host.querySelector<HTMLElement>('.world-radial-wrap');
+
+    // En ventanas angostas o móviles verticales, escalar proporcionalmente sin deformar el círculo
+    const availableW = Math.max(220, stageRect.width - 28);
+    const availableH = Math.max(240, stageRect.height - 96);
+    const scale = Math.min(1, availableW / WHEEL_SIZE, availableH / WHEEL_SIZE);
+    if (wrapEl) {
+      wrapEl.style.transform = scale < 0.999 ? `scale(${scale.toFixed(3)})` : '';
+    }
+
+    const halfVisual = (WHEEL_SIZE * scale) / 2;
+    const marginX = halfVisual + 12;
+    const marginTop = halfVisual + 82; // Espacio para el encabezado sobre el círculo
+    const marginBottom = halfVisual + 14;
 
     const rawCenterX = anchorClientX - stageRect.left;
     const rawCenterY = anchorClientY - stageRect.top;
@@ -252,6 +285,11 @@ export class RadialContextMenu {
     this.host.querySelectorAll<SVGPathElement>('[data-radial-role]').forEach((sector) => {
       const hoverText = sector.dataset.radialHover || defaultSubtext;
 
+      // Evita que el clic de mouse aplique `:focus` nativo sobre el `<path>` SVG y dibuje un rectángulo
+      sector.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+      });
+
       sector.addEventListener('pointerenter', () => {
         if (subtextEl) subtextEl.textContent = hoverText;
       });
@@ -261,28 +299,49 @@ export class RadialContextMenu {
 
       const activate = (): void => {
         const opts = this.currentOptions;
-        if (!opts) return;
+        const activeLevel = this.levelStack[this.levelStack.length - 1];
+        if (!opts || !activeLevel) return;
+
         const role = sector.dataset.radialRole;
         if (role === 'back') {
-          this.close(true);
+          if (this.levelStack.length > 1) {
+            this.levelStack.pop();
+            this.render();
+          } else {
+            this.close(true);
+          }
           return;
         }
         if (role === 'prev') {
-          this.currentPage = Math.max(0, this.currentPage - 1);
+          activeLevel.page = Math.max(0, activeLevel.page - 1);
           this.render();
           return;
         }
         if (role === 'next') {
-          this.currentPage += 1;
+          activeLevel.page += 1;
           this.render();
           return;
         }
+
         const actionId = sector.dataset.radialActionId;
-        if (actionId) {
-          const cb = opts.onSelectAction;
-          this.close(false);
-          cb(actionId);
+        if (!actionId) return;
+
+        const chosen = activeLevel.actions.find((a) => a.id === actionId);
+        if (chosen?.submenu && !chosen.disabled) {
+          this.levelStack.push({
+            title: chosen.submenu.title,
+            icon: chosen.submenu.icon,
+            subtitle: chosen.submenu.subtitle,
+            actions: chosen.submenu.actions,
+            page: 0,
+          });
+          this.render();
+          return;
         }
+
+        const cb = opts.onSelectAction;
+        this.close(false);
+        cb(actionId);
       };
 
       sector.addEventListener('click', (event) => {

@@ -18,13 +18,22 @@ export const RADIAL_ACTION_FILL_ORDER_SINGLE_PAGE: readonly number[] = [
   RADIAL_NEXT_SLOT,
 ];
 
+export interface RadialMenuSubmenuInput {
+  readonly title: string;
+  readonly icon: string;
+  readonly subtitle?: string;
+  readonly actions: readonly RadialMenuActionInput[];
+}
+
 export interface RadialMenuActionInput {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
+  readonly badge?: string;
   readonly primary?: boolean;
   readonly disabled?: boolean;
   readonly tooltip?: string;
+  readonly submenu?: RadialMenuSubmenuInput;
 }
 
 export type RadialSlotRole = 'action' | 'back' | 'prev' | 'next' | 'empty';
@@ -39,9 +48,11 @@ export interface RadialClockSlot {
   readonly role: RadialSlotRole;
   readonly label?: string;
   readonly icon?: string;
+  readonly badge?: string;
   readonly actionId?: string;
   readonly primary?: boolean;
   readonly disabled?: boolean;
+  readonly hasSubmenu?: boolean;
   readonly tooltip?: string;
 }
 
@@ -69,7 +80,8 @@ export function clockNumberToAngleDeg(clockNumber: number): number {
  */
 export function computeRadialClockLayout(
   actions: readonly RadialMenuActionInput[],
-  requestedPage = 0
+  requestedPage = 0,
+  hasParentMenu = false
 ): RadialClockLayout {
   const maxSinglePage = RADIAL_ACTION_FILL_ORDER_SINGLE_PAGE.length; // 11
   const perPageWhenPaged = RADIAL_ACTION_FILL_ORDER_PAGED.length; // 10
@@ -90,20 +102,22 @@ export function computeRadialClockLayout(
       role: RadialSlotRole;
       label: string;
       icon: string;
+      badge?: string;
       actionId?: string;
       primary?: boolean;
       disabled?: boolean;
+      hasSubmenu?: boolean;
       tooltip?: string;
     }
   >();
 
-  // Casillero 8: Volver (en pág. 1) o Anterior (en páginas siguientes)
+  // Casillero 8: Volver (en pág. 1: al menú padre si es submenú, o cerrar/deseleccionar) o Anterior (en págs. > 1)
   if (page === 0) {
     assignedByClock.set(RADIAL_BACK_SLOT, {
       role: 'back',
       label: 'Volver',
-      icon: '✕',
-      tooltip: 'Cerrar y deseleccionar (Esc)',
+      icon: hasParentMenu ? '↩' : '✕',
+      tooltip: hasParentMenu ? 'Volver al menú anterior' : 'Cerrar y deseleccionar (Esc)',
     });
   } else {
     assignedByClock.set(RADIAL_BACK_SLOT, {
@@ -132,9 +146,11 @@ export function computeRadialClockLayout(
       role: 'action',
       label: action.label,
       icon: action.icon,
+      badge: action.badge,
       actionId: action.id,
       primary: action.primary,
       disabled: action.disabled,
+      hasSubmenu: Boolean(action.submenu),
       tooltip: action.tooltip ?? action.label,
     });
   }
@@ -153,9 +169,11 @@ export function computeRadialClockLayout(
         ? {
             label: assigned.label,
             icon: assigned.icon,
+            badge: assigned.badge,
             actionId: assigned.actionId,
             primary: assigned.primary,
             disabled: assigned.disabled,
+            hasSubmenu: assigned.hasSubmenu,
             tooltip: assigned.tooltip,
           }
         : {}),

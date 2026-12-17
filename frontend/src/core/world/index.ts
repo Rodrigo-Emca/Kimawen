@@ -38,6 +38,7 @@ export {
   type ObjectActionKind,
   type ObjectInteractionAction,
   type ObjectInteractionMenu,
+  type ObjectInteractionSubmenu,
 } from './interactions';
 export {
   RADIAL_ACTION_FILL_ORDER_PAGED,
@@ -50,6 +51,7 @@ export {
   type RadialClockLayout,
   type RadialClockSlot,
   type RadialMenuActionInput,
+  type RadialMenuSubmenuInput,
   type RadialSlotRole,
 } from './radial-menu';
 export {

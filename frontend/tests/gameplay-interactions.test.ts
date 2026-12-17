@@ -323,7 +323,11 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
       footprint: { ...soilAsset.footprint },
     };
     const emptyPlotMenu = buildObjectInteractionMenu(soilAsset, soilObj, { equipment: starter });
-    expect(emptyPlotMenu.actions.some((a) => a.kind === 'plant-seed')).toBe(true);
+    const plantMenuAction = emptyPlotMenu.actions.find((a) => a.kind === 'open-submenu');
+    expect(plantMenuAction).toBeDefined();
+    expect(plantMenuAction?.label).toBe('Sembrar');
+    expect(plantMenuAction?.submenu?.actions.some((a) => a.kind === 'plant-seed')).toBe(true);
+    expect(plantMenuAction?.submenu?.actions[0].badge).toMatch(/^×\d+$/);
 
     const farmPlots = new Map([
       [makeFarmPlotKey(8, 8), createPlantedFarmPlot(8, 8, 'seed-golden-wheat', t0)],

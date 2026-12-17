@@ -111,4 +111,21 @@ describe('Menú radial tipo reloj de 12 casilleros', () => {
     expect(computeRadialClockLayout(actions, -5).page).toBe(0);
     expect(computeRadialClockLayout(actions, 99).page).toBe(1);
   });
+
+  it('cambia el icono y tooltip del casillero 8 en submenús para volver al nivel anterior y conserva badges', () => {
+    const seedActions: RadialMenuActionInput[] = [
+      { id: 'plant-seed:wheat', label: 'Trigo Dorado', icon: '🌾', badge: '×4', primary: true },
+      { id: 'plant-seed:carrot', label: 'Zanahoria Dulce', icon: '🥕', badge: '×4' },
+    ];
+    const submenuLayout = computeRadialClockLayout(seedActions, 0, true);
+    const slot8 = getSlot(submenuLayout, RADIAL_BACK_SLOT);
+    expect(slot8.role).toBe('back');
+    expect(slot8.label).toBe('Volver');
+    expect(slot8.icon).toBe('↩');
+    expect(slot8.tooltip).toContain('anterior');
+
+    const slot12 = getSlot(submenuLayout, 12);
+    expect(slot12.badge).toBe('×4');
+    expect(slot12.label).toBe('Trigo Dorado');
+  });
 });

@@ -53,6 +53,7 @@ import {
   type ActiveIdleEmoteKind,
   type ObjectInteractionMenu,
   type PublishedMapEntry,
+  type RadialMenuActionInput,
   type WorldMapLoadResult,
 } from '../../core/world';
 import { TouchJoystickController } from '../../platform/touch-joystick';
@@ -1008,6 +1009,49 @@ export class WorldView {
     }
   }
 
+  private toRadialActionInput(
+    action: ObjectInteractionMenu['actions'][number],
+    hasPrimary: boolean
+  ): RadialMenuActionInput {
+    const submenu = action.submenu;
+    const subHasPrimary = submenu ? submenu.actions.some((a) => a.primary) : false;
+    return {
+      id: action.id,
+      label: action.label,
+      icon: action.icon,
+      badge: action.badge,
+      primary: action.primary || (!hasPrimary && action.kind === 'walk-here'),
+      disabled: action.disabled,
+      tooltip: action.tooltip ?? action.label,
+      ...(submenu
+        ? {
+            submenu: {
+              title: submenu.title,
+              icon: submenu.icon,
+              subtitle: submenu.subtitle,
+              actions: submenu.actions.map((subAction) =>
+                this.toRadialActionInput(subAction, subHasPrimary)
+              ),
+            },
+          }
+        : {}),
+    };
+  }
+
+  private findInteractionActionById(
+    actions: readonly ObjectInteractionMenu['actions'][number][],
+    actionId: string
+  ): ObjectInteractionMenu['actions'][number] | null {
+    for (const action of actions) {
+      if (action.id === actionId) return action;
+      if (action.submenu) {
+        const nested = this.findInteractionActionById(action.submenu.actions, actionId);
+        if (nested) return nested;
+      }
+    }
+    return null;
+  }
+
   private showInteractionMenu(event: WorldObjectInteractEvent): void {
     this.activeInteractionMenu = event.menu;
     this.viewport.setFocusedInteractionObject(event.menu.object.uid);
@@ -1021,14 +1065,7 @@ export class WorldView {
       title: event.menu.title,
       icon: event.menu.icon,
       subtitle: event.menu.subtitle,
-      actions: event.menu.actions.map((action) => ({
-        id: action.id,
-        label: action.label,
-        icon: action.icon,
-        primary: action.primary || (!hasPrimary && action.kind === 'walk-here'),
-        disabled: action.disabled,
-        tooltip: action.label,
-      })),
+      actions: event.menu.actions.map((action) => this.toRadialActionInput(action, hasPrimary)),
       anchorClientX: anchor.clientX,
       anchorClientY: anchor.clientY,
       onSelectAction: (actionId) => this.handleObjectActionClick(actionId),
@@ -1045,7 +1082,7 @@ export class WorldView {
   private handleObjectActionClick(actionId: string): void {
     const menu = this.activeInteractionMenu;
     if (!menu) return;
-    const action = menu.actions.find((a) => a.id === actionId);
+    const action = this.findInteractionActionById(menu.actions, actionId);
     this.hideInteractionMenu();
     if (!action) return;
 

@@ -23,6 +23,7 @@ import type { PlacedObject } from '../map-editor';
 export type ObjectActionKind =
   | 'walk-here'
   | 'harvest'
+  | 'open-submenu'
   | 'plant-seed'
   | 'water-crop'
   | 'harvest-crop'
@@ -30,11 +31,22 @@ export type ObjectActionKind =
   | 'inspect'
   | 'placeholder';
 
+export interface ObjectInteractionSubmenu {
+  title: string;
+  icon: string;
+  subtitle?: string;
+  actions: ObjectInteractionAction[];
+}
+
 export interface ObjectInteractionAction {
   id: string;
   label: string;
   icon: string;
   kind: ObjectActionKind;
+  /** Etiqueta compacta auxiliar (ej. cantidad disponible `×4`). */
+  badge?: string;
+  /** Texto descriptivo al pasar el puntero sobre el casillero. */
+  tooltip?: string;
   /** Payload contextual (ej. `seedItemId` al plantar). */
   payload?: string;
   /** Acción destacada como principal en el menú contextual. */
@@ -42,6 +54,8 @@ export interface ObjectInteractionAction {
   disabled?: boolean;
   /** Mensaje informativo (usado en `inspect` o acciones futuras). */
   placeholderMessage?: string;
+  /** Submenú radial que se despliega en el mismo anillo al elegir esta opción (ej. Sembrar -> Semillas). */
+  submenu?: ObjectInteractionSubmenu;
 }
 
 export interface ObjectInteractionMenu {
@@ -221,28 +235,46 @@ export function buildObjectInteractionMenu(
       };
     }
 
-    // Parcela vacía: listar semillas disponibles en la bolsa del jugador
+    // Parcela vacía: ofrecer acción «Sembrar» que abre el submenú radial con las semillas de la bolsa
     const seeds = context.equipment ? getSeedsInBag(context.equipment) : [];
     const actions: ObjectInteractionAction[] = [];
 
     if (config.farmPlot.allowSeeds) {
       if (seeds.length > 0) {
-        for (let i = 0; i < seeds.length; i += 1) {
-          const seed = seeds[i];
+        const seedActions: ObjectInteractionAction[] = seeds.map((seed, index) => {
           const qty = getItemQty(seed);
-          actions.push({
+          const shortSeedName = seed.name.replace(/^Semillas\s+de\s+/i, '').trim() || seed.name;
+          return {
             id: `plant-seed:${seed.id}`,
-            label: `Plantar ${seed.name} (×${qty})`,
+            label: shortSeedName,
+            badge: `×${qty}`,
+            tooltip: `Sembrar ${seed.name} (×${qty})`,
             icon: seed.icon,
             kind: 'plant-seed',
             payload: seed.id,
-            primary: i === 0,
-          });
-        }
+            primary: index === 0,
+          };
+        });
+
+        actions.push({
+          id: 'open-plant-seeds',
+          label: 'Sembrar',
+          tooltip: 'Elegir una semilla de tu bolsa para sembrar',
+          icon: '🌱',
+          kind: 'open-submenu',
+          primary: true,
+          submenu: {
+            title: 'Sembrar semilla',
+            icon: '🌱',
+            subtitle: 'Elegí una semilla de tu bolsa',
+            actions: seedActions,
+          },
+        });
       } else {
         actions.push({
           id: 'no-seeds',
-          label: 'Sin semillas en la bolsa',
+          label: 'Sembrar',
+          tooltip: 'No tenés semillas en tu bolsa',
           icon: '🌱',
           kind: 'placeholder',
           disabled: true,
@@ -252,6 +284,13 @@ export function buildObjectInteractionMenu(
     }
 
     actions.push(walkAction);
+    actions.push({
+      id: 'inspect-farm-plot',
+      label: 'Observar',
+      icon: '👁',
+      kind: 'inspect',
+      placeholderMessage: config.inspectText || 'Tierra fértil recién arada, lista para sembrar.',
+    });
 
     return {
       object,
