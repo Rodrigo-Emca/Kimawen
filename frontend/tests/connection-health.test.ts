@@ -104,8 +104,9 @@ describe('ConnectionHealth — estados del orbe verde/rojo/gris (Web y PC, #018)
 
     expect(snap.tone).toBe('offline');
     expect(snap.platform).toBe('web');
+    expect(snap.statusTitle).toBe('Sin Conexión');
     expect(snap.hasPendingLocalChanges).toBe(true);
-    expect(snap.guidance).toMatch(/no cierres el navegador/i);
+    expect(snap.guidance).toMatch(/no lo cierres/i);
   });
 
   it('devuelve orbe rojo en PC sin conexión indicando autoguardado local activo en el sistema', () => {
