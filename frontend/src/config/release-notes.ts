@@ -36,6 +36,19 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.4.1',
+    date: '2026-12-17',
+    kind: 'PATCH',
+    title: 'Atajo Tab / Esc para la Guía del Viajero en Pantalla Completa',
+    summary:
+      'Corregimos el conflicto de la tecla Esc en Pantalla Completa para que puedas abrir y cerrar la Guía del Viajero sin salir del modo inmersivo.',
+    highlights: [
+      'Nuevo atajo universal Tab para abrir y cerrar la Guía del Viajero en cualquier navegador sin salir de Pantalla Completa.',
+      'En navegadores compatibles y en la app de PC, un toque corto de Esc abre o cierra el libro sin abandonar Pantalla Completa (mantené pulsado Esc o presioná F / ⛶ para salir).',
+      'Aviso breve al activar Pantalla Completa y pistas de teclado actualizadas en pantalla (Tab / Esc).',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-16',
     kind: 'MINOR',
