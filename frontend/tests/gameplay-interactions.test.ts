@@ -21,6 +21,7 @@ import {
   inspectFarmPlot,
   inspectRegrowingObject,
   makeFarmPlotKey,
+  recoverOrphanRegrowingStumps,
   resolveHarvestTool,
   restoreFarmPlotsFromSave,
   restoreRegrowingObjectsFromSave,
@@ -290,6 +291,27 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
     const restoredMature = restoreRegrowingObjectsFromSave(serializedRegrow, t0 + 650_000);
     expect(restoredMature.active.size).toBe(0);
     expect(restoredMature.maturedOriginalUids).toEqual(['tree-1']);
+
+    // Recuperación automática de tocones huérfanos de partidas previas
+    const tsStr = t0.toString(36);
+    const recovered = recoverOrphanRegrowingStumps(
+      [
+        {
+          uid: 'tree-old-1',
+          assetId: 'tree-pine-deep',
+          x: 12,
+          y: 14,
+          rotation: 0,
+          footprint: { width: 2, height: 2 },
+        },
+      ],
+      new Set(['tree-old-1']),
+      [{ id: `rep_tree-old-1_${tsStr}`, assetId: 'res-stump', x: 12, y: 14 }],
+      new Map(),
+      t0 + 310_000
+    );
+    expect(recovered).toHaveLength(1);
+    expect(inspectRegrowingObject(recovered[0], t0 + 310_000).stage).toBe('sapling');
 
     const soilAsset = getAssetById('terrain-soil-tilled')!;
     const soilObj = {

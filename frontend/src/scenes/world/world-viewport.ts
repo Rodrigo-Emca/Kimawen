@@ -77,6 +77,11 @@ export interface WorldViewportOptions {
   onDismissInteraction?: () => void;
   onCancelPendingAction?: () => void;
   onNavigationBlocked?: (message: string) => void;
+  /**
+   * Reloj unificado de entidades con estado temporal (cultivos, rebrotes de árboles, etc.):
+   * se invoca desde el bucle de render cada ~250 ms reales sin quedar bloqueado por pausa.
+   */
+  onWorldClockTick?: (nowMs: number) => void;
 }
 
 /**
@@ -117,6 +122,8 @@ export class WorldViewport {
   private readonly onDismissInteraction?: () => void;
   private readonly onCancelPendingAction?: () => void;
   private readonly onNavigationBlocked?: (message: string) => void;
+  private readonly onWorldClockTick?: (nowMs: number) => void;
+  private lastWorldClockTickMs = 0;
 
   private map: MapDocument;
   private objectByUid = new Map<string, PlacedObject>();
@@ -172,6 +179,7 @@ export class WorldViewport {
     this.onDismissInteraction = options.onDismissInteraction;
     this.onCancelPendingAction = options.onCancelPendingAction;
     this.onNavigationBlocked = options.onNavigationBlocked;
+    this.onWorldClockTick = options.onWorldClockTick;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -581,7 +589,10 @@ export class WorldViewport {
     nodes: ReadonlyMap<string, RegrowingObjectRuntimeState>,
     nowMs: number
   ): void {
-    this.treeRegrowthLayer.sync(nodes, nowMs);
+    const newlySprouted = this.treeRegrowthLayer.sync(nodes, nowMs);
+    for (const pos of newlySprouted) {
+      this.dustParticles.emitLandingPuff(pos.x, 0.45, pos.z);
+    }
   }
 
   /**
@@ -604,6 +615,11 @@ export class WorldViewport {
       footprint: { ...originalAsset.footprint },
     });
     this.refreshMapObjectsInPlace();
+    this.dustParticles.emitLandingPuff(
+      entry.originalX + originalAsset.footprint.width * 0.5,
+      0.35,
+      entry.originalY + originalAsset.footprint.height * 0.5
+    );
     return true;
   }
 
@@ -1221,6 +1237,15 @@ export class WorldViewport {
         this.playerMesh.updateCameraYaw(yawRad, this.playerState);
       }
       this.syncSunShadowFocus();
+
+      // Reloj unificado de entidades con estado temporal: sincroniza antes de renderizar (incluso en pausa)
+      if (this.onWorldClockTick) {
+        const nowMs = Date.now();
+        if (nowMs - this.lastWorldClockTickMs >= 250) {
+          this.lastWorldClockTickMs = nowMs;
+          this.onWorldClockTick(nowMs);
+        }
+      }
 
       this.renderer.render(this.scene, this.followCamera.camera);
       this.rafId = window.requestAnimationFrame(tick);

@@ -19,6 +19,7 @@ import {
   harvestFarmPlot,
   inspectRegrowingObject,
   makeFarmPlotKey,
+  recoverOrphanRegrowingStumps,
   resolveHarvestTool,
   restoreFarmPlotsFromSave,
   restoreRegrowingObjectsFromSave,
@@ -207,6 +208,25 @@ export class WorldView {
         }
         return true;
       });
+      // Adopta también tocones de árboles talados en partidas previas sin `regrowingNodes`
+      const recoveredOrphans = recoverOrphanRegrowingStumps(
+        options.initialLoad.map.objects,
+        this.removedObjectIds,
+        this.placedReplacementObjects,
+        this.regrowingNodes,
+        nowMs
+      );
+      for (const orphan of recoveredOrphans) {
+        const orphanInfo = inspectRegrowingObject(orphan, nowMs);
+        if (orphanInfo.stage === 'adult') {
+          this.removedObjectIds.delete(orphan.originalUid);
+          this.placedReplacementObjects = this.placedReplacementObjects.filter(
+            (o) => o.id !== orphan.placeholderUid
+          );
+        } else {
+          this.regrowingNodes.set(orphan.placeholderUid, orphan);
+        }
+      }
       this.farmPlots = restoreFarmPlotsFromSave(savedHomestead.crops, nowMs);
     }
     this.cameraSettingsStore = new CameraSettingsStore();
@@ -324,7 +344,7 @@ export class WorldView {
           void this.triggerEventAutoSave();
         } else {
           this.viewport.setPaused(false);
-          this.stepLiveFarmPlots();
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -361,7 +381,7 @@ export class WorldView {
       },
       onPlayerInteract: (event) => this.showPlayerContextMenu(event),
       buildMenuForObject: (asset, object) => {
-        this.stepLiveFarmPlots();
+        this.stepLiveWorldEntities();
         return buildObjectInteractionMenu(asset, object, {
           equipment: this.equipmentState,
           healthMap: this.objectHealthMap,
@@ -374,6 +394,7 @@ export class WorldView {
       onDismissInteraction: () => this.hideInteractionMenu(),
       onCancelPendingAction: () => this.stopActiveHarvestLoop(),
       onNavigationBlocked: (message) => this.showToast(message, 'warning'),
+      onWorldClockTick: (nowMs) => this.stepLiveWorldEntities(nowMs),
     });
 
     const initNow = Date.now();
@@ -414,7 +435,7 @@ export class WorldView {
     void this.runConnectionHeartbeat();
 
     this.farmTickIntervalId = window.setInterval(() => {
-      this.stepLiveFarmPlots();
+      this.stepLiveWorldEntities();
     }, 500);
 
     if (options.initialLoad.warning) {
@@ -818,7 +839,7 @@ export class WorldView {
       onClose: () => {
         if (!this.disposed && !this.gameMenu.isOpen() && !this.authRequiredModal.isOpen()) {
           this.viewport.setPaused(false);
-          this.stepLiveFarmPlots();
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -836,7 +857,7 @@ export class WorldView {
       onCancel: () => {
         if (!this.disposed && !this.gameMenu.isOpen()) {
           this.viewport.setPaused(false);
-          this.stepLiveFarmPlots();
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -903,14 +924,14 @@ export class WorldView {
     if (document.visibilityState === 'hidden') {
       this.flushSaveOnHide();
     } else if (document.visibilityState === 'visible') {
-      this.stepLiveFarmPlots();
+      this.stepLiveWorldEntities();
       void this.runConnectionHeartbeat();
     }
   };
 
   private readonly handleWindowFocus = (): void => {
     if (this.disposed) return;
-    this.stepLiveFarmPlots();
+    this.stepLiveWorldEntities();
   };
 
   private readonly handlePageHide = (): void => {
@@ -1390,9 +1411,13 @@ export class WorldView {
     void this.triggerEventAutoSave();
   }
 
-  private stepLiveFarmPlots(): void {
+  /**
+   * Reloj unificado de entidades con estado temporal (`WorldClock`):
+   * actualiza determinísticamente cultivos, rebrotes de árboles y cualquier futura entidad
+   * basada en tiempo real (`Date.now()`), sincronizando capas 3D y colisiones en vivo.
+   */
+  private stepLiveWorldEntities(nowMs: number = Date.now()): void {
     if (this.disposed) return;
-    const nowMs = Date.now();
 
     if (this.farmPlots.size > 0) {
       for (const [key, plot] of this.farmPlots.entries()) {
