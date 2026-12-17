@@ -177,6 +177,17 @@ export function createStarterEquipmentState(): PlayerEquipmentState {
   };
 }
 
+const KNOWN_INVENTORY_ITEMS_BY_ID: ReadonlyMap<string, InventoryItemDefinition> = new Map(
+  [STARTER_LINEN_TUNIC, STARTER_TRAVEL_BAG, ...PILOT_SAMPLE_BAG_ITEMS].map((item) => [
+    item.id,
+    item,
+  ])
+);
+
+export function findInventoryItemById(id: string): InventoryItemDefinition | null {
+  return KNOWN_INVENTORY_ITEMS_BY_ID.get(id) ?? null;
+}
+
 export function getBagCapacity(state: PlayerEquipmentState): number {
   return state.equipped.bag?.bagCapacity ?? 12;
 }

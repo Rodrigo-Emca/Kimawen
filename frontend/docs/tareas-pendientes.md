@@ -12,7 +12,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-004 | Implementar personaje jugable, colisiones reales, teclado/móvil, click-to-move A\* y menú contextual | Alta | `#005` | Completada (06/12/2026) |
 | T-005 | Crear primer módulo de granja (parcelas interactivas en `src/core/farm/`) | Media | Pendiente | Pendiente |
 | T-006 | Construir UI del Libro de Tareas y primer diálogo con NPC literario | Media | Pendiente | Pendiente |
-| T-007 | Conectar guardado local (PC/caché) + sincronización con `Kymos-Backend` | Alta | Pendiente | Pendiente |
+| T-007 | Conectar guardado local (PC/caché) + sincronización con `Kymos-Backend` | Alta | `#018` | Completada (16/12/2026) |
 | T-008 | Fase 1 Editor · Modelo de datos de mapas por tiles (`80×80`), operaciones puras, Undo/Redo y JSON | Alta | `#004` | Completada (03/12/2026) |
 | T-009 | Fase 2 Editor · Biblioteca de Recursos Soft Pixel Art organizada por temáticas | Alta | `#004` | Completada (03/12/2026) |
 | T-010 | Fase 3 Editor · Botón "Desarrollador" y visor HD-2D Three.js con WASD, zoom y giro `Q`/`E` | Alta | `#004` | Completada (03/12/2026) |
@@ -107,10 +107,10 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 
 ### T-007 - Conectar guardado local (PC/caché) + sincronización con `Kymos-Backend`
 - **Prioridad:** Alta
-- **Rama:** Por asignar
-- **Estado:** Pendiente
-- **Descripción:** Implementar `SaveManager` con `saveVersion` y `updatedAt` para guardar en nube (navegador) y local + sync (Electron) con detección de conflictos.
-- **Criterio de cierre:** Pruebas unitarias de resolución de conflictos y persistencia real probada contra `Kymos-Backend` (`DB_SCHEMA=dev`).
+- **Rama:** `018-feature-persistencia-partidas-bbdd`
+- **Estado:** Completada el 16/12/2026 (`163/163` tests + build limpio sin chunks dev)
+- **Descripción:** Implementado contrato extensible `KimawenSavePayloadV1` (`src/core/save/types.ts`, `save-serializer.ts`), motor `SaveManager` (`save-manager.ts`) con `saveVersion`, `updatedAt`, resolución de conflictos (`SaveConflictModal`), guardado automático/manual en `WorldView`/`GameMenuView` y unicidad global de nombre en el Creador de Personaje.
+- **Criterio de cierre:** Pruebas unitarias en `tests/save-serializer.test.ts` y `tests/save-manager.test.ts` cubriendo guardado local/nube, resolución de conflictos `409` y degradación offline.
 
 ---
 

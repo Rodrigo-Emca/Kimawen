@@ -238,11 +238,11 @@ export class DevCharactersView {
       <div class="dev-chars-screen">
         <header class="dev-chars-topbar">
           <div class="dev-chars-topbar-left">
-            <button type="button" class="dev-hud-btn" data-dev-chars-back>
+            <button type="button" class="dev-hud-btn dev-hud-btn-back" data-dev-chars-back title="Volver al Centro de Desarrollador">
               <span aria-hidden="true">←</span>
-              <span>Desarrollador</span>
+              <span>Centro Dev</span>
             </button>
-            <button type="button" class="dev-hud-btn dev-hud-btn-back" data-dev-chars-exit>
+            <button type="button" class="dev-hud-btn" data-dev-chars-exit title="Volver al menú principal de Kimawen">
               <span>Menú</span>
             </button>
             <div class="dev-chars-heading">

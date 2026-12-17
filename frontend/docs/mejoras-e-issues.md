@@ -10,7 +10,7 @@ Registro vivo del backlog y seguimiento de mejoras técnicas, funcionales e issu
 | 02 | Desacoplar el estado de partida del bucle del navegador (`GameEngine`) | Deuda técnica | No realizada |
 | 03 | Recalcular resolución HiDPI del canvas al cambiar zoom o tamaño de ventana | Issue | No realizada |
 | 04 | Mostrar versión actual del cliente (`vX.Y.Z`) en el menú principal | Mejora | Realizada el 11/12/2026 en `12 - Fixes Post-Release, Menú Principal Inteligente, Notas de Versión y Salida del Libro` |
-| 05 | Ícono personalizado (`.ico`) para los ejecutables de PC (Portable e Instalador) | Mejora | No realizada |
+| 05 | Ícono personalizado (`.ico`) para los ejecutables de PC (Portable e Instalador) | Mejora | Realizada el 16/12/2026 en `17 - Icono Oficial en Ejecutables PC Portable e Instalador` |
 | 06 | Revisar vulnerabilidades en `devDependencies` (`npm audit`) | Issue | No realizada |
 | 07 | Guardado de partida y opción "Volver al menú" desde pausa | Mejora | No realizada |
 | 08 | Evolucionar el cliente hacia el corte vertical (*Vertical Slice*) de Kymos | Mejora | No realizada |
@@ -111,16 +111,16 @@ Incrementar versión con `gestionar-versiones`, ejecutar `npm run build` y confi
 
 - **Tipo:** Mejora
 - **Prioridad:** Baja
-- **Estado:** No realizada
+- **Estado:** Realizada el 16/12/2026 en `17 - Icono Oficial en Ejecutables PC Portable e Instalador` (`#017`)
 
 #### 1. Problema / Mejora que dispara este desarrollo
 Los ejecutables de `PC-PORTABLE/` y `PC-INSTALADOR/` usan actualmente el ícono genérico de Electron.
 
 #### 2. Solución / Desarrollo propuesto
-Añadir un ícono oficial de Kymos (`.ico`) y enlazarlo en `scripts/build-exe.mjs`, `electron-builder.json` y `electron/main.cjs`.
+Enlazar el ícono oficial multi-resolución (`public/favicon.ico`: `16×16`, `32×32`, `48×48` y `256×256`) en `scripts/build-exe.mjs`, `electron-builder.json`, el hook `scripts/after-pack-icon.cjs` (`resedit` puro JS para el `.exe` interno del instalador sin depender de `winCodeSign`) y `electron/main.cjs`.
 
 #### 3. Test / Criterio de verificación
-Ejecutar `npm run build:pc` y comprobar el ícono en el instalador, el Explorador de Windows y la barra de tareas.
+Compilados `PC-PORTABLE/Kimawen v0.3.1/Kimawen.exe` y `PC-INSTALADOR/Kimawen Setup 0.3.1.exe` y verificadas sus entradas PE de íconos (`16×16`, `32×32`, `48×48`, `256×256`) con `resedit`.
 
 ---
 

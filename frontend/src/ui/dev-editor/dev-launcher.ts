@@ -1,11 +1,25 @@
+import { APP_VERSION } from '../../config/app-version';
+import { getCharacterCatalog, getTravelerQuizConfig } from '../../core/characters';
 import { createStarterValleyMap, type MapDocument } from '../../core/map-editor';
+import { loadEditableWorld } from '../../world-editable/repository';
 import { ConfirmModal } from './confirm-modal';
+import { DevCharactersRepository } from './dev-characters-repository';
+import {
+  TOTAL_SPECIES_MATRIX_SLOTS,
+  buildDevHubModuleCards,
+  type DevHubMetrics,
+  type DevHubModuleCard,
+  type DevHubTab,
+} from './dev-hub-model';
 import { DevMapRepository, type SavedMapDiskSummary } from './dev-map-repository';
+import { DevQuizRepository } from './dev-quiz-repository';
 import { downloadMapJsonFile } from './maps-modal';
 import { NewMapModal } from './new-map-modal';
 
 export interface DevLauncherOptions {
   root: HTMLElement;
+  initialTab?: DevHubTab;
+  onTabChange?: (tab: DevHubTab) => void;
   onSelectMap: (map: MapDocument, options?: { isNew?: boolean }) => void;
   onOpenCharacters?: () => void;
   onOpenQuiz?: () => void;
@@ -26,13 +40,17 @@ function formatSavedDate(iso: string): string {
 }
 
 /**
- * Pantalla previa al Editor 3D (Modo Desarrollador):
- * lista los mapas `.json` guardados en `frontend/public/maps/`,
- * permite crear nuevos mapas, importar `.json` o abrir la parcela demo.
+ * Centro de Desarrollador (exclusivo de `import.meta.env.DEV`):
+ * panel unificado con vista principal por módulos (Escenarios 3D, Atlas del Mundo,
+ * Personajes y Stats, Test del Viajero) y subvista dedicada para gestionar mapas `.json`
+ * en `frontend/public/maps/`.
  */
 export class DevLauncherView {
   private readonly root: HTMLElement;
   private readonly repo: DevMapRepository;
+  private readonly charactersRepo: DevCharactersRepository;
+  private readonly quizRepo: DevQuizRepository;
+  private readonly onTabChange?: (tab: DevHubTab) => void;
   private readonly onSelectMap: (map: MapDocument, options?: { isNew?: boolean }) => void;
   private readonly onOpenCharacters?: () => void;
   private readonly onOpenQuiz?: () => void;
@@ -42,8 +60,15 @@ export class DevLauncherView {
   private newMapModal: NewMapModal | null = null;
   private confirmModal: ConfirmModal | null = null;
 
+  private activeTab: DevHubTab;
   private maps: SavedMapDiskSummary[] = [];
-  private isLoading = true;
+  private isLoadingMaps = true;
+  private playableSpeciesCount: number;
+  private quizQuestionCount: number;
+  private quizProfileCount: number;
+  private worldContinentCount: number | null = null;
+  private worldRegionCount: number | null = null;
+
   private searchQuery = '';
   private renamingId: string | null = null;
   private errorMessage: string | null = null;
@@ -52,15 +77,26 @@ export class DevLauncherView {
   constructor(options: DevLauncherOptions) {
     this.root = options.root;
     this.repo = new DevMapRepository();
+    this.charactersRepo = new DevCharactersRepository();
+    this.quizRepo = new DevQuizRepository();
+    this.activeTab = options.initialTab ?? 'overview';
+    this.onTabChange = options.onTabChange;
     this.onSelectMap = options.onSelectMap;
     this.onOpenCharacters = options.onOpenCharacters;
     this.onOpenQuiz = options.onOpenQuiz;
     this.onOpenWorld = options.onOpenWorld;
     this.onExit = options.onExit;
 
+    const initialCatalog = getCharacterCatalog();
+    this.playableSpeciesCount = initialCatalog.filter((entry) => entry.playable).length;
+
+    const initialQuiz = getTravelerQuizConfig();
+    this.quizQuestionCount = initialQuiz.questions.length;
+    this.quizProfileCount = Object.keys(initialQuiz.profiles).length;
+
     this.render();
     window.addEventListener('keydown', this.handleKeyDown);
-    void this.reloadMaps();
+    void this.loadAllSummaries();
   }
 
   public dispose(): void {
@@ -73,134 +109,171 @@ export class DevLauncherView {
     this.root.innerHTML = '';
   }
 
+  private setActiveTab(tab: DevHubTab): void {
+    if (this.activeTab === tab) return;
+    this.activeTab = tab;
+    this.renamingId = null;
+    this.errorMessage = null;
+    this.onTabChange?.(tab);
+    this.render();
+  }
+
+  private async loadAllSummaries(): Promise<void> {
+    await Promise.all([
+      this.reloadMaps(),
+      this.refreshCharactersMetric(),
+      this.refreshQuizMetric(),
+      this.refreshWorldMetric(),
+    ]);
+  }
+
   private async reloadMaps(): Promise<void> {
-    this.isLoading = true;
+    this.isLoadingMaps = true;
     const loaded = await this.repo.listMaps();
     if (this.disposed) return;
     this.maps = loaded;
-    this.isLoading = false;
+    this.isLoadingMaps = false;
     this.render();
+  }
+
+  private async refreshCharactersMetric(): Promise<void> {
+    try {
+      const catalog = await this.charactersRepo.loadCatalog();
+      if (this.disposed) return;
+      const nextCount = catalog.filter((entry) => entry.playable).length;
+      if (nextCount !== this.playableSpeciesCount) {
+        this.playableSpeciesCount = nextCount;
+        this.render();
+      }
+    } catch {
+      // Mantiene el valor en memoria
+    }
+  }
+
+  private async refreshQuizMetric(): Promise<void> {
+    try {
+      const quiz = await this.quizRepo.loadConfig();
+      if (this.disposed) return;
+      const nextQuestions = quiz.questions.length;
+      const nextProfiles = Object.keys(quiz.profiles).length;
+      if (nextQuestions !== this.quizQuestionCount || nextProfiles !== this.quizProfileCount) {
+        this.quizQuestionCount = nextQuestions;
+        this.quizProfileCount = nextProfiles;
+        this.render();
+      }
+    } catch {
+      // Mantiene el valor en memoria
+    }
+  }
+
+  private async refreshWorldMetric(): Promise<void> {
+    try {
+      const loaded = await loadEditableWorld();
+      if (this.disposed) return;
+      const continents = Array.isArray(loaded.doc.continents) ? loaded.doc.continents.length : null;
+      const regions = Array.isArray(loaded.doc.regions) ? loaded.doc.regions.length : null;
+      if (continents !== this.worldContinentCount || regions !== this.worldRegionCount) {
+        this.worldContinentCount = continents;
+        this.worldRegionCount = regions;
+        this.render();
+      }
+    } catch {
+      // Sin métricas remotas del mundo: mantiene el badge genérico
+    }
+  }
+
+  private resolvePrimaryMapSummary(): SavedMapDiskSummary | null {
+    if (this.maps.length === 0) return null;
+    const lastId = this.repo.getLastActiveMapId();
+    return this.maps.find((m) => m.id === lastId) ?? this.maps[0] ?? null;
+  }
+
+  private buildMetrics(): DevHubMetrics {
+    const primaryMap = this.resolvePrimaryMapSummary();
+    return {
+      mapCount: this.maps.length,
+      mapsLoaded: !this.isLoadingMaps,
+      lastMapId: primaryMap?.id ?? null,
+      lastMapName: primaryMap?.name ?? null,
+      playableSpeciesCount: this.playableSpeciesCount,
+      totalSpeciesMatrixCount: TOTAL_SPECIES_MATRIX_SLOTS,
+      quizQuestionCount: this.quizQuestionCount,
+      quizProfileCount: this.quizProfileCount,
+      worldContinentCount: this.worldContinentCount,
+      worldRegionCount: this.worldRegionCount,
+    };
   }
 
   private render(): void {
     this.confirmModal?.dispose();
     this.newMapModal?.dispose();
 
-    const lastId = this.repo.getLastActiveMapId();
-    const query = this.searchQuery.trim().toLowerCase();
-    const filtered = query
-      ? this.maps.filter(
-          (m) =>
-            m.name.toLowerCase().includes(query) ||
-            (m.filename?.toLowerCase().includes(query) ?? false)
-        )
-      : this.maps;
-
-    const listHtml = this.isLoading
-      ? `<div class="dev-maps-empty">Cargando mapas desde <code>public/maps/</code>...</div>`
-      : filtered.length === 0
-        ? `<div class="dev-maps-empty">
-             ${
-               this.maps.length === 0
-                 ? 'Todavía no hay mapas guardados en <code>public/maps/</code>.<br/>Crea un <strong>+ Nuevo Mapa</strong>, importa un archivo <code>.json</code> o abre la <strong>Demo 80×80</strong> para empezar.'
-                 : `No se encontraron mapas con "${this.escapeHtml(this.searchQuery)}".`
-             }
-           </div>`
-        : filtered.map((summary) => this.renderRow(summary, summary.id === lastId)).join('');
+    const bodyHtml =
+      this.activeTab === 'overview' ? this.renderOverviewTab() : this.renderMapsTab();
 
     this.root.innerHTML = `
       <div class="dev-launcher-screen">
         <div class="dev-modal-host" data-launcher-new-host></div>
         <div class="dev-modal-host" data-launcher-confirm-host></div>
 
-        <section class="dev-launcher-card" aria-label="Selector de mapas del Modo Desarrollador">
-          <header class="dev-launcher-header">
+        <input
+          type="file"
+          accept=".json,application/json"
+          class="hidden"
+          data-launcher-file-input
+        />
+
+        <section class="dev-launcher-card dev-hub-card" aria-label="Centro de Desarrollador de Kimawen">
+          <header class="dev-launcher-header dev-hub-header">
             <div class="dev-launcher-heading">
-              <span class="dev-launcher-badge">🛠 Modo Desarrollador</span>
-              <h1>Selecciona un mapa para editar</h1>
-              <p>Tus mapas se guardan directamente como archivos <code>.json</code> dentro de <code>public/maps/</code>.</p>
+              <div class="dev-hub-badges">
+                <span class="dev-launcher-badge">🛠 Modo Desarrollador · Solo local</span>
+                <span class="dev-hub-version-pill">v${this.escapeHtml(APP_VERSION)}</span>
+              </div>
+              <h1>Centro de Desarrollador</h1>
+              <p>Herramientas internas de creación, balance y pruebas de Kimawen.</p>
             </div>
             <button
               type="button"
               class="dev-hud-btn dev-hud-btn-back"
               data-launcher-exit
-              title="Volver al menú principal de Kimawen"
+              title="Volver al menú principal de Kimawen (Esc)"
             >
               <span aria-hidden="true">←</span>
-              <span>Menú</span>
+              <span>Menú principal</span>
             </button>
           </header>
 
-          <div class="dev-launcher-actions">
-            <button type="button" class="dev-hud-btn dev-btn-primary" data-launcher-new>
-              <span aria-hidden="true">+</span>
-              <span>Nuevo Mapa</span>
-            </button>
-            <input
-              type="file"
-              accept=".json,application/json"
-              class="hidden"
-              data-launcher-file-input
-            />
-            <button type="button" class="dev-hud-btn" data-launcher-import>
-              <span aria-hidden="true">↑</span>
-              <span>Importar .json</span>
-            </button>
-            <button type="button" class="dev-hud-btn dev-btn-accent" data-launcher-demo>
-              <span aria-hidden="true">🌿</span>
-              <span>Abrir Demo 80×80</span>
+          <nav class="dev-hub-tabs" role="tablist" aria-label="Secciones del Centro de Desarrollador">
+            <button
+              type="button"
+              role="tab"
+              class="dev-hub-tab ${this.activeTab === 'overview' ? 'is-active' : ''}"
+              aria-selected="${this.activeTab === 'overview' ? 'true' : 'false'}"
+              data-hub-tab="overview"
+            >
+              <span aria-hidden="true">🧭</span>
+              <span>Herramientas</span>
+              <span class="dev-hub-tab-count">4</span>
             </button>
             <button
               type="button"
-              class="dev-hud-btn dev-btn-accent"
-              data-launcher-characters
-              title="Inspeccionar y editar personajes y sus 8 stats base (catalog-data.json)"
+              role="tab"
+              class="dev-hub-tab ${this.activeTab === 'maps' ? 'is-active' : ''}"
+              aria-selected="${this.activeTab === 'maps' ? 'true' : 'false'}"
+              data-hub-tab="maps"
             >
-              <span aria-hidden="true">🐾</span>
-              <span>Personajes y Stats</span>
+              <span aria-hidden="true">🗺</span>
+              <span>Escenarios 3D</span>
+              <span class="dev-hub-tab-count">${this.isLoadingMaps ? '…' : this.maps.length}</span>
             </button>
-            <button
-              type="button"
-              class="dev-hud-btn dev-btn-accent"
-              data-launcher-quiz
-              title="Editar preguntas, opciones, pesos y ver todos los resultados posibles del Test del Viajero"
-            >
-              <span aria-hidden="true">📜</span>
-              <span>Test del Viajero</span>
-            </button>
-            <button
-              type="button"
-              class="dev-hud-btn dev-btn-accent"
-              data-launcher-world
-              title="Abrir el Editor del Mapamundi Editable (costas, biomas, sellos, regiones, caminos, bloqueos y eventos)"
-            >
-              <span aria-hidden="true">🌍</span>
-              <span>Mundo</span>
-            </button>
-          </div>
-
-          <div class="dev-launcher-search-row">
-            <div class="dev-maps-title-group">
-              <span class="dev-launcher-section-title">Mapas en public/maps/</span>
-              <span class="dev-library-count">${this.maps.length}</span>
-            </div>
-            <input
-              type="search"
-              class="dev-library-search dev-launcher-search"
-              data-launcher-search
-              value="${this.escapeHtml(this.searchQuery)}"
-              placeholder="Buscar mapa por nombre..."
-              aria-label="Buscar mapa guardado"
-            />
-          </div>
+          </nav>
 
           <p class="dev-modal-error dev-launcher-error ${this.errorMessage ? '' : 'hidden'}" role="alert">
             ${this.errorMessage ? this.escapeHtml(this.errorMessage) : ''}
           </p>
 
-          <div class="dev-maps-list dev-launcher-list">
-            ${listHtml}
-          </div>
+          ${bodyHtml}
         </section>
       </div>
     `;
@@ -217,6 +290,169 @@ export class DevLauncherView {
     });
 
     this.bindEvents();
+  }
+
+  private renderOverviewTab(): string {
+    const cards = buildDevHubModuleCards(this.buildMetrics());
+    return `
+      <div class="dev-hub-body">
+        <div class="dev-hub-grid">
+          ${cards.map((card) => this.renderModuleCard(card)).join('')}
+        </div>
+
+        <footer class="dev-hub-quickbar">
+          <div class="dev-hub-quick-actions">
+            <span class="dev-hub-quick-label">Escenarios rápidos:</span>
+            <button type="button" class="dev-mini-btn dev-btn-primary" data-launcher-new>
+              + Nuevo Mapa
+            </button>
+            <button type="button" class="dev-mini-btn" data-launcher-import>
+              ↑ Importar .json
+            </button>
+            <button type="button" class="dev-mini-btn dev-btn-accent" data-launcher-demo>
+              🌿 Demo 80×80
+            </button>
+          </div>
+          <span class="dev-hub-footnote">Excluido automáticamente de compilaciones de Producción</span>
+        </footer>
+      </div>
+    `;
+  }
+
+  private renderModuleCard(card: DevHubModuleCard): string {
+    const actionsHtml =
+      card.id === 'maps'
+        ? `
+          <div class="dev-hub-card-actions">
+            ${
+              card.quickActionMapId && card.quickActionLabel
+                ? `
+                  <button
+                    type="button"
+                    class="dev-hud-btn dev-btn-primary dev-hub-card-btn"
+                    data-map-open="${this.escapeHtml(card.quickActionMapId)}"
+                    title="Abrir directamente el último mapa trabajado"
+                  >
+                    <span aria-hidden="true">▶</span>
+                    <span class="dev-hub-truncate">${this.escapeHtml(card.quickActionLabel)}</span>
+                  </button>
+                `
+                : `
+                  <button
+                    type="button"
+                    class="dev-hud-btn dev-btn-primary dev-hub-card-btn"
+                    data-launcher-new
+                  >
+                    <span aria-hidden="true">+</span>
+                    <span>Nuevo Mapa</span>
+                  </button>
+                `
+            }
+            <button
+              type="button"
+              class="dev-hud-btn dev-hub-card-btn-secondary"
+              data-hub-open-module="maps"
+            >
+              <span>${this.escapeHtml(card.primaryActionLabel)}</span>
+            </button>
+          </div>
+        `
+        : `
+          <div class="dev-hub-card-actions">
+            <button
+              type="button"
+              class="dev-hud-btn dev-btn-accent dev-hub-card-btn"
+              data-hub-open-module="${card.id}"
+            >
+              <span>${this.escapeHtml(card.primaryActionLabel)}</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        `;
+
+    return `
+      <article class="dev-hub-module-card is-${card.accentTone}">
+        <div class="dev-hub-module-top">
+          <div class="dev-hub-module-identity">
+            <span class="dev-hub-module-icon" aria-hidden="true">${card.icon}</span>
+            <div class="dev-hub-module-titles">
+              <h2>${this.escapeHtml(card.title)}</h2>
+              <code>${this.escapeHtml(card.sourceLabel)}</code>
+            </div>
+          </div>
+          <span class="dev-hub-metric-pill">${this.escapeHtml(card.metricBadge)}</span>
+        </div>
+
+        <p class="dev-hub-module-desc">${this.escapeHtml(card.description)}</p>
+
+        ${actionsHtml}
+      </article>
+    `;
+  }
+
+  private renderMapsTab(): string {
+    const lastId = this.repo.getLastActiveMapId();
+    const query = this.searchQuery.trim().toLowerCase();
+    const filtered = query
+      ? this.maps.filter(
+          (m) =>
+            m.name.toLowerCase().includes(query) ||
+            (m.filename?.toLowerCase().includes(query) ?? false)
+        )
+      : this.maps;
+
+    const listHtml = this.isLoadingMaps
+      ? `<div class="dev-maps-empty">Cargando mapas desde <code>public/maps/</code>...</div>`
+      : filtered.length === 0
+        ? `<div class="dev-maps-empty">
+             ${
+               this.maps.length === 0
+                 ? 'Todavía no hay mapas guardados en <code>public/maps/</code>.<br/>Crea un <strong>+ Nuevo Mapa</strong>, importa un archivo <code>.json</code> o abre la <strong>Demo 80×80</strong> para empezar.'
+                 : `No se encontraron mapas con "${this.escapeHtml(this.searchQuery)}".`
+             }
+           </div>`
+        : filtered.map((summary) => this.renderRow(summary, summary.id === lastId)).join('');
+
+    return `
+      <div class="dev-hub-maps-panel">
+        <div class="dev-launcher-actions dev-hub-maps-toolbar">
+          <div class="dev-hub-maps-toolbar-left">
+            <button type="button" class="dev-hud-btn dev-btn-primary" data-launcher-new>
+              <span aria-hidden="true">+</span>
+              <span>Nuevo Mapa</span>
+            </button>
+            <button type="button" class="dev-hud-btn" data-launcher-import>
+              <span aria-hidden="true">↑</span>
+              <span>Importar .json</span>
+            </button>
+            <button type="button" class="dev-hud-btn dev-btn-accent" data-launcher-demo>
+              <span aria-hidden="true">🌿</span>
+              <span>Abrir Demo 80×80</span>
+            </button>
+          </div>
+          <input
+            type="search"
+            class="dev-library-search dev-launcher-search"
+            data-launcher-search
+            value="${this.escapeHtml(this.searchQuery)}"
+            placeholder="Buscar mapa por nombre..."
+            aria-label="Buscar mapa guardado"
+          />
+        </div>
+
+        <div class="dev-launcher-search-row">
+          <div class="dev-maps-title-group">
+            <span class="dev-launcher-section-title">Mapas en public/maps/</span>
+            <span class="dev-library-count">${this.maps.length}</span>
+          </div>
+          <span class="dev-maps-tip">Los cambios se guardan directo en disco como archivos <code>.json</code>.</span>
+        </div>
+
+        <div class="dev-maps-list dev-launcher-list">
+          ${listHtml}
+        </div>
+      </div>
+    `;
   }
 
   private renderRow(summary: SavedMapDiskSummary, isLastActive: boolean): string {
@@ -272,38 +508,44 @@ export class DevLauncherView {
       .querySelector<HTMLButtonElement>('[data-launcher-exit]')
       ?.addEventListener('click', () => this.onExit());
 
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-new]')
-      ?.addEventListener('click', () => this.newMapModal?.open());
+    this.root.querySelectorAll<HTMLButtonElement>('[data-hub-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.hubTab as DevHubTab | undefined;
+        if (nextTab === 'overview' || nextTab === 'maps') {
+          this.setActiveTab(nextTab);
+        }
+      });
+    });
 
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-demo]')
-      ?.addEventListener('click', () => {
+    this.root.querySelectorAll<HTMLButtonElement>('[data-hub-open-module]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const moduleId = btn.dataset.hubOpenModule;
+        if (moduleId === 'maps') {
+          this.setActiveTab('maps');
+        } else if (moduleId === 'world') {
+          this.onOpenWorld?.();
+        } else if (moduleId === 'characters') {
+          this.onOpenCharacters?.();
+        } else if (moduleId === 'quiz') {
+          this.onOpenQuiz?.();
+        }
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-launcher-new]').forEach((btn) => {
+      btn.addEventListener('click', () => this.newMapModal?.open());
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-launcher-demo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
         this.onSelectMap(createStarterValleyMap(), { isNew: true });
       });
-
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-characters]')
-      ?.addEventListener('click', () => {
-        this.onOpenCharacters?.();
-      });
-
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-quiz]')
-      ?.addEventListener('click', () => {
-        this.onOpenQuiz?.();
-      });
-
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-world]')
-      ?.addEventListener('click', () => {
-        this.onOpenWorld?.();
-      });
+    });
 
     const fileInput = this.root.querySelector<HTMLInputElement>('[data-launcher-file-input]');
-    this.root
-      .querySelector<HTMLButtonElement>('[data-launcher-import]')
-      ?.addEventListener('click', () => fileInput?.click());
+    this.root.querySelectorAll<HTMLButtonElement>('[data-launcher-import]').forEach((btn) => {
+      btn.addEventListener('click', () => fileInput?.click());
+    });
 
     fileInput?.addEventListener('change', () => {
       const file = fileInput.files?.[0];
@@ -492,6 +734,10 @@ export class DevLauncherView {
     if (this.renamingId) {
       this.renamingId = null;
       this.render();
+      return;
+    }
+    if (this.activeTab === 'maps') {
+      this.setActiveTab('overview');
       return;
     }
     this.onExit();

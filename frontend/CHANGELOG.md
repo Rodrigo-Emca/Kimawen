@@ -6,6 +6,39 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.4.0`.
+
+### Agregado
+- **Persistencia de partidas en la nube y autoguardado híbrido inteligente (`#018`, `T-007`, `docs/18 - Persistencia de Partidas en BBDD, SaveManager y Unicidad Global de Nombres.md`):**
+  - Contrato extensible `KimawenSavePayloadV1` (`src/core/save/types.ts`, `save-serializer.ts`) guardando personaje, mapa/posición exacta, equipamiento/bolsa y exploración/marcadores del mapamundi, con secciones tipadas preparadas para economía, cofres, parcela editable (`homestead`), misiones y banderas narrativas (`worldFlags`).
+  - Motor `SaveManager` (`src/core/save/save-manager.ts`) con control de versiones (`saveVersion`), resolución explícita de conflictos multi-dispositivo (`SaveConflictModal`), autoguardado en eventos clave + cada 3 minutos solo con cambios + `keepalive` al cerrar pestaña, Plan B offline en `localStorage`/PC con reconexión automática (`online`) y guardado automático con aviso al volver al menú principal.
+  - Diferenciación Web vs PC en modo invitado (orbe gris): en navegador/móvil los botones **`💾 Guardar`** aparecen en gris y guían al modal de cuenta (`AuthRequiredToSaveModal` → `AccountModal`, con guardado inmediato al volver de Google OAuth y verificación obligatoria de correo en Email/Contraseña); en la app de PC permite jugar y guardar offline recomendando vincular cuenta.
+- **Unicidad global de nombres de personaje (`#018`):**
+  - Validación en tiempo real (`3–20` caracteres) contra `GET /api/characters/check-name` con *debounce* en el Creador de Personaje, degradación offline limpia y liberación en la nube al reiniciar aventura o eliminar la cuenta.
+
+### Cambiado
+- **Rediseño del HUD superior en partida (`#018`):**
+  - Tarjeta superior izquierda unificada (`292 px`) con ícono del libro **`📖`** (portada), nombre del personaje (Perfil y Equipo), mapa actual debajo y **orbe de estado de conexión** (verde / rojo / gris) fijo al borde derecho con sondeo liviano cada `20 s` a `/api/health` (`#019`, `docs/19 - Heartbeat de Conexion para el Orbe del HUD.md`), tooltip en hover y modal compacto **Salud de Conexión y Guardado** (`ConnectionHealthModal`).
+  - Botón **`💾 Guardar`** siempre visible en la portada y barra superior de todas las secciones de la Guía del Viajero con indicador de carga, confirmación y estado offline.
+  - Esquina superior derecha simplificada con **`🗺`** alineado junto a **`⛶`**.
+
+## [0.3.2] - 2026-12-16
+
+> **Tipo de versión:** Parche / Mejora (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.3.x`.
+
+### Agregado
+- **Centro de Desarrollador renovado (solo `DEV`, `#016`, `docs/16 - Ajustes sin Scroll y Reversion del Centro de Desarrollador.md`):**
+  - Reversión de la portada de Modo Desarrollador (`dev-launcher.ts`, `dev-hub-model.ts`) en 2 pestañas claras (**🧭 Herramientas** `#dev` y **🗺 Escenarios 3D** `#dev-maps`), tarjetas 2×2 con métricas en vivo y botón unificado **`← Centro Dev`** en los 4 editores internos (100 % excluido de Producción).
+
+### Cambiado
+- **Ícono oficial `.ico` en ejecutables de PC (`#017`, `#05`, `docs/17 - Icono Oficial en Ejecutables PC Portable e Instalador.md`):**
+  - Enlazado `public/favicon.ico` multiresolución (`16×16` a `256×256`) en `scripts/build-exe.mjs`, `electron-builder.json` y el hook `scripts/after-pack-icon.cjs` para que tanto **PC-PORTABLE** como **PC-INSTALADOR** (ejecutable, instalador NSIS, desinstalador y accesos directos) muestren el emblema oficial de Kimawen.
+
+### Corregido
+- **`B-008` (`#016`):** Eliminado el scroll vertical innecesario del modal **⚙ Ajustes** (`settings-modal.ts`, `title-settings-modal.css`) reorganizando Audio en 2 columnas y Pantalla en una fila compacta para que toda la configuración entre en una sola vista.
+
 ## [0.3.1] - 2026-12-16
 
 > **Tipo de versión:** Corrección (`PATCH`) · Sincronizada con `Kimawen-Backend v0.3.1`.

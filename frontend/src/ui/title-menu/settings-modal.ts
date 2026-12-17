@@ -73,8 +73,7 @@ export class TitleSettingsModal {
             <span class="kimawen-settings-dev-badge">Solo local DEV</span>
           </div>
           <p class="kimawen-settings-note">
-            Herramientas internas para editar Mapas, Personajes, Test del Viajero y el Atlas del Mundo.
-            Excluido automáticamente de <code>develop</code>, <code>main</code> y compilaciones de Producción.
+            Centro de herramientas para Escenarios 3D, Atlas del Mundo, Personajes y Test del Viajero. Excluido de Producción.
           </p>
           <button
             type="button"
@@ -86,10 +85,10 @@ export class TitleSettingsModal {
           </button>
         </section>
       `
-      : '';
+        : '';
 
     backdrop.innerHTML = `
-      <div class="kimawen-settings-card">
+      <div class="kimawen-settings-card kimawen-settings-card--preferences">
         <span class="kimawen-settings-corner corner-tl" aria-hidden="true"></span>
         <span class="kimawen-settings-corner corner-tr" aria-hidden="true"></span>
         <span class="kimawen-settings-corner corner-bl" aria-hidden="true"></span>
@@ -118,35 +117,37 @@ export class TitleSettingsModal {
               </button>
             </div>
 
-            <label class="kimawen-settings-slider-row">
-              <div class="kimawen-settings-slider-top">
-                <span>Volumen de música</span>
-                <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="5"
-                value="${Math.round(audio.musicVolume * 100)}"
-                data-settings-audio="music"
-              />
-            </label>
+            <div class="kimawen-settings-grid-2">
+              <label class="kimawen-settings-slider-row">
+                <div class="kimawen-settings-slider-top">
+                  <span>Volumen de música</span>
+                  <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="${Math.round(audio.musicVolume * 100)}"
+                  data-settings-audio="music"
+                />
+              </label>
 
-            <label class="kimawen-settings-slider-row">
-              <div class="kimawen-settings-slider-top">
-                <span>Volumen de efectos (SFX)</span>
-                <strong data-settings-audio-value="sfx">${Math.round(audio.sfxVolume * 100)}%</strong>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="5"
-                value="${Math.round(audio.sfxVolume * 100)}"
-                data-settings-audio="sfx"
-              />
-            </label>
+              <label class="kimawen-settings-slider-row">
+                <div class="kimawen-settings-slider-top">
+                  <span>Efectos (SFX)</span>
+                  <strong data-settings-audio-value="sfx">${Math.round(audio.sfxVolume * 100)}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="${Math.round(audio.sfxVolume * 100)}"
+                  data-settings-audio="sfx"
+                />
+              </label>
+            </div>
           </section>
 
           <section class="kimawen-settings-section">
@@ -215,14 +216,14 @@ export class TitleSettingsModal {
           ${
             fsSupported
               ? `
-            <section class="kimawen-settings-section">
-              <div class="kimawen-settings-section-head">
+            <section class="kimawen-settings-section kimawen-settings-inline-section">
+              <div class="kimawen-settings-inline-meta">
                 <h3>🖥 Pantalla</h3>
                 <span class="kimawen-settings-hint">Atajo: <kbd>F</kbd></span>
               </div>
               <button
                 type="button"
-                class="kimawen-settings-btn"
+                class="kimawen-settings-btn kimawen-settings-inline-btn"
                 data-settings-action="toggle-fullscreen"
               >
                 <span aria-hidden="true">⛶</span>

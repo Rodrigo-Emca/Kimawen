@@ -52,10 +52,11 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 5px 12px 5px 6px;
+  gap: 10px;
+  width: min(292px, calc(100vw - 124px));
+  padding: 5px 10px 5px 6px;
   border-radius: 14px;
-  background: rgba(34, 24, 29, 0.82);
+  background: rgba(34, 24, 29, 0.84);
   border: 1px solid rgba(255, 216, 138, 0.48);
   box-shadow:
     inset 0 0 0 1px var(--panel-inner-line),
@@ -63,91 +64,264 @@
   backdrop-filter: blur(8px);
   color: var(--parchment);
   text-align: left;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.world-traveler-pill:hover {
+  border-color: var(--lantern-warm);
+}
+
+.world-traveler-book-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(243, 199, 132, 0.42);
+  background: radial-gradient(circle at 50% 35%, rgba(164, 110, 62, 0.45), rgba(34, 22, 26, 0.9));
+  color: #fff3da;
+  font-size: 1.12rem;
+  line-height: 1;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
-.world-traveler-pill:hover,
-.world-traveler-pill:focus-visible {
+.world-traveler-book-btn:hover,
+.world-traveler-book-btn:focus-visible {
   outline: none;
   transform: translateY(-1px);
   border-color: var(--lantern-warm);
-  background: rgba(58, 40, 38, 0.9);
-}
-
-.world-traveler-portrait {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  background: radial-gradient(circle at 50% 65%, rgba(136, 169, 107, 0.42), rgba(28, 20, 24, 0.8));
-  border: 1px solid rgba(243, 199, 132, 0.34);
-  flex-shrink: 0;
+  background: radial-gradient(circle at 50% 35%, rgba(214, 148, 78, 0.56), rgba(48, 30, 32, 0.94));
 }
 
 .world-traveler-meta {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+  min-width: 0;
 }
 
-.world-traveler-name {
+.world-traveler-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  min-width: 0;
+}
+
+.world-traveler-name-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
   font-family: var(--font-display);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--parchment);
   line-height: 1.1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.14s ease;
 }
 
-.world-traveler-species {
+.world-traveler-name-btn:hover,
+.world-traveler-name-btn:focus-visible {
+  outline: none;
+  color: #fff6dc;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.world-traveler-species,
+.world-traveler-map {
   font-family: var(--font-pixel-soft);
   font-size: 0.72rem;
   color: var(--lantern-warm);
   letter-spacing: 0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.world-location-pill {
-  pointer-events: auto;
+/* Orbe de estado de conexión y autoguardado (Verde online / Rojo offline / Gris invitado) */
+.world-connection-orb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.world-connection-orb:hover,
+.world-connection-orb:focus-visible {
+  outline: none;
+  transform: scale(1.22);
+}
+
+.world-connection-orb.is-lg {
+  width: 13px;
+  height: 13px;
+  cursor: default;
+}
+
+.world-connection-orb.is-lg:hover {
+  transform: none;
+}
+
+.world-connection-orb.is-online {
+  background: radial-gradient(circle at 35% 30%, #bbf7d0, #22c55e 65%, #15803d);
+  border-color: rgba(187, 247, 208, 0.85);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.72);
+}
+
+.world-connection-orb.is-offline {
+  background: radial-gradient(circle at 35% 30%, #fecaca, #ef4444 65%, #991b1b);
+  border-color: rgba(254, 202, 202, 0.88);
+  box-shadow: 0 0 9px rgba(248, 113, 113, 0.78);
+  animation: world-orb-pulse-red 1.8s ease-in-out infinite;
+}
+
+.world-connection-orb.is-guest {
+  background: radial-gradient(circle at 35% 30%, #e5e7eb, #9ca3af 68%, #4b5563);
+  border-color: rgba(229, 231, 235, 0.65);
+  box-shadow: 0 0 4px rgba(156, 163, 175, 0.35);
+}
+
+@keyframes world-orb-pulse-red {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(248, 113, 113, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 13px rgba(248, 113, 113, 0.95);
+  }
+}
+
+/* Modal compacto de Salud de Conexión y Guardado (#018) */
+.world-conn-modal-card {
+  width: min(490px, 94vw);
+}
+
+.world-conn-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: rgba(34, 24, 29, 0.78);
-  border: 1px solid var(--panel-border);
-  box-shadow:
-    inset 0 0 0 1px var(--panel-inner-line),
-    0 8px 22px rgba(15, 9, 14, 0.36);
-  backdrop-filter: blur(8px);
-  color: var(--parchment);
+  gap: 9px;
+  line-height: 1.2;
 }
 
-.world-location-icon {
-  font-size: 1rem;
-  color: var(--lantern-warm);
-  line-height: 1;
+.world-conn-title .world-connection-orb {
+  margin-left: 0;
 }
 
-.world-location-meta {
+.world-conn-body {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 12px;
 }
 
-.world-location-name {
-  font-family: var(--font-display);
-  font-size: 0.96rem;
-  font-weight: 700;
-  color: var(--parchment);
-  line-height: 1.15;
+.world-conn-stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.world-location-sub {
+.world-conn-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(20, 14, 18, 0.52);
+  border: 1px solid rgba(243, 199, 132, 0.2);
+}
+
+.world-conn-stat-label {
+  font-family: var(--font-pixel-soft);
+  font-size: 0.68rem;
+  color: rgba(243, 214, 164, 0.78);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.world-conn-stat-value {
   font-family: var(--font-ui);
-  font-size: 0.72rem;
-  color: rgba(239, 224, 194, 0.78);
-  letter-spacing: 0.02em;
+  font-size: 0.86rem;
+  color: var(--parchment);
+}
+
+.world-conn-guidance {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: rgba(248, 238, 218, 0.92);
+  background: rgba(24, 18, 22, 0.58);
+  border: 1px solid rgba(243, 199, 132, 0.24);
+}
+
+.world-conn-guidance.is-online {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(20, 52, 34, 0.42);
+}
+
+.world-conn-guidance.is-offline {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(74, 24, 24, 0.45);
+}
+
+.world-conn-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.world-conn-actions .kimawen-settings-btn {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 14px;
+  font-size: 0.86rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+@media (max-width: 440px) {
+  .world-conn-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.world-conn-save-btn-guest-locked {
+  border-color: rgba(164, 170, 180, 0.44) !important;
+  background: rgba(58, 60, 68, 0.82) !important;
+  color: rgba(212, 216, 224, 0.8) !important;
+  box-shadow: none !important;
+}
+
+.world-conn-save-btn-guest-locked:hover,
+.world-conn-save-btn-guest-locked:focus-visible {
+  border-color: rgba(198, 204, 214, 0.7) !important;
+  background: rgba(74, 78, 88, 0.92) !important;
+  color: #f1f4f9 !important;
 }
 
 .world-hud-actions {

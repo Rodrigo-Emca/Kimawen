@@ -2,7 +2,7 @@ import type { StorageLike } from '../types';
 import type { CharacterNameCheckResult, RemoteNameAvailabilityChecker } from './types';
 
 export const CHARACTER_NAME_MIN_LENGTH = 3;
-export const CHARACTER_NAME_MAX_LENGTH = 18;
+export const CHARACTER_NAME_MAX_LENGTH = 20;
 
 const CHARACTER_NAMES_STORAGE_KEY = 'kimawen_character_names_v1';
 const LEGACY_CHARACTER_NAMES_STORAGE_KEY = 'kymos_character_names_v1';

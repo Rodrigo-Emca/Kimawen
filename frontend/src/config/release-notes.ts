@@ -36,6 +36,32 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-16',
+    kind: 'MINOR',
+    title: 'Guardado en la Nube, Autoguardado Inteligente y Nombres Únicos',
+    summary:
+      '¡Tu viaje ahora te acompaña a cualquier dispositivo! Sumamos guardado en la nube con autoguardado inteligente, indicador de salud de conexión en el HUD y nombres de personaje únicos globales.',
+    highlights: [
+      'Guardado en la nube y autoguardado: tu personaje, ubicación, equipamiento y exploración se guardan periódicamente en tu cuenta para continuar desde cualquier dispositivo, con respaldo si se corta internet y selector claro si existen dos versiones de tu partida.',
+      'Nueva tarjeta de viajero en pantalla: acceso directo al libro (📖), a tu perfil desde el nombre, nombre del mapa actual siempre visible y orbe de estado de conexión (verde, rojo o gris) con modal de salud y botón «💾 Guardar» siempre disponible en la Guía del Viajero.',
+      'Nombres de personaje únicos globales (3 a 20 caracteres): validación en tiempo real al crear tu viajero para que tu nombre sea irrepetible en todo Kimawen.',
+      'Acceso guiado para guardar en navegador y móvil: si jugás sin cuenta y pulsás Guardar, podés conectarte con Google o correo verificado para resguardar tu partida al instante (en la app de PC sigue disponible el guardado offline).',
+    ],
+  },
+  {
+    version: '0.3.2',
+    date: '2026-12-16',
+    kind: 'PATCH',
+    title: 'Panel de Ajustes sin scroll e Ícono Oficial en Escritorio PC',
+    summary:
+      'Pulido visual en el panel de Ajustes y actualización de los ejecutables de Windows con el emblema oficial de Kimawen.',
+    highlights: [
+      'El panel «⚙ Ajustes» ahora muestra todas las opciones de Audio y Pantalla en una sola vista limpia sin necesidad de hacer scroll vertical.',
+      'Los ejecutables de escritorio para Windows (versión Portable e Instalador) integran el ícono oficial de Kimawen en la aplicación, instalador y accesos directos.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-16',
     kind: 'PATCH',
