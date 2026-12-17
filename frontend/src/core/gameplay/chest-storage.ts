@@ -7,6 +7,16 @@ import {
 } from '../characters/equipment';
 import type { SavedChestContainer } from '../save/types';
 import { getObjectInteractivityConfig } from './catalog';
+import {
+  DEFAULT_CHEST_GRID_COLS,
+  DEFAULT_CHEST_GRID_ROWS,
+  countUsedGridCells,
+  ensureItemsPlacedInGrid,
+  moveOrMergeItemInGrid,
+  packItemsIntoGrid,
+  resolveItemBagPocket,
+} from './spatial-inventory';
+import type { BagPocketId } from './types';
 
 export const DEFAULT_CHEST_CAPACITY_ITEMS = 500;
 export const HOMESTEAD_MAIN_CHEST_UID = 'obj-homestead-chest-main';
@@ -15,7 +25,10 @@ export const HOMESTEAD_MAIN_CHEST_STORAGE_ID = 'homestead-chest-main';
 export interface ChestStorageState {
   readonly id: string;
   readonly label: string;
+  /** Referencia orientativa de volumen mixto (~500 unidades en 12×8). El límite real lo define la cuadrícula espacial. */
   readonly capacityItems: number;
+  readonly gridCols: number;
+  readonly gridRows: number;
   readonly items: readonly InventoryItemDefinition[];
 }
 
@@ -24,6 +37,7 @@ export interface ChestTransferResult {
   readonly chest: ChestStorageState;
   readonly movedQty: number;
   readonly item: InventoryItemDefinition | null;
+  readonly targetPocket?: BagPocketId;
   readonly message?: string;
 }
 
@@ -47,18 +61,34 @@ export function resolveChestStorageId(objectUid: string, assetId: string): strin
 
 export function createEmptyChestStorage(
   id: string,
-  options: { label?: string; capacityItems?: number; assetId?: string } = {}
+  options: {
+    label?: string;
+    capacityItems?: number;
+    gridCols?: number;
+    gridRows?: number;
+    assetId?: string;
+  } = {}
 ): ChestStorageState {
   const cfg = options.assetId ? getObjectInteractivityConfig(options.assetId) : null;
   const capacityItems = Math.max(
     1,
     Math.floor(options.capacityItems ?? cfg?.storage?.capacityItems ?? DEFAULT_CHEST_CAPACITY_ITEMS)
   );
+  const gridCols = Math.max(
+    4,
+    Math.floor(options.gridCols ?? cfg?.storage?.gridCols ?? DEFAULT_CHEST_GRID_COLS)
+  );
+  const gridRows = Math.max(
+    4,
+    Math.floor(options.gridRows ?? cfg?.storage?.gridRows ?? DEFAULT_CHEST_GRID_ROWS)
+  );
   const label = options.label?.trim() || cfg?.storage?.defaultLabel || 'Cofre de la Cabaña';
   return {
     id,
     label,
     capacityItems,
+    gridCols,
+    gridRows,
     items: [],
   };
 }
@@ -71,14 +101,23 @@ export function countChestTotalItems(chest: ChestStorageState): number {
   return total;
 }
 
+export function countChestUsedCells(chest: ChestStorageState): number {
+  return countUsedGridCells(chest.items);
+}
+
+export function getChestTotalCells(chest: ChestStorageState): number {
+  return chest.gridCols * chest.gridRows;
+}
+
 export function getChestRemainingCapacity(chest: ChestStorageState): number {
-  return Math.max(0, chest.capacityItems - countChestTotalItems(chest));
+  return Math.max(0, getChestTotalCells(chest) - countChestUsedCells(chest));
 }
 
 export function addItemToChest(
   chest: ChestStorageState,
   itemId: string,
-  qty = 1
+  qty = 1,
+  preferredPos?: { x: number; y: number }
 ): { chest: ChestStorageState; added: number; overflow: number; message?: string } {
   const template = findInventoryItemById(itemId, 1);
   if (!template) {
@@ -86,67 +125,78 @@ export function addItemToChest(
   }
 
   const wanted = Math.max(1, Math.floor(qty));
-  const freeCapacity = getChestRemainingCapacity(chest);
-  if (freeCapacity <= 0) {
+  const packed = packItemsIntoGrid(
+    chest.gridCols,
+    chest.gridRows,
+    chest.items,
+    template,
+    wanted,
+    preferredPos
+  );
+
+  if (packed.added <= 0) {
     return {
       chest,
       added: 0,
       overflow: wanted,
-      message: `El cofre está lleno (${chest.capacityItems}/${chest.capacityItems} ítems).`,
+      message: `No hay espacio libre en la cuadrícula del cofre (${chest.gridCols}×${chest.gridRows}).`,
     };
   }
-
-  const allowedToAdd = Math.min(wanted, freeCapacity);
-  let remaining = allowedToAdd;
-  const nextItems = [...chest.items];
-  const isStackable = Boolean(template.stackable);
-  const maxStack = template.maxStack ?? (isStackable ? 99 : 1);
-
-  if (isStackable) {
-    for (let i = 0; i < nextItems.length && remaining > 0; i += 1) {
-      const existing = nextItems[i];
-      if (existing.id !== itemId) continue;
-      const cur = getItemQty(existing);
-      const space = Math.max(0, maxStack - cur);
-      if (space <= 0) continue;
-      const chunk = Math.min(space, remaining);
-      nextItems[i] = { ...existing, qty: cur + chunk };
-      remaining -= chunk;
-    }
-  }
-
-  while (remaining > 0) {
-    const chunk = isStackable ? Math.min(maxStack, remaining) : 1;
-    nextItems.push({ ...template, qty: chunk });
-    remaining -= chunk;
-  }
-
-  const added = allowedToAdd - remaining;
-  const overflow = wanted - added;
 
   return {
     chest: {
       ...chest,
-      items: nextItems,
+      items: packed.items,
     },
-    added,
-    overflow,
-    ...(overflow > 0
+    added: packed.added,
+    overflow: packed.overflow,
+    ...(packed.overflow > 0
       ? {
-          message: `El cofre alcanzó su límite (${chest.capacityItems} ítems): se guardaron ${added} de ${wanted}.`,
+          message: `Espacio insuficiente en el cofre: se guardaron ${packed.added} de ${wanted}.`,
         }
       : {}),
   };
 }
 
 /**
- * Transfiere un ítem (o una cantidad específica de un stack) desde la mochila del jugador hacia el cofre.
+ * Mueve un bloque dentro de la cuadrícula del cofre o fusiona stacks iguales.
+ */
+export function moveChestItemInGrid(
+  chest: ChestStorageState,
+  chestIndex: number,
+  targetX: number,
+  targetY: number
+): { chest: ChestStorageState; moved: boolean; merged: boolean } {
+  const res = moveOrMergeItemInGrid(
+    chest.gridCols,
+    chest.gridRows,
+    chest.items,
+    chestIndex,
+    targetX,
+    targetY
+  );
+  if (!res.moved) {
+    return { chest, moved: false, merged: false };
+  }
+  return {
+    chest: {
+      ...chest,
+      items: res.items,
+    },
+    moved: true,
+    merged: res.merged,
+  };
+}
+
+/**
+ * Transfiere un ítem (grupo entero al arrastrar o cantidad exacta al clic) desde la mochila al cofre.
  */
 export function depositBagItemToChest(
   equipment: PlayerEquipmentState,
   chest: ChestStorageState,
   bagIndex: number,
-  requestedQty?: number
+  requestedQty?: number,
+  preferredChestPos?: { x: number; y: number }
 ): ChestTransferResult {
   if (bagIndex < 0 || bagIndex >= equipment.bagItems.length) {
     return { equipment, chest, movedQty: 0, item: null };
@@ -159,7 +209,7 @@ export function depositBagItemToChest(
       ? Math.max(1, Math.min(available, Math.floor(requestedQty)))
       : available;
 
-  const addedRes = addItemToChest(chest, sourceItem.id, wanted);
+  const addedRes = addItemToChest(chest, sourceItem.id, wanted, preferredChestPos);
   if (addedRes.added <= 0) {
     return {
       equipment,
@@ -191,13 +241,15 @@ export function depositBagItemToChest(
 }
 
 /**
- * Transfiere un ítem (o una cantidad específica de un stack) desde el cofre hacia la mochila del jugador.
+ * Transfiere un ítem (grupo entero al arrastrar o cantidad exacta al clic) desde el cofre a la mochila,
+ * ubicándolo automáticamente en el bolsillo que le corresponde.
  */
 export function withdrawChestItemToBag(
   equipment: PlayerEquipmentState,
   chest: ChestStorageState,
   chestIndex: number,
-  requestedQty?: number
+  requestedQty?: number,
+  preferredBagPos?: { x: number; y: number }
 ): ChestTransferResult {
   if (chestIndex < 0 || chestIndex >= chest.items.length) {
     return { equipment, chest, movedQty: 0, item: null };
@@ -210,14 +262,16 @@ export function withdrawChestItemToBag(
       ? Math.max(1, Math.min(available, Math.floor(requestedQty)))
       : available;
 
-  const bagRes = addItemToBag(equipment, sourceItem.id, wanted);
+  const targetPocket = resolveItemBagPocket(sourceItem);
+  const bagRes = addItemToBag(equipment, sourceItem.id, wanted, preferredBagPos);
   if (bagRes.added <= 0) {
     return {
       equipment,
       chest,
       movedQty: 0,
       item: sourceItem,
-      message: bagRes.message ?? 'Tu mochila está llena.',
+      targetPocket,
+      message: bagRes.message ?? 'Tu mochila no tiene espacio libre en ese bolsillo.',
     };
   }
 
@@ -237,12 +291,13 @@ export function withdrawChestItemToBag(
     },
     movedQty: bagRes.added,
     item: sourceItem,
+    targetPocket,
     ...(bagRes.message ? { message: bagRes.message } : {}),
   };
 }
 
 /**
- * Guarda rápidamente todos los recursos recolectados y cosechas apilables de la mochila en el cofre,
+ * Guarda rápidamente recursos recolectados y cosechas de la mochila en el cofre,
  * manteniendo herramientas, equipamiento y semillas a mano en la mochila.
  */
 export function depositResourcesFromBagToChest(
@@ -270,9 +325,6 @@ export function depositResourcesFromBagToChest(
     if (res.message) {
       lastMessage = res.message;
     }
-    if (getChestRemainingCapacity(curChest) <= 0) {
-      break;
-    }
   }
 
   return {
@@ -292,12 +344,15 @@ const CATEGORY_ORDER: Record<InventoryItemDefinition['category'], number> = {
 };
 
 /**
- * Ordena y compacta stacks repetidos dentro del cofre por categoría y nombre.
+ * Ordena y compacta los bloques dentro de la cuadrícula del cofre (los más grandes primero
+ * para empaquetar sin desperdiciar huecos).
  */
 export function sortAndCompactChest(chest: ChestStorageState): ChestStorageState {
   let rebuilt = createEmptyChestStorage(chest.id, {
     label: chest.label,
     capacityItems: chest.capacityItems,
+    gridCols: chest.gridCols,
+    gridRows: chest.gridRows,
   });
 
   const sortedRaw = [...chest.items].sort((a, b) => {
@@ -318,11 +373,14 @@ export function serializeChestsToSave(
 ): Record<string, SavedChestContainer> {
   const result: Record<string, SavedChestContainer> = {};
   for (const [chestId, state] of chests.entries()) {
+    const placed = ensureItemsPlacedInGrid(state.gridCols, state.gridRows, state.items);
     result[chestId] = {
       label: state.label,
-      items: state.items.map((item) => ({
+      items: placed.map((item) => ({
         itemId: item.id,
         qty: getItemQty(item),
+        ...(typeof item.gridX === 'number' ? { gridX: item.gridX } : {}),
+        ...(typeof item.gridY === 'number' ? { gridY: item.gridY } : {}),
       })),
     };
   }
@@ -340,10 +398,16 @@ export function restoreChestsFromSave(
     let chest = createEmptyChestStorage(chestId, {
       label: saved.label || 'Cofre de la Cabaña',
       capacityItems: defaultCapacity,
+      gridCols: DEFAULT_CHEST_GRID_COLS,
+      gridRows: DEFAULT_CHEST_GRID_ROWS,
     });
     for (const entry of saved.items ?? []) {
       if (!entry?.itemId || entry.qty <= 0) continue;
-      chest = addItemToChest(chest, entry.itemId, entry.qty).chest;
+      const preferred =
+        typeof entry.gridX === 'number' && typeof entry.gridY === 'number'
+          ? { x: entry.gridX, y: entry.gridY }
+          : undefined;
+      chest = addItemToChest(chest, entry.itemId, entry.qty, preferred).chest;
     }
     result.set(chestId, chest);
   }

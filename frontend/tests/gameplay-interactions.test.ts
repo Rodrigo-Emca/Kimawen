@@ -182,7 +182,10 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
     let eq = createStarterEquipmentState();
     eq = addItemToBag(eq, 'res-wood-log', 7).state;
     const savedInv = serializeEquipmentToSaveInventory(eq);
-    expect(savedInv.bagStacks?.some((s) => s.itemId === 'res-wood-log' && s.qty === 7)).toBe(true);
+    // Troncos de madera (2×1) se acumulan de a 5 por bloque -> 7 unidades = 5 + 2
+    const woodStacks = savedInv.bagStacks?.filter((s) => s.itemId === 'res-wood-log') ?? [];
+    expect(woodStacks.reduce((sum, s) => sum + s.qty, 0)).toBe(7);
+    expect(woodStacks.every((s) => s.qty <= 5)).toBe(true);
 
     const restoredEq = restoreEquipmentFromSaveInventory(savedInv);
     expect(countItemInBag(restoredEq, 'res-wood-log')).toBe(7);

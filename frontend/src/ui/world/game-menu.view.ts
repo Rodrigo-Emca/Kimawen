@@ -84,7 +84,7 @@ export class GameMenuView {
   private opened = false;
   private mode: GameMenuMode = 'hub';
   private pendingTransition: GameMenuTransitionKind = 'none';
-  private inventoryFilter: InventoryFilter = 'all';
+  private inventoryFilter: InventoryFilter = 'main';
   private selectedQuestChapterId = 'cap-1';
   private selectedQuestId = 'quest-home';
   private selectedMailId = 'mail-welcome';

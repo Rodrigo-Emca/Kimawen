@@ -8,13 +8,23 @@ import {
   computeEffectiveStats,
   formatItemModifiersSummary,
   getBagCapacity,
+  getBagItemsByPocket,
   getGenderLabel,
   getItemQty,
   type EquipmentSlotId,
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../../core/characters';
-import { formatRarityStars } from '../../core/gameplay';
+import {
+  BAG_CLOSED_SPRITE_URL,
+  BAG_POCKETS,
+  countUsedGridCells,
+  formatRarityStars,
+  getBagPocketSpec,
+  getItemGridSize,
+  getItemMaxStack,
+  type BagPocketId,
+} from '../../core/gameplay';
 import {
   MAX_CAMERA_SPEED,
   MIN_CAMERA_SPEED,
@@ -30,7 +40,7 @@ import {
 } from '../../core/world';
 import { renderOpenBookSpread, renderQuestIllustrationSvg } from './game-menu-book';
 
-export type InventoryFilter = 'all' | 'equipment' | 'misc';
+export type InventoryFilter = BagPocketId;
 export type ManualSaveUiState = 'idle' | 'saving' | 'saved' | 'offline' | 'error';
 
 export interface GameMenuRenderContext {
@@ -525,78 +535,72 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
 
 export function renderInventoryPage(ctx: GameMenuRenderContext): string {
   const bagCap = getBagCapacity(ctx.equipment);
-  const bagCount = ctx.equipment.bagItems.length;
-  const bagName = ctx.equipment.equipped.bag?.name ?? 'Bolsa de Viajero';
-  const fillPct = Math.min(100, Math.round((bagCount / Math.max(1, bagCap)) * 100));
+  const usedCellsTotal = countUsedGridCells(ctx.equipment.bagItems);
+  const bagName = ctx.equipment.equipped.bag?.name ?? 'Mochila de Viajero';
+  const pocketSpec = getBagPocketSpec(ctx.inventoryFilter);
+  const pocketEntries = getBagItemsByPocket(ctx.equipment, pocketSpec.id);
+  const pocketUsed = countUsedGridCells(pocketEntries.map((e) => e.item));
+  const pocketTotal = pocketSpec.cols * pocketSpec.rows;
+  const fillPct = Math.min(100, Math.round((pocketUsed / Math.max(1, pocketTotal)) * 100));
 
-  const indexedItems = ctx.equipment.bagItems
-    .map((item, idx) => ({ item, idx }))
-    .filter(({ item }) => {
-      if (ctx.inventoryFilter === 'equipment') {
-        return item.category === 'equipment' && Boolean(item.slot);
-      }
-      if (ctx.inventoryFilter === 'misc') {
-        return !(item.category === 'equipment' && Boolean(item.slot));
-      }
-      return true;
-    });
+  const pocketIcons: Record<BagPocketId, string> = {
+    main: '🪵',
+    front: '🧺',
+    'side-left': '🌱',
+    'side-right': '🪓',
+  };
 
-  const emptySlotsCount = ctx.inventoryFilter === 'all' ? Math.max(0, bagCap - bagCount) : 0;
-  const emptySlotsHtml = Array.from({ length: emptySlotsCount }, (_, idx) => {
-    const slotNum = bagCount + idx + 1;
+  const pocketPillsHtml = BAG_POCKETS.map((p) => {
+    const entries = getBagItemsByPocket(ctx.equipment, p.id);
+    const units = entries.reduce((sum, e) => sum + getItemQty(e.item), 0);
     return `
-      <div class="gmenu-inv-empty-slot" aria-hidden="true">
-        <span>Hueco ${slotNum}</span>
-        <small>Disponible</small>
-      </div>
+      <button
+        type="button"
+        class="gmenu-filter-pill ${p.id === pocketSpec.id ? 'is-active' : ''}"
+        data-gmenu-inv-filter="${p.id}"
+        title="${escapeMenuHtml(`${p.label} (${p.cols}×${p.rows}) · ${p.description}`)}"
+      >
+        ${pocketIcons[p.id]} ${escapeMenuHtml(p.shortLabel)}${units > 0 ? ` (${units})` : ''}
+      </button>
     `;
   }).join('');
 
-  const cardsHtml =
-    indexedItems.length === 0 && emptySlotsCount === 0
-      ? `<div class="gmenu-empty-note">No hay objetos en esta categoría dentro de tu bolsa.</div>`
-      : indexedItems
-          .map(({ item, idx }) => {
-            const isEquipable = item.category === 'equipment' && Boolean(item.slot);
-            const qty = getItemQty(item);
-            const rarityTag =
-              item.rarityTier && item.rarityTier >= 2
-                ? `${formatRarityStars(item.rarityTier)} · `
-                : '';
-            const mods = item.toolStats
-              ? `${rarityTag}Herramienta${item.statModifiers ? ` · ${formatItemModifiersSummary(item.statModifiers)}` : ''}`
-              : isEquipable
-                ? formatItemModifiersSummary(item.statModifiers)
-                : item.cropProfile
-                  ? `${rarityTag}Semilla cultivable de huerta`
-                  : item.category === 'resource'
-                    ? `${rarityTag}Material recolectado`
-                    : `${rarityTag}Objeto de recolección / viaje`;
-            const tag = isEquipable
-              ? 'Equipar'
-              : item.category === 'seed'
-                ? 'Semilla'
-                : item.category === 'resource'
-                  ? 'Recurso'
-                  : 'Bolsa';
-            return `
-              <button
-                type="button"
-                class="gmenu-inv-card ${isEquipable ? 'is-equipable' : 'is-misc'}"
-                data-gmenu-equip-idx="${idx}"
-                title="${escapeMenuHtml(`${item.name}${qty > 1 ? ` ×${qty}` : ''}: ${item.description}`)}"
-              >
-                <span class="gmenu-inv-icon" aria-hidden="true">${item.icon}</span>
-                <div class="gmenu-inv-meta">
-                  <strong>${escapeMenuHtml(item.name)}${qty > 1 ? ` <span class="gmenu-inv-qty">×${qty}</span>` : ''}</strong>
-                  <p>${escapeMenuHtml(item.description)}</p>
-                  <small>${escapeMenuHtml(mods)}</small>
-                </div>
-                <span class="gmenu-inv-action-tag">${tag}</span>
-              </button>
-            `;
-          })
-          .join('') + emptySlotsHtml;
+  const cellsHtml: string[] = [];
+  for (let y = 0; y < pocketSpec.rows; y += 1) {
+    for (let x = 0; x < pocketSpec.cols; x += 1) {
+      cellsHtml.push(
+        `<div class="world-spatial-cell" style="grid-column:${x + 1};grid-row:${y + 1};"></div>`
+      );
+    }
+  }
+
+  const gridItemsHtml = pocketEntries
+    .map(({ item, bagIndex }) => {
+      const isEquipable = item.category === 'equipment' && Boolean(item.slot);
+      const qty = getItemQty(item);
+      const maxStack = getItemMaxStack(item);
+      const { w, h } = getItemGridSize(item);
+      const gx = item.gridX ?? 0;
+      const gy = item.gridY ?? 0;
+      const rarityTag =
+        item.rarityTier && item.rarityTier >= 2 ? ` · ${formatRarityStars(item.rarityTier)}` : '';
+      const tip = `${item.name} (${w}×${h}${item.stackable ? ` · ${qty}/${maxStack}` : ''})${rarityTag}\n${item.description}${isEquipable ? '\nClic para equipar' : ''}`;
+      return `
+        <button
+          type="button"
+          class="world-spatial-item is-cat-${item.category} ${w >= 2 ? 'is-wide' : ''} ${h >= 2 ? 'is-tall' : ''} ${isEquipable ? 'is-equipable' : ''}"
+          style="grid-column:${gx + 1} / span ${w};grid-row:${gy + 1} / span ${h};"
+          data-gmenu-equip-idx="${bagIndex}"
+          title="${escapeMenuHtml(tip)}"
+        >
+          <span class="world-spatial-item-icon" aria-hidden="true">${escapeMenuHtml(item.icon)}</span>
+          ${w >= 2 || h >= 2 ? `<span class="world-spatial-item-label">${escapeMenuHtml(item.name)}</span>` : ''}
+          ${qty > 1 || item.stackable ? `<span class="world-spatial-item-qty">×${qty}</span>` : ''}
+          <span class="world-spatial-item-dim">${w}×${h}</span>
+        </button>
+      `;
+    })
+    .join('');
 
   const wornSlotsHtml = EQUIPMENT_SLOTS.map((slotMeta) => {
     const item = ctx.equipment.equipped[slotMeta.id];
@@ -608,11 +612,17 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
         data-gmenu-unequip="${slotMeta.id}"
         title="${escapeMenuHtml(
           item
-            ? `${item.name} (${mods})${item.locked ? '' : ' · Clic para guardar en la bolsa'}`
+            ? `${item.name} (${mods})${item.locked ? '' : ' · Clic para guardar en la mochila'}`
             : `${slotMeta.label}: vacío`
         )}"
       >
-        <span class="gmenu-inv-worn-icon" aria-hidden="true">${item ? item.icon : slotMeta.icon}</span>
+        <span class="gmenu-inv-worn-icon" aria-hidden="true">${
+          slotMeta.id === 'bag'
+            ? `<img class="world-bag-mini-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+            : item
+              ? item.icon
+              : slotMeta.icon
+        }</span>
         <div class="gmenu-inv-worn-meta">
           <small>${escapeMenuHtml(slotMeta.label)}</small>
           <strong>${item ? escapeMenuHtml(item.name) : 'Ranura vacía'}</strong>
@@ -624,29 +634,48 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
 
   const leftPageHtml = `
     <div class="gmenu-page-head">
-      <div>
-        <span class="gmenu-page-kicker">INVENTARIO DEL VIAJERO</span>
-        <h2>🎒 ${escapeMenuHtml(bagName)}</h2>
-        <p class="gmenu-page-sub">Haz clic en cualquier prenda o herramienta para equiparla al instante.</p>
+      <div class="world-book-bag-head">
+        <img
+          class="world-bag-satchel-art"
+          src="${escapeMenuHtml(pocketSpec.spriteUrl)}"
+          alt="${escapeMenuHtml(pocketSpec.label)}"
+        />
+        <div>
+          <span class="gmenu-page-kicker">MOCHILA ORGANIZADA · ${pocketSpec.cols}×${pocketSpec.rows}</span>
+          <h2>${escapeMenuHtml(pocketSpec.label)}</h2>
+          <p class="gmenu-page-sub">${escapeMenuHtml(pocketSpec.description)}</p>
+        </div>
       </div>
-      <div class="gmenu-filter-pills" role="group" aria-label="Filtrar inventario">
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'all' ? 'is-active' : ''}" data-gmenu-inv-filter="all">Todos (${bagCount})</button>
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'equipment' ? 'is-active' : ''}" data-gmenu-inv-filter="equipment">Equipo</button>
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'misc' ? 'is-active' : ''}" data-gmenu-inv-filter="misc">Recolección</button>
-      </div>
+    </div>
+
+    <div class="gmenu-filter-pills" role="group" aria-label="Bolsillos de la mochila">
+      ${pocketPillsHtml}
     </div>
 
     <div class="gmenu-bag-capacity-bar">
       <div class="gmenu-bag-capacity-head">
-        <span>Espacio utilizado</span>
-        <strong>${bagCount} / ${bagCap} huecos (${fillPct}%)</strong>
+        <span>Espacio en este bolsillo</span>
+        <strong>${pocketUsed} / ${pocketTotal} casilleros (${fillPct}%)</strong>
       </div>
       <div class="gmenu-progress-bar is-parchment">
         <div class="gmenu-progress-fill" style="width:${fillPct}%"></div>
       </div>
     </div>
 
-    <div class="gmenu-inv-grid gmenu-inv-grid-book">${cardsHtml}</div>
+    <div class="world-book-spatial-wrap">
+      <div
+        class="world-spatial-grid is-book-bag"
+        style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
+      >
+        ${cellsHtml.join('')}
+        ${gridItemsHtml}
+      </div>
+      ${
+        pocketEntries.length === 0
+          ? `<div class="gmenu-empty-note">Este bolsillo está vacío. Los objetos que recolectes se ubicarán aquí automáticamente.</div>`
+          : ''
+      }
+    </div>
   `;
 
   const rightPageHtml = `
@@ -654,7 +683,7 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">ATAVÍO ACTUAL</span>
         <h2>⚔️ Equipamiento Puesto</h2>
-        <p class="gmenu-page-sub">Pulsa una ranura equipada para devolver el objeto a tu bolsa.</p>
+        <p class="gmenu-page-sub">Pulsa una ranura equipada para devolver el objeto a su bolsillo.</p>
       </div>
       <button type="button" class="gmenu-parchment-btn" data-gmenu-open="equipo">
         Ver Perfil Completo
@@ -665,12 +694,12 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
 
     <div class="gmenu-page-footnote-box">
       <div class="gmenu-footnote-metric">
-        <span>Bolsa equipada</span>
+        <span>Mochila equipada</span>
         <strong>${escapeMenuHtml(bagName)}</strong>
       </div>
       <div class="gmenu-footnote-metric">
-        <span>Huecos libres</span>
-        <strong>${Math.max(0, bagCap - bagCount)} disponibles</strong>
+        <span>Casilleros totales</span>
+        <strong>${usedCellsTotal} / ${bagCap} usados</strong>
       </div>
     </div>
   `;

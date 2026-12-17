@@ -5,6 +5,7 @@ export type RequiredToolKind = 'none' | 'any' | 'axe' | 'pickaxe';
 export type GameplayItemCategory = 'tool' | 'resource' | 'seed' | 'consumable';
 export type ObjectInteractivityMode = 'none' | 'harvestable' | 'farm-plot' | 'storage' | 'inspect';
 export type RarityTier = 1 | 2 | 3 | 4 | 5;
+export type BagPocketId = 'main' | 'front' | 'side-left' | 'side-right';
 
 export interface ItemToolStats {
   readonly toolKind: GameplayToolKind;
@@ -39,6 +40,12 @@ export interface GameplayItemDefinition {
   readonly description: string;
   readonly stackable: boolean;
   readonly maxStack: number;
+  /** Ancho en casilleros de cuadrícula (ej. tronco 2×1 -> gridW=2, semilla 1×1 -> gridW=1). */
+  readonly gridW?: number;
+  /** Alto en casilleros de cuadrícula (ej. hacha 1×2 -> gridH=2, semilla 1×1 -> gridH=1). */
+  readonly gridH?: number;
+  /** Bolsillo al que se auto-organiza el ítem en la mochila del jugador. */
+  readonly pocket?: BagPocketId;
   readonly starterQty?: number;
   /** Nivel de calidad / rareza de 1 a 5 estrellas (opcional). */
   readonly rarityTier?: RarityTier;
@@ -61,8 +68,12 @@ export interface FarmPlotConfig {
 }
 
 export interface StorageContainerConfig {
-  /** Capacidad total máxima de unidades de ítems guardados en el cofre (ej. 500). */
+  /** Capacidad orientativa de referencia (ej. 500 ítems mixtos calculados sobre la cuadrícula). */
   readonly capacityItems: number;
+  /** Columnas de la cuadrícula espacial del cofre (por defecto 12). */
+  readonly gridCols?: number;
+  /** Filas de la cuadrícula espacial del cofre (por defecto 8). */
+  readonly gridRows?: number;
   /** Título por defecto al abrir el modal del cofre. */
   readonly defaultLabel?: string;
 }

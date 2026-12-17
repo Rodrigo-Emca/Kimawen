@@ -22,6 +22,9 @@ export interface SavedLocationData {
 export interface SavedChestItemStack {
   readonly itemId: string;
   readonly qty: number;
+  /** Coordenadas en la cuadrícula espacial 2D (agregado en #022; si faltan, se auto-ubica). */
+  readonly gridX?: number;
+  readonly gridY?: number;
 }
 
 export interface SavedChestContainer {

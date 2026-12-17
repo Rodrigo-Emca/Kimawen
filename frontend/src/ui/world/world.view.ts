@@ -5,6 +5,7 @@ import {
   createStarterEquipmentState,
   equipItemFromBag,
   getDefaultPlayableCharacter,
+  moveBagItemInPocket,
   refreshEquipmentDefinitionsFromCatalog,
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
@@ -22,6 +23,7 @@ import {
   harvestFarmPlot,
   inspectRegrowingObject,
   makeFarmPlotKey,
+  moveChestItemInGrid,
   recoverOrphanRegrowingStumps,
   resolveChestStorageId,
   resolveHarvestTool,
@@ -34,6 +36,7 @@ import {
   sortAndCompactChest,
   waterFarmPlot,
   withdrawChestItemToBag,
+  type BagPocketId,
   type ChestStorageState,
   type FarmPlotRuntimeState,
   type ObjectRuntimeHealth,
@@ -285,8 +288,12 @@ export class WorldView {
       getPlayerName: () => this.characterProfile.name,
       getEquipmentState: () => this.equipmentState,
       getActiveChest: () => (this.activeChestId ? this.chestStorages.get(this.activeChestId) ?? null : null),
-      onDepositBagItem: (bagIndex, qty) => this.handleDepositBagItemToActiveChest(bagIndex, qty),
-      onWithdrawChestItem: (chestIndex, qty) => this.handleWithdrawActiveChestItemToBag(chestIndex, qty),
+      onDepositBagItem: (bagIndex, qty, pos) =>
+        this.handleDepositBagItemToActiveChest(bagIndex, qty, pos),
+      onWithdrawChestItem: (chestIndex, qty, pos) =>
+        this.handleWithdrawActiveChestItemToBag(chestIndex, qty, pos),
+      onMoveBagItem: (bagIndex, tx, ty) => this.handleMoveBagItemInPocket(bagIndex, tx, ty),
+      onMoveChestItem: (chestIndex, tx, ty) => this.handleMoveActiveChestItem(chestIndex, tx, ty),
       onDepositAllResources: () => this.handleDepositAllResourcesToActiveChest(),
       onSortChest: () => this.handleSortActiveChest(),
       onClose: () => {
@@ -1218,12 +1225,16 @@ export class WorldView {
     this.chestModal.open();
   }
 
-  private handleDepositBagItemToActiveChest(bagIndex: number, qty?: number): void {
+  private handleDepositBagItemToActiveChest(
+    bagIndex: number,
+    qty?: number,
+    preferredChestPos?: { x: number; y: number }
+  ): void {
     if (!this.activeChestId) return;
     const chest = this.chestStorages.get(this.activeChestId);
     if (!chest) return;
 
-    const res = depositBagItemToChest(this.equipmentState, chest, bagIndex, qty);
+    const res = depositBagItemToChest(this.equipmentState, chest, bagIndex, qty, preferredChestPos);
     if (res.movedQty > 0) {
       this.chestStorages.set(this.activeChestId, res.chest);
       this.commitEquipmentState(res.equipment);
@@ -1239,12 +1250,22 @@ export class WorldView {
     }
   }
 
-  private handleWithdrawActiveChestItemToBag(chestIndex: number, qty?: number): void {
-    if (!this.activeChestId) return;
+  private handleWithdrawActiveChestItemToBag(
+    chestIndex: number,
+    qty?: number,
+    preferredBagPos?: { x: number; y: number }
+  ): BagPocketId | null {
+    if (!this.activeChestId) return null;
     const chest = this.chestStorages.get(this.activeChestId);
-    if (!chest) return;
+    if (!chest) return null;
 
-    const res = withdrawChestItemToBag(this.equipmentState, chest, chestIndex, qty);
+    const res = withdrawChestItemToBag(
+      this.equipmentState,
+      chest,
+      chestIndex,
+      qty,
+      preferredBagPos
+    );
     if (res.movedQty > 0) {
       this.chestStorages.set(this.activeChestId, res.chest);
       this.commitEquipmentState(res.equipment);
@@ -1255,9 +1276,35 @@ export class WorldView {
             : '')
       );
       void this.triggerEventAutoSave();
+      return res.targetPocket ?? null;
     } else if (res.message) {
       this.chestModal.setNotice(res.message);
     }
+    return null;
+  }
+
+  private handleMoveBagItemInPocket(bagIndex: number, targetX: number, targetY: number): void {
+    const res = moveBagItemInPocket(this.equipmentState, bagIndex, targetX, targetY);
+    if (!res.moved) return;
+    this.commitEquipmentState(res.state);
+    if (res.merged) {
+      this.chestModal.setNotice('Grupos combinados dentro de la mochila.');
+    }
+    void this.triggerEventAutoSave();
+  }
+
+  private handleMoveActiveChestItem(chestIndex: number, targetX: number, targetY: number): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+    const res = moveChestItemInGrid(chest, chestIndex, targetX, targetY);
+    if (!res.moved) return;
+    this.chestStorages.set(this.activeChestId, res.chest);
+    this.chestModal.refresh();
+    if (res.merged) {
+      this.chestModal.setNotice('Grupos combinados dentro del cofre.');
+    }
+    void this.triggerEventAutoSave();
   }
 
   private handleDepositAllResourcesToActiveChest(): void {

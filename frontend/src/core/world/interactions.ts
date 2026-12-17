@@ -6,10 +6,13 @@ import {
   type PlayerEquipmentState,
 } from '../characters/equipment';
 import {
-  DEFAULT_CHEST_CAPACITY_ITEMS,
+  DEFAULT_CHEST_GRID_COLS,
+  DEFAULT_CHEST_GRID_ROWS,
   countChestTotalItems,
+  countChestUsedCells,
   formatDurationShort,
   formatRarityStars,
+  getChestTotalCells,
   getObjectInteractivityConfig,
   getRarityLabel,
   inspectFarmPlot,
@@ -312,14 +315,16 @@ export function buildObjectInteractionMenu(
   if (config?.mode === 'storage' || asset.id === 'struct-chest-wood-mossy') {
     const storageId = resolveChestStorageId(object.uid, asset.id);
     const chestState = context.chests?.get(storageId);
-    const capacity =
-      chestState?.capacityItems ?? config?.storage?.capacityItems ?? DEFAULT_CHEST_CAPACITY_ITEMS;
+    const cols = chestState?.gridCols ?? config?.storage?.gridCols ?? DEFAULT_CHEST_GRID_COLS;
+    const rows = chestState?.gridRows ?? config?.storage?.gridRows ?? DEFAULT_CHEST_GRID_ROWS;
+    const totalCells = chestState ? getChestTotalCells(chestState) : cols * rows;
+    const usedCells = chestState ? countChestUsedCells(chestState) : 0;
     const storedCount = chestState ? countChestTotalItems(chestState) : 0;
     const chestTitle = chestState?.label || config?.storage?.defaultLabel || asset.name;
     const subtitle =
       storedCount > 0
-        ? `📦 ${storedCount} / ${capacity} ítems guardados`
-        : `📦 Vacío · Capacidad ${capacity} ítems`;
+        ? `📦 ${storedCount} ítems · ${usedCells}/${totalCells} casilleros`
+        : `📦 Vacío · Cuadrícula ${cols}×${rows}`;
 
     return {
       object,
@@ -345,7 +350,7 @@ export function buildObjectInteractionMenu(
           kind: 'inspect',
           placeholderMessage:
             config?.inspectText ||
-            `Un cofre de madera con espacio para hasta ${capacity} ítems.`,
+            `Un cofre de madera con cuadrícula de ${cols}×${rows} casilleros.`,
         },
       ],
     };

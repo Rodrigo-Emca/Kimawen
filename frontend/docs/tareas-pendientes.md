@@ -49,6 +49,8 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-041 | Mapamundi Editable · Optimizar fluidez de `zoom +` (`>200%`) y paneo, más alineación del botón `⛶` en barra superior | Alta | `#013` | Completada (15/12/2026) |
 | T-042 | Mapa del Jugador (`M` / Libro) · Reemplazar mapa estático por el nuevo Mapamundi Editable conservando niebla de guerra, límites de zoom y versionado sincronizado (`dev → develop → main`) | Alta | `#013` | Completada (15/12/2026) |
 | T-043 | Jugabilidad + Modo Dev · Sistema de interactividad de objetos por PS (tala/recolección con herramientas por ataque y golpes/s), cultivos por semilla con tiempos de riego/brote/fruto y Editor Dev (`#dev-interactions`) | Alta | `#021` | Completada (17/12/2026) |
+| T-044 | Almacenamiento Realista · Cofre en cuadrícula espacial (`12×8`) con tamaños `W×H`, stacks `1–10`, drag-drop de grupo / contador al clic y Mochila de 4 bolsillos auto-organizados con arte Soft Pixel Art del bolso gastado | Alta | `#022` | Completada (17/12/2026) |
+| T-045 | Expansión de Almacenamiento · Compra de cofres adicionales en el pueblo, transporte como ítem en mochila o carreta y colocación libre en cualquier punto del mapa del jugador | Media | Por asignar | Pendiente |
 
 ---
 
@@ -440,3 +442,21 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 - **Estado:** Completada el 15/12/2026 (`138/138` tests + build limpio).
 - **Descripción:** Reemplazar el mapa estático en `PlayerWorldMapView` (al abrir con `M` o desde la Guía del Viajero) por el nuevo Mapamundi Editable, conservando las limitaciones de zoom del jugador y el ocultamiento de zonas inexploradas, con versión del mapa sincronizada con la versión del juego (`dev → develop → main`, anunciada en las Notas de la Versión sin mostrarse dentro del mapa in-game).
 - **Criterio de cierre:** El jugador ve el nuevo Mapamundi en partida con niebla de exploración y límites de zoom intactos, sincronizado al flujo de versiones `dev → develop → main`.
+
+---
+
+### T-044 - Almacenamiento Realista · Cofre en Cuadrícula Espacial (`12×8`) y Mochila de 4 Bolsillos Auto-organizados
+- **Prioridad:** Alta
+- **Rama:** `022-feature-almacenamiento-cofre-y-mochila`
+- **Estado:** Completada el 17/12/2026 (`191/191` tests + build limpio sin chunks dev)
+- **Descripción:** Evolucionar el cofre de la cabaña y la mochila del jugador a un sistema espacial por cuadrículas (`W×H` por objeto, stacks realistas `1–10`): cofre `12×8` (~500 unidades mixtas), traspaso drag-and-drop de grupo completo, selector numérico de cantidad al clic simple, y mochila estilo *Pokémon* con 4 bolsillos auto-organizados (`main` `8×4`, `front` `6×3`, `side-left` `3×3`, `side-right` `3×3`) acompañados de 5 sprites Soft Pixel Art del bolso gastado de tela con remiendos.
+- **Criterio de cierre:** Cuadrículas espaciales 2D con persistencia completa en `SaveManager`, 5 PNGs limpios en `public/assets/ui/bolso/`, tests unitarios y build de producción limpio.
+
+---
+
+### T-045 - Expansión de Almacenamiento · Compra de Cofres en el Pueblo, Transporte en Mochila/Carreta y Colocación Libre
+- **Prioridad:** Media *(planificada para etapa de Pueblo / Comercio / Carreta)*
+- **Rama:** Por asignar
+- **Estado:** Pendiente
+- **Descripción:** Permitir que, tras contar con el cofre inicial junto a la cabaña, el jugador pueda comprar cofres adicionales en el pueblo; el cofre adquirido se entrega como ítem físico transportable en la mochila o en una carreta para colocarlo libremente en cualquier lugar válido de su parcela/mapa, heredando automáticamente la regla de acceso frontal (`findFrontApproachForObject`), cuadrícula espacial independiente y persistencia en `inventory.chests` + `homestead.placedObjects`.
+- **Criterio de cierre:** Compra de cofre en tienda del pueblo, transporte como ítem, colocación interactiva en el mapa y almacenamiento persistente independiente por cada cofre colocado.

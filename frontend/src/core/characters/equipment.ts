@@ -1,12 +1,23 @@
 import { CHARACTER_STAT_LIST } from './catalog';
+import { getGameplayItemById, getGameplayItems } from '../gameplay/catalog';
 import {
-  getGameplayItemById,
-  getGameplayItems,
-  type CropSeedProfile,
-  type GameplayItemDefinition,
-  type ItemToolStats,
-  type RarityTier,
-} from '../gameplay';
+  TOTAL_BAG_GRID_CELLS,
+  ensureBagItemsPlacedInPockets,
+  findFirstFreeSpotInGrid,
+  getBagPocketSpec,
+  getItemGridSize,
+  getItemMaxStack,
+  moveOrMergeItemInGrid,
+  packItemsIntoGrid,
+  resolveItemBagPocket,
+} from '../gameplay/spatial-inventory';
+import type {
+  BagPocketId,
+  CropSeedProfile,
+  GameplayItemDefinition,
+  ItemToolStats,
+  RarityTier,
+} from '../gameplay/types';
 import type { CharacterStatKey, CharacterStats } from './types';
 
 /** Rango natural de los atributos de un personaje (sin equipamiento). */
@@ -45,10 +56,15 @@ export interface InventoryItemDefinition {
   readonly statModifiers?: Readonly<Partial<Record<CharacterStatKey, number>>>;
   readonly bagCapacity?: number;
   readonly locked?: boolean;
-  /** Cantidad apilada en este hueco de la bolsa (1 por defecto). */
+  /** Cantidad apilada en este bloque de cuadrícula (1 por defecto). */
   readonly qty?: number;
   readonly stackable?: boolean;
   readonly maxStack?: number;
+  readonly gridW?: number;
+  readonly gridH?: number;
+  readonly gridX?: number;
+  readonly gridY?: number;
+  readonly pocket?: BagPocketId;
   readonly rarityTier?: RarityTier;
   readonly toolStats?: ItemToolStats;
   readonly cropProfile?: CropSeedProfile;
@@ -96,17 +112,20 @@ export const STARTER_LINEN_TUNIC: InventoryItemDefinition = {
   icon: '👘',
   category: 'equipment',
   slot: 'body',
+  gridW: 2,
+  gridH: 2,
+  pocket: 'main',
   description: 'Vestimenta inicial de viajero en lino natural y cuerda de cáñamo.',
 };
 
 export const STARTER_TRAVEL_BAG: InventoryItemDefinition = {
   id: 'bag-traveler-basic',
-  name: 'Bolsa de Viajero',
+  name: 'Mochila de Viajero',
   icon: '🎒',
   category: 'equipment',
   slot: 'bag',
-  description: 'Bolsa ligera de tela para llevar objetos al explorar y recolectar (18 huecos).',
-  bagCapacity: 18,
+  description: 'Mochila gastada de tela con 4 bolsillos auto-organizados (68 casilleros en total).',
+  bagCapacity: TOTAL_BAG_GRID_CELLS,
   locked: true,
 };
 
@@ -121,6 +140,9 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     icon: '👢',
     category: 'equipment',
     slot: 'feet',
+    gridW: 2,
+    gridH: 1,
+    pocket: 'main',
     description: 'Suela flexible para caminar más ágil por senderos del valle.',
     statModifiers: { agilidad: 2, fuerza: -1 },
   },
@@ -130,6 +152,9 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     icon: '🪄',
     category: 'equipment',
     slot: 'hand',
+    gridW: 2,
+    gridH: 1,
+    pocket: 'main',
     description: 'Habilita y amplifica la magia arcana a costa de algo de ligereza.',
     statModifiers: { inteligencia: 3, agilidad: -1 },
   },
@@ -139,6 +164,9 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     icon: '👒',
     category: 'equipment',
     slot: 'head',
+    gridW: 2,
+    gridH: 1,
+    pocket: 'main',
     description: 'Protege del sol del valle y mejora la concentración en la huerta.',
     statModifiers: { destreza: 2, energia: 1 },
   },
@@ -148,6 +176,9 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     icon: '🧥',
     category: 'equipment',
     slot: 'body',
+    gridW: 2,
+    gridH: 2,
+    pocket: 'main',
     description: 'Prenda elegante con bolsillos ocultos que favorece el trato comercial.',
     statModifiers: { carisma: 2, resistencia: 1, fuerza: -1 },
   },
@@ -157,6 +188,9 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     icon: '💍',
     category: 'equipment',
     slot: 'accessory',
+    gridW: 1,
+    gridH: 1,
+    pocket: 'side-right',
     description: 'Pequeño amuleto artesanal asociado a hallazgos afortunados.',
     statModifiers: { suerte: 2, carisma: 1 },
   },
@@ -165,6 +199,11 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     name: 'Manzana del Valle',
     icon: '🍎',
     category: 'consumable',
+    stackable: true,
+    maxStack: 8,
+    gridW: 1,
+    gridH: 1,
+    pocket: 'front',
     description: 'Fruta fresca recolectada en la pradera. (Uso consumible en próximas etapas).',
   },
 ] as const;
@@ -187,9 +226,13 @@ export function toInventoryItemFromGameplay(
       toolStats: def.toolStats,
       stackable: false,
       maxStack: 1,
+      gridW: def.gridW ?? 1,
+      gridH: def.gridH ?? 2,
+      pocket: def.pocket ?? 'side-right',
       qty: 1,
     };
   }
+  const cappedMaxStack = def.stackable ? Math.min(10, Math.max(1, def.maxStack)) : 1;
   return {
     id: def.id,
     name: def.name,
@@ -198,8 +241,11 @@ export function toInventoryItemFromGameplay(
     description: def.description,
     rarityTier: def.rarityTier,
     stackable: def.stackable,
-    maxStack: def.maxStack,
-    qty: def.stackable ? Math.min(def.maxStack, safeQty) : 1,
+    maxStack: cappedMaxStack,
+    gridW: def.gridW,
+    gridH: def.gridH,
+    pocket: def.pocket,
+    qty: def.stackable ? Math.min(cappedMaxStack, safeQty) : 1,
     cropProfile: def.cropProfile,
   };
 }
@@ -221,7 +267,7 @@ export function createStarterEquipmentState(): PlayerEquipmentState {
       accessory: null,
       bag: STARTER_TRAVEL_BAG,
     },
-    bagItems: [...PILOT_SAMPLE_BAG_ITEMS, ...starterGameplayItems],
+    bagItems: ensureBagItemsPlacedInPockets([...PILOT_SAMPLE_BAG_ITEMS, ...starterGameplayItems]),
   };
 }
 
@@ -239,7 +285,11 @@ export function findInventoryItemById(id: string, qty = 1): InventoryItemDefinit
   }
   const staticDef = STATIC_INVENTORY_ITEMS_BY_ID.get(id);
   if (!staticDef) return null;
-  return staticDef.stackable ? { ...staticDef, qty: Math.max(1, Math.floor(qty)) } : staticDef;
+  if (staticDef.stackable) {
+    const maxStack = getItemMaxStack(staticDef);
+    return { ...staticDef, maxStack, qty: Math.min(maxStack, Math.max(1, Math.floor(qty))) };
+  }
+  return staticDef;
 }
 
 export function getItemQty(item: InventoryItemDefinition): number {
@@ -262,58 +312,135 @@ export function getSeedsInBag(state: PlayerEquipmentState): readonly InventoryIt
   return state.bagItems.filter((item) => item.category === 'seed' && Boolean(item.cropProfile));
 }
 
+export function getBagItemsByPocket(
+  state: PlayerEquipmentState,
+  pocketId: BagPocketId
+): { item: InventoryItemDefinition; bagIndex: number }[] {
+  const placedAll = ensureBagItemsPlacedInPockets(state.bagItems);
+  const result: { item: InventoryItemDefinition; bagIndex: number }[] = [];
+  for (let i = 0; i < placedAll.length; i += 1) {
+    const item = placedAll[i];
+    if (resolveItemBagPocket(item) === pocketId) {
+      result.push({ item, bagIndex: i });
+    }
+  }
+  return result;
+}
+
 export function addItemToBag(
   state: PlayerEquipmentState,
   itemId: string,
-  qty = 1
-): { state: PlayerEquipmentState; added: number; overflow: number; message?: string } {
+  qty = 1,
+  preferredPos?: { x: number; y: number }
+): {
+  state: PlayerEquipmentState;
+  added: number;
+  overflow: number;
+  pocket?: BagPocketId;
+  message?: string;
+} {
   const template = findInventoryItemById(itemId, 1);
   if (!template) {
     return { state, added: 0, overflow: qty, message: `Ítem desconocido: ${itemId}` };
   }
-  let remaining = Math.max(1, Math.floor(qty));
-  const capacity = getBagCapacity(state);
-  const nextBag = [...state.bagItems];
-  const isStackable = Boolean(template.stackable);
-  const maxStack = template.maxStack ?? (isStackable ? 99 : 1);
+  const wanted = Math.max(1, Math.floor(qty));
+  const pocketId = resolveItemBagPocket(template);
+  const pocketSpec = getBagPocketSpec(pocketId);
+  const placedAll = ensureBagItemsPlacedInPockets(state.bagItems);
 
-  if (isStackable) {
-    for (let i = 0; i < nextBag.length && remaining > 0; i += 1) {
-      const existing = nextBag[i];
-      if (existing.id !== itemId) continue;
-      const cur = getItemQty(existing);
-      const space = Math.max(0, maxStack - cur);
-      if (space <= 0) continue;
-      const toAdd = Math.min(space, remaining);
-      nextBag[i] = { ...existing, qty: cur + toAdd };
-      remaining -= toAdd;
+  const otherPocketItems: InventoryItemDefinition[] = [];
+  const samePocketItems: InventoryItemDefinition[] = [];
+  for (const item of placedAll) {
+    if (resolveItemBagPocket(item) === pocketId) {
+      samePocketItems.push(item);
+    } else {
+      otherPocketItems.push(item);
     }
   }
 
-  while (remaining > 0 && nextBag.length < capacity) {
-    const chunk = isStackable ? Math.min(maxStack, remaining) : 1;
-    nextBag.push({ ...template, qty: chunk });
-    remaining -= chunk;
-  }
+  const packed = packItemsIntoGrid(
+    pocketSpec.cols,
+    pocketSpec.rows,
+    samePocketItems,
+    template,
+    wanted,
+    preferredPos
+  );
 
-  const added = Math.max(1, Math.floor(qty)) - remaining;
-  if (added === 0) {
+  if (packed.added === 0) {
     return {
       state,
       added: 0,
-      overflow: remaining,
-      message: 'Tu bolsa está llena. Libera un hueco para guardar más objetos.',
+      overflow: wanted,
+      pocket: pocketId,
+      message: `Sin espacio en «${pocketSpec.label}» (${pocketSpec.cols}×${pocketSpec.rows}). Guardá ítems en el cofre.`,
     };
   }
 
   return {
     state: {
       ...state,
-      bagItems: nextBag,
+      bagItems: [...otherPocketItems, ...packed.items],
     },
-    added,
-    overflow: remaining,
-    ...(remaining > 0 ? { message: `Bolsa llena: solo se guardaron ${added} de ${added + remaining}.` } : {}),
+    added: packed.added,
+    overflow: packed.overflow,
+    pocket: pocketId,
+    ...(packed.overflow > 0
+      ? {
+          message: `«${pocketSpec.label}» sin espacio: solo se guardaron ${packed.added} de ${wanted}.`,
+        }
+      : {}),
+  };
+}
+
+export function moveBagItemInPocket(
+  state: PlayerEquipmentState,
+  bagIndex: number,
+  targetX: number,
+  targetY: number
+): { state: PlayerEquipmentState; moved: boolean; merged: boolean } {
+  const placedAll = ensureBagItemsPlacedInPockets(state.bagItems);
+  if (bagIndex < 0 || bagIndex >= placedAll.length) {
+    return { state, moved: false, merged: false };
+  }
+
+  const targetItem = placedAll[bagIndex];
+  const pocketId = resolveItemBagPocket(targetItem);
+  const pocketSpec = getBagPocketSpec(pocketId);
+
+  const otherPocketItems: InventoryItemDefinition[] = [];
+  const samePocketItems: InventoryItemDefinition[] = [];
+  let localIndex = -1;
+  for (let i = 0; i < placedAll.length; i += 1) {
+    const it = placedAll[i];
+    if (resolveItemBagPocket(it) === pocketId) {
+      if (i === bagIndex) localIndex = samePocketItems.length;
+      samePocketItems.push(it);
+    } else {
+      otherPocketItems.push(it);
+    }
+  }
+
+  if (localIndex < 0) return { state, moved: false, merged: false };
+  const res = moveOrMergeItemInGrid(
+    pocketSpec.cols,
+    pocketSpec.rows,
+    samePocketItems,
+    localIndex,
+    targetX,
+    targetY
+  );
+  if (!res.moved) {
+    return { state, moved: false, merged: false };
+  }
+
+  return {
+    state: {
+      ...state,
+      bagItems: [...otherPocketItems, ...res.items],
+    },
+    moved: true,
+    merged: res.merged,
   };
 }
 
@@ -371,17 +498,22 @@ export function refreshEquipmentDefinitionsFromCatalog(
 
   const nextBag = state.bagItems.map((item) => {
     const fresh = findInventoryItemById(item.id, getItemQty(item));
-    return fresh ?? item;
+    if (!fresh) return item;
+    return {
+      ...fresh,
+      ...(typeof item.gridX === 'number' ? { gridX: item.gridX } : {}),
+      ...(typeof item.gridY === 'number' ? { gridY: item.gridY } : {}),
+    };
   });
 
   return {
     equipped: nextEquipped,
-    bagItems: nextBag,
+    bagItems: ensureBagItemsPlacedInPockets(nextBag),
   };
 }
 
 export function getBagCapacity(state: PlayerEquipmentState): number {
-  return state.equipped.bag?.bagCapacity ?? 12;
+  return state.equipped.bag?.bagCapacity ?? TOTAL_BAG_GRID_CELLS;
 }
 
 export function equipItemFromBag(
@@ -406,7 +538,7 @@ export function equipItemFromBag(
   const nextBag = [...state.bagItems];
   nextBag.splice(bagIndex, 1);
   if (previous) {
-    nextBag.splice(bagIndex, 0, previous);
+    nextBag.splice(bagIndex, 0, { ...previous, gridX: undefined, gridY: undefined });
   }
 
   return {
@@ -415,7 +547,7 @@ export function equipItemFromBag(
         ...state.equipped,
         [slot]: item,
       },
-      bagItems: nextBag,
+      bagItems: ensureBagItemsPlacedInPockets(nextBag),
     },
     changed: true,
     message: `Equipado: ${item.name}`,
@@ -437,11 +569,18 @@ export function unequipSlotToBag(
       message: `"${current.name}" no se puede quitar sin reemplazarla por otra bolsa.`,
     };
   }
-  if (state.bagItems.length >= getBagCapacity(state)) {
+  const pocketId = resolveItemBagPocket(current);
+  const pocketSpec = getBagPocketSpec(pocketId);
+  const samePocket = ensureBagItemsPlacedInPockets(state.bagItems).filter(
+    (it) => resolveItemBagPocket(it) === pocketId
+  );
+  const { w, h } = getItemGridSize(current);
+  const spot = findFirstFreeSpotInGrid(pocketSpec.cols, pocketSpec.rows, samePocket, w, h);
+  if (!spot) {
     return {
       state,
       changed: false,
-      message: 'Tu bolsa está llena. Libera un hueco para guardar este objeto.',
+      message: `No hay espacio libre en «${pocketSpec.label}» para guardar ${current.name}.`,
     };
   }
 
@@ -451,10 +590,10 @@ export function unequipSlotToBag(
         ...state.equipped,
         [slot]: null,
       },
-      bagItems: [...state.bagItems, current],
+      bagItems: [...state.bagItems, { ...current, gridX: spot.x, gridY: spot.y }],
     },
     changed: true,
-    message: `Guardado en la bolsa: ${current.name}`,
+    message: `Guardado en «${pocketSpec.shortLabel}»: ${current.name}`,
   };
 }
 

@@ -157,7 +157,7 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
       equipment,
       progress,
       pageTransition: 'fade',
-      inventoryFilter: 'all',
+      inventoryFilter: 'main',
       selectedQuestChapterId: 'cap-1',
       selectedQuestId: 'quest-home',
       selectedMailId: 'mail-welcome',

@@ -9,6 +9,9 @@
       "description": "Hacha artesanal de hierro templado para talar árboles y cortar leña.",
       "stackable": false,
       "maxStack": 1,
+      "gridW": 1,
+      "gridH": 2,
+      "pocket": "side-right",
       "starterQty": 1,
       "rarityTier": 1,
       "statModifiers": {
@@ -28,6 +31,9 @@
       "description": "Herramienta robusta para picar roca y extracción mineral.",
       "stackable": false,
       "maxStack": 1,
+      "gridW": 1,
+      "gridH": 2,
+      "pocket": "side-right",
       "starterQty": 1,
       "rarityTier": 1,
       "statModifiers": {
@@ -48,6 +54,9 @@
       "description": "Regadera liviana para mantener húmedas las parcelas cultivadas de la huerta.",
       "stackable": false,
       "maxStack": 1,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "side-right",
       "starterQty": 1,
       "rarityTier": 1,
       "toolStats": {
@@ -63,7 +72,10 @@
       "category": "resource",
       "description": "Madera común firme obtenida de pinos de bosque y robles de pradera (Calidad ★).",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 5,
+      "gridW": 2,
+      "gridH": 1,
+      "pocket": "main",
       "rarityTier": 1
     },
     {
@@ -73,7 +85,10 @@
       "category": "resource",
       "description": "Madera aromática de veta cálida obtenida de pinos soleados (Calidad ★★).",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 5,
+      "gridW": 2,
+      "gridH": 1,
+      "pocket": "main",
       "rarityTier": 2
     },
     {
@@ -83,7 +98,10 @@
       "category": "resource",
       "description": "Madera noble y luminosa extraída de robles dorados de gran valor artesanal (Calidad ★★★).",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 5,
+      "gridW": 2,
+      "gridH": 1,
+      "pocket": "main",
       "rarityTier": 3
     },
     {
@@ -93,7 +111,10 @@
       "category": "resource",
       "description": "Bloques de piedra rústica extraídos de rocas con musgo.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 5,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "main",
       "rarityTier": 1
     },
     {
@@ -103,7 +124,10 @@
       "category": "resource",
       "description": "Tallos y hojas resistentes útiles para cuerdas, canastos y abono.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 10,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "front",
       "rarityTier": 1
     },
     {
@@ -113,7 +137,10 @@
       "category": "consumable",
       "description": "Frutos silvestres dulces y aromáticos recién cosechados.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 8,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "front",
       "rarityTier": 1
     },
     {
@@ -123,7 +150,10 @@
       "category": "consumable",
       "description": "Espigas doradas cosechadas en tierra fértil del valle.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 6,
+      "gridW": 2,
+      "gridH": 1,
+      "pocket": "front",
       "rarityTier": 1
     },
     {
@@ -133,7 +163,10 @@
       "category": "consumable",
       "description": "Raíz crujiente y dulce cultivada en huerta casera.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 8,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "front",
       "rarityTier": 1
     },
     {
@@ -143,7 +176,10 @@
       "category": "seed",
       "description": "Semillas rápidas de huerta. Piden riego cada 20 s, brotan en 15 s y dan fruto 25 s después.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 10,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "side-left",
       "starterQty": 4,
       "rarityTier": 1,
       "cropProfile": {
@@ -164,7 +200,10 @@
       "category": "seed",
       "description": "Cultivo tierno de ciclo corto. Pide riego cada 18 s, brota en 12 s y madura 20 s después.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 10,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "side-left",
       "starterQty": 3,
       "rarityTier": 1,
       "cropProfile": {
@@ -185,7 +224,10 @@
       "category": "seed",
       "description": "Arbusto frutal que rebrota tras cada cosecha. Pide riego cada 25 s, brota en 20 s y da fruto 30 s después.",
       "stackable": true,
-      "maxStack": 99,
+      "maxStack": 10,
+      "gridW": 1,
+      "gridH": 1,
+      "pocket": "side-left",
       "starterQty": 2,
       "rarityTier": 2,
       "cropProfile": {
@@ -461,9 +503,11 @@
       "leaveAssetId": null,
       "storage": {
         "capacityItems": 500,
+        "gridCols": 12,
+        "gridRows": 8,
         "defaultLabel": "Cofre de la Cabaña"
       },
-      "inspectText": "Un robusto cofre de madera con musgo para guardar tus recursos, herramientas y cosechas (hasta 500 ítems)."
+      "inspectText": "Un robusto cofre de madera con musgo con cuadrícula de almacenamiento (12×8 casilleros)."
     }
   }
 }

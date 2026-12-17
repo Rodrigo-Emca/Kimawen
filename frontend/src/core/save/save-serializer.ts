@@ -12,6 +12,7 @@ import {
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../characters';
+import { ensureBagItemsPlacedInPockets } from '../gameplay/spatial-inventory';
 import type { ObjectRotation } from '../map-editor';
 import {
   MAX_PLAYER_MARKERS,
@@ -70,6 +71,8 @@ export function serializeEquipmentToSaveInventory(
     bagStacks: equipment.bagItems.map((item) => ({
       itemId: item.id,
       qty: getItemQty(item),
+      ...(typeof item.gridX === 'number' ? { gridX: item.gridX } : {}),
+      ...(typeof item.gridY === 'number' ? { gridY: item.gridY } : {}),
     })),
     chests: existingChests,
   };
@@ -122,7 +125,11 @@ export function restoreEquipmentFromSaveInventory(
     for (const stack of saved.bagStacks) {
       const resolved = findInventoryItemById(stack.itemId, stack.qty);
       if (resolved) {
-        bagItems.push(resolved);
+        bagItems.push({
+          ...resolved,
+          ...(typeof stack.gridX === 'number' ? { gridX: stack.gridX } : {}),
+          ...(typeof stack.gridY === 'number' ? { gridY: stack.gridY } : {}),
+        });
       }
     }
   } else {
@@ -134,7 +141,7 @@ export function restoreEquipmentFromSaveInventory(
     }
   }
 
-  return { equipped, bagItems };
+  return { equipped, bagItems: ensureBagItemsPlacedInPockets(bagItems) };
 }
 
 export function createEmptySavePayload(
@@ -216,7 +223,7 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
   const bagStacks = Array.isArray(raw.bagStacks)
     ? raw.bagStacks
         .filter(
-          (entry): entry is { itemId: string; qty: number } =>
+          (entry): entry is { itemId: string; qty: number; gridX?: number; gridY?: number } =>
             isRecord(entry) &&
             typeof entry.itemId === 'string' &&
             entry.itemId.trim().length > 0 &&
@@ -225,7 +232,16 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
             entry.qty > 0
         )
         .slice(0, 200)
-        .map((entry) => ({ itemId: entry.itemId.trim(), qty: Math.floor(entry.qty) }))
+        .map((entry) => ({
+          itemId: entry.itemId.trim(),
+          qty: Math.floor(entry.qty),
+          ...(typeof entry.gridX === 'number' && Number.isInteger(entry.gridX) && entry.gridX >= 0
+            ? { gridX: entry.gridX }
+            : {}),
+          ...(typeof entry.gridY === 'number' && Number.isInteger(entry.gridY) && entry.gridY >= 0
+            ? { gridY: entry.gridY }
+            : {}),
+        }))
     : undefined;
   const chests: Record<string, SavedChestContainer> = {};
   if (isRecord(raw.chests)) {
@@ -233,7 +249,7 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
       if (!isRecord(chestRaw) || !Array.isArray(chestRaw.items)) continue;
       const items = chestRaw.items
         .filter(
-          (entry): entry is { itemId: string; qty: number } =>
+          (entry): entry is { itemId: string; qty: number; gridX?: number; gridY?: number } =>
             isRecord(entry) &&
             typeof entry.itemId === 'string' &&
             entry.itemId.trim().length > 0 &&
@@ -241,7 +257,16 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
             Number.isFinite(entry.qty) &&
             entry.qty > 0
         )
-        .map((entry) => ({ itemId: entry.itemId.trim(), qty: Math.floor(entry.qty) }));
+        .map((entry) => ({
+          itemId: entry.itemId.trim(),
+          qty: Math.floor(entry.qty),
+          ...(typeof entry.gridX === 'number' && Number.isInteger(entry.gridX) && entry.gridX >= 0
+            ? { gridX: entry.gridX }
+            : {}),
+          ...(typeof entry.gridY === 'number' && Number.isInteger(entry.gridY) && entry.gridY >= 0
+            ? { gridY: entry.gridY }
+            : {}),
+        }));
       chests[chestId] = {
         ...(typeof chestRaw.label === 'string' ? { label: chestRaw.label.trim() } : {}),
         items,
