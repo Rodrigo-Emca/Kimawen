@@ -31,6 +31,8 @@ export interface SavedChestContainer {
 export interface SavedInventoryData {
   readonly equippedIds: Readonly<Partial<Record<EquipmentSlotId, string | null>>>;
   readonly bagItemIds: readonly string[];
+  /** Stacks con cantidad exacta por hueco (agregado en #021; compatible hacia atrás con `bagItemIds`). */
+  readonly bagStacks?: readonly SavedChestItemStack[];
   readonly chests: Readonly<Record<string, SavedChestContainer>>;
 }
 
@@ -66,6 +68,9 @@ export interface SavedHomesteadCrop {
   readonly stage: number;
   readonly wateredAt: string | null;
   readonly plantedAt: string;
+  /** Tiempo de crecimiento efectivo acumulado en segundos (#021). */
+  readonly growthSec?: number;
+  readonly lastUpdatedAt?: string;
 }
 
 /**

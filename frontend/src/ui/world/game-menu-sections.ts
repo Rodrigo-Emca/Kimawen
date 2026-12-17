@@ -9,6 +9,7 @@ import {
   formatItemModifiersSummary,
   getBagCapacity,
   getGenderLabel,
+  getItemQty,
   type EquipmentSlotId,
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
@@ -556,21 +557,37 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
       : indexedItems
           .map(({ item, idx }) => {
             const isEquipable = item.category === 'equipment' && Boolean(item.slot);
-            const mods = formatItemModifiersSummary(item.statModifiers);
+            const qty = getItemQty(item);
+            const mods = item.toolStats
+              ? `${item.toolStats.attackDamage > 0 ? `${item.toolStats.attackDamage} PS/golpe · ` : ''}${item.toolStats.hitsPerSecond}/s${item.statModifiers ? ` · ${formatItemModifiersSummary(item.statModifiers)}` : ''}`
+              : isEquipable
+                ? formatItemModifiersSummary(item.statModifiers)
+                : item.cropProfile
+                  ? `Semilla · Riego ${item.cropProfile.waterIntervalSec}s · Brote ${item.cropProfile.sproutAfterSec}s · Fruto +${item.cropProfile.fruitAfterSec}s`
+                  : item.category === 'resource'
+                    ? 'Material recolectado'
+                    : 'Objeto de recolección / viaje';
+            const tag = isEquipable
+              ? 'Equipar'
+              : item.category === 'seed'
+                ? 'Semilla'
+                : item.category === 'resource'
+                  ? 'Recurso'
+                  : 'Bolsa';
             return `
               <button
                 type="button"
                 class="gmenu-inv-card ${isEquipable ? 'is-equipable' : 'is-misc'}"
                 data-gmenu-equip-idx="${idx}"
-                title="${escapeMenuHtml(`${item.name}: ${item.description}`)}"
+                title="${escapeMenuHtml(`${item.name}${qty > 1 ? ` ×${qty}` : ''}: ${item.description}`)}"
               >
                 <span class="gmenu-inv-icon" aria-hidden="true">${item.icon}</span>
                 <div class="gmenu-inv-meta">
-                  <strong>${escapeMenuHtml(item.name)}</strong>
+                  <strong>${escapeMenuHtml(item.name)}${qty > 1 ? ` <span class="gmenu-inv-qty">×${qty}</span>` : ''}</strong>
                   <p>${escapeMenuHtml(item.description)}</p>
-                  <small>${isEquipable ? escapeMenuHtml(mods) : 'Objeto de recolección / viaje'}</small>
+                  <small>${escapeMenuHtml(mods)}</small>
                 </div>
-                <span class="gmenu-inv-action-tag">${isEquipable ? 'Equipar' : 'Guardar'}</span>
+                <span class="gmenu-inv-action-tag">${tag}</span>
               </button>
             `;
           })

@@ -1,7 +1,14 @@
 import * as THREE from 'three';
-import { getAssetById } from '../../assets/library';
+import { getAssetById, type AssetDefinition } from '../../assets/library';
 import type { CharacterFaceRig } from '../../core/characters';
-import { findObjectsAt, type MapDocument, type PlacedObject } from '../../core/map-editor';
+import type { FarmPlotRuntimeState } from '../../core/gameplay';
+import {
+  findObjectsAt,
+  getRotatedFootprint,
+  type MapDocument,
+  type PlacedObject,
+} from '../../core/map-editor';
+import type { SavedHomesteadPlacedObject } from '../../core/save';
 import type { WorldCameraSettings } from '../../core/services/camera-settings';
 import type { Vector2 } from '../../core/types';
 import {
@@ -33,6 +40,7 @@ import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
 import { EditorTextureCache } from '../editor/texture-cache';
 import { WorldDustParticles } from './dust-particles';
+import { FarmCropsRenderLayer } from './farm-crops-layer';
 import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
 
@@ -60,8 +68,10 @@ export interface WorldViewportOptions {
   onCameraChange?: (snapshot: WorldCameraSnapshot) => void;
   onPauseToggle?: () => void;
   onPlayerInteract?: (event: { clientX: number; clientY: number }) => void;
+  buildMenuForObject?: (asset: AssetDefinition, object: PlacedObject) => ObjectInteractionMenu;
   onObjectInteract?: (event: WorldObjectInteractEvent) => void;
   onDismissInteraction?: () => void;
+  onCancelPendingAction?: () => void;
   onNavigationBlocked?: (message: string) => void;
 }
 
@@ -80,6 +90,7 @@ export class WorldViewport {
   private readonly pixelPalette: PixelMaterialPalette;
   private readonly terrainLayer: TerrainMeshLayer;
   private readonly propsLayer: PropsRenderLayer;
+  private readonly farmCropsLayer: FarmCropsRenderLayer;
   private readonly playerMesh: PlayerCharacterMesh;
   private readonly dustParticles: WorldDustParticles;
   private readonly followCamera: WorldFollowCamera;
@@ -93,8 +104,13 @@ export class WorldViewport {
 
   private readonly onPauseToggle?: () => void;
   private readonly onPlayerInteract?: (event: { clientX: number; clientY: number }) => void;
+  private readonly buildMenuForObject?: (
+    asset: AssetDefinition,
+    object: PlacedObject
+  ) => ObjectInteractionMenu;
   private readonly onObjectInteract?: (event: WorldObjectInteractEvent) => void;
   private readonly onDismissInteraction?: () => void;
+  private readonly onCancelPendingAction?: () => void;
   private readonly onNavigationBlocked?: (message: string) => void;
 
   private map: MapDocument;
@@ -109,6 +125,12 @@ export class WorldViewport {
   private joystickVector: Vector2 = { x: 0, y: 0 };
   private autoPath: Waypoint[] = [];
   private autoGoal: Waypoint | null = null;
+  private pendingArrivalAction: { faceX: number; faceZ: number; onArrive: () => void } | null =
+    null;
+  private objectHitShakes = new Map<
+    string,
+    { node: THREE.Object3D; baseX: number; baseZ: number; elapsed: number; duration: number }
+  >();
   private lastAutoDist = Infinity;
   private autoStallTimer = 0;
 
@@ -134,8 +156,10 @@ export class WorldViewport {
     this.map = options.map;
     this.onPauseToggle = options.onPauseToggle;
     this.onPlayerInteract = options.onPlayerInteract;
+    this.buildMenuForObject = options.buildMenuForObject;
     this.onObjectInteract = options.onObjectInteract;
     this.onDismissInteraction = options.onDismissInteraction;
+    this.onCancelPendingAction = options.onCancelPendingAction;
     this.onNavigationBlocked = options.onNavigationBlocked;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -177,6 +201,7 @@ export class WorldViewport {
     this.terrainLayer.setTriangleGridVisible(false);
 
     this.propsLayer = new PropsRenderLayer(this.textureCache, this.pixelPalette);
+    this.farmCropsLayer = new FarmCropsRenderLayer();
     this.playerMesh = new PlayerCharacterMesh({
       spriteSheetUrl: options.characterSpriteSheetUrl,
       faceRig: options.characterFaceRig,
@@ -212,6 +237,7 @@ export class WorldViewport {
 
     this.scene.add(this.terrainLayer.group);
     this.scene.add(this.propsLayer.group);
+    this.scene.add(this.farmCropsLayer.group);
     this.scene.add(this.destinationGroup);
     this.scene.add(this.dustParticles.group);
     this.scene.add(this.playerMesh.group);
@@ -363,9 +389,194 @@ export class WorldViewport {
   public cancelAutoWalk(): void {
     this.autoPath = [];
     this.autoGoal = null;
+    this.pendingArrivalAction = null;
     this.lastAutoDist = Infinity;
     this.autoStallTimer = 0;
     this.destinationGroup.visible = false;
+  }
+
+  public faceWorldPoint(targetX: number, targetZ: number): void {
+    const dx = targetX - this.playerState.x;
+    const dz = targetZ - this.playerState.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      this.playerState = {
+        ...this.playerState,
+        facingRad: Math.atan2(dx, dz),
+      };
+    }
+  }
+
+  public getObjectWorldCenter(object: PlacedObject): {
+    x: number;
+    y: number;
+    z: number;
+    height: number;
+  } {
+    const asset = getAssetById(object.assetId);
+    const fp = asset
+      ? getRotatedFootprint(asset.footprint, object.rotation)
+      : { width: 1, height: 1 };
+    return {
+      x: object.x + fp.width * 0.5,
+      y: 0,
+      z: object.y + fp.height * 0.5,
+      height: asset?.heightTiles ?? 1.4,
+    };
+  }
+
+  /**
+   * Acerca al jugador al borde del objeto si hace falta y ejecuta `onArrive` al llegar.
+   */
+  public walkToObjectAndRun(object: PlacedObject, onArrive: () => void): void {
+    const center = this.getObjectWorldCenter(object);
+    const asset = getAssetById(object.assetId);
+    const fp = asset
+      ? getRotatedFootprint(asset.footprint, object.rotation)
+      : { width: 1, height: 1 };
+    const reachRadius = Math.max(fp.width, fp.height) * 0.5 + 1.25;
+    const dist = Math.hypot(center.x - this.playerState.x, center.z - this.playerState.z);
+
+    if (dist <= reachRadius) {
+      this.cancelAutoWalk();
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+      return;
+    }
+
+    const approach = findApproachTileForObject(
+      this.map,
+      this.collisionMap,
+      object,
+      this.playerState.x,
+      this.playerState.z
+    );
+    if (!approach) {
+      this.onNavigationBlocked?.('No es posible llegar ahí por ahora (Obstáculo: Camino bloqueado)');
+      return;
+    }
+    this.startAutoWalkTo(approach.x, approach.z);
+    if (this.autoPath.length > 0) {
+      this.pendingArrivalAction = { faceX: center.x, faceZ: center.z, onArrive };
+    } else {
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+    }
+  }
+
+  public getObjectByUid(uid: string): PlacedObject | undefined {
+    return this.objectByUid.get(uid);
+  }
+
+  public applyHomesteadObjects(
+    removedObjectIds: ReadonlySet<string>,
+    placedObjects: readonly SavedHomesteadPlacedObject[]
+  ): void {
+    let changed = false;
+    if (removedObjectIds.size > 0) {
+      const before = this.map.objects.length;
+      this.map.objects = this.map.objects.filter((obj) => !removedObjectIds.has(obj.uid));
+      if (this.map.objects.length !== before) changed = true;
+    }
+    const existingUids = new Set(this.map.objects.map((o) => o.uid));
+    for (const placed of placedObjects) {
+      if (existingUids.has(placed.id) || removedObjectIds.has(placed.id)) continue;
+      const asset = getAssetById(placed.assetId);
+      if (!asset) continue;
+      this.map.objects.push({
+        uid: placed.id,
+        assetId: placed.assetId,
+        x: placed.x,
+        y: placed.y,
+        rotation: 0,
+        footprint: { ...asset.footprint },
+      });
+      existingUids.add(placed.id);
+      changed = true;
+    }
+    if (changed) {
+      this.refreshMapObjectsInPlace();
+    }
+  }
+
+  public removeObjectFromScene(
+    uid: string,
+    replacementAssetId?: string | null
+  ): PlacedObject | null {
+    const idx = this.map.objects.findIndex((o) => o.uid === uid);
+    if (idx === -1) return null;
+    const removed = this.map.objects[idx];
+    this.map.objects.splice(idx, 1);
+
+    let replacement: PlacedObject | null = null;
+    if (replacementAssetId) {
+      const repAsset = getAssetById(replacementAssetId);
+      const oldAsset = getAssetById(removed.assetId);
+      if (repAsset) {
+        const oldFp = oldAsset
+          ? getRotatedFootprint(oldAsset.footprint, removed.rotation)
+          : { width: 1, height: 1 };
+        const rx = removed.x + Math.floor((oldFp.width - repAsset.footprint.width) / 2);
+        const ry = removed.y + Math.floor((oldFp.height - repAsset.footprint.height) / 2);
+        const created: PlacedObject = {
+          uid: `rep_${removed.uid}_${Date.now().toString(36)}`,
+          assetId: repAsset.id,
+          x: Math.max(0, Math.min(this.map.width - repAsset.footprint.width, rx)),
+          y: Math.max(0, Math.min(this.map.height - repAsset.footprint.height, ry)),
+          rotation: 0,
+          footprint: { ...repAsset.footprint },
+        };
+        replacement = created;
+        this.map.objects.push(created);
+      }
+    }
+
+    this.refreshMapObjectsInPlace();
+    return replacement;
+  }
+
+  public triggerObjectHitFeedback(uid: string, worldX: number, worldZ: number): void {
+    this.dustParticles.emitLandingPuff(worldX, 0.16, worldZ);
+    const node = this.propsLayer.getRenderedObjectNode(uid);
+    if (!node) return;
+    const existing = this.objectHitShakes.get(uid);
+    const baseX = existing ? existing.baseX : node.position.x;
+    const baseZ = existing ? existing.baseZ : node.position.z;
+    this.objectHitShakes.set(uid, {
+      node,
+      baseX,
+      baseZ,
+      elapsed: 0,
+      duration: 0.22,
+    });
+  }
+
+  public syncFarmPlots(plots: ReadonlyMap<string, FarmPlotRuntimeState>, nowMs: number): void {
+    this.farmCropsLayer.sync(plots, nowMs);
+  }
+
+  public projectWorldToScreen(
+    worldX: number,
+    worldY: number,
+    worldZ: number
+  ): { x: number; y: number; visible: boolean } {
+    const vec = new THREE.Vector3(worldX, worldY, worldZ);
+    vec.project(this.followCamera.camera);
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    return {
+      x: (vec.x * 0.5 + 0.5) * width,
+      y: (-vec.y * 0.5 + 0.5) * height,
+      visible: vec.z >= -1 && vec.z <= 1,
+    };
+  }
+
+  private refreshMapObjectsInPlace(): void {
+    this.objectHitShakes.clear();
+    this.objectByUid = new Map(this.map.objects.map((obj) => [obj.uid, obj]));
+    this.collisionMap = buildWorldCollisionMap(this.map);
+    this.clearHoverHighlight();
+    this.propsLayer.rebuild(this.map);
+    this.propsLayer.updateCameraYaw(this.followCamera.getYawRad());
   }
 
   /**
@@ -408,6 +619,7 @@ export class WorldViewport {
     this.followCamera.dispose();
     this.terrainLayer.dispose();
     this.propsLayer.dispose();
+    this.farmCropsLayer.dispose();
     this.playerMesh.dispose();
     this.dustParticles.dispose();
     for (const geo of this.destinationGeometries) geo.dispose();
@@ -563,7 +775,10 @@ export class WorldViewport {
       const asset = getAssetById(interactiveObject.assetId);
       if (asset) {
         this.cancelAutoWalk();
-        const menu = buildObjectInteractionMenu(asset, interactiveObject);
+        this.onCancelPendingAction?.();
+        const menu = this.buildMenuForObject
+          ? this.buildMenuForObject(asset, interactiveObject)
+          : buildObjectInteractionMenu(asset, interactiveObject);
         this.onObjectInteract?.({ menu, clientX, clientY });
         return;
       }
@@ -571,6 +786,7 @@ export class WorldViewport {
 
     // 2. Clic en el terreno: cerramos cualquier menú contextual y calculamos ruta automática A*
     this.onDismissInteraction?.();
+    this.onCancelPendingAction?.();
     const ground = this.followCamera.screenToWorldGround(clientX, clientY);
     if (!ground) return;
     this.startAutoWalkTo(ground.x, ground.z);
@@ -807,7 +1023,12 @@ export class WorldViewport {
     }
 
     // Llegamos al destino
+    const arrival = this.pendingArrivalAction;
     this.cancelAutoWalk();
+    if (arrival) {
+      this.faceWorldPoint(arrival.faceX, arrival.faceZ);
+      arrival.onArrive();
+    }
     return { forward: 0, right: 0, sprint: false };
   }
 
@@ -861,6 +1082,7 @@ export class WorldViewport {
             this.destinationGroup.visible = false;
           }
           this.onDismissInteraction?.();
+          this.onCancelPendingAction?.();
         } else if (this.leftPointerDown?.isHoldMoving) {
           activeInput = this.computeHoldCursorInput(
             this.followCamera.getYawRad(),
@@ -923,6 +1145,8 @@ export class WorldViewport {
           this.idleEmoteState
         );
         this.dustParticles.update(dtSec, activeYaw);
+        this.farmCropsLayer.update(this.elapsedSec);
+        this.stepObjectHitShakes(dtSec);
         if (this.playerState.isMoving) {
           this.followCamera.clearPeekOffset();
         }
@@ -947,5 +1171,23 @@ export class WorldViewport {
     };
 
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private stepObjectHitShakes(dtSec: number): void {
+    if (this.objectHitShakes.size === 0) return;
+    for (const [uid, shake] of this.objectHitShakes.entries()) {
+      shake.elapsed += dtSec;
+      if (shake.elapsed >= shake.duration) {
+        shake.node.position.x = shake.baseX;
+        shake.node.position.z = shake.baseZ;
+        this.objectHitShakes.delete(uid);
+      } else {
+        const progress = shake.elapsed / shake.duration;
+        const amp = (1 - progress) * 0.11;
+        const wave = Math.sin(progress * Math.PI * 5);
+        shake.node.position.x = shake.baseX + wave * amp;
+        shake.node.position.z = shake.baseZ - wave * amp * 0.6;
+      }
+    }
   }
 }

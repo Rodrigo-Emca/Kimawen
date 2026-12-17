@@ -10,7 +10,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-002 | Integrar pantalla de acceso (Login Google / Email) conectada a AWS Amplify Gen 3 Auth + logo oficial y páginas legales | Alta | `#014` | Completada (16/12/2026) |
 | T-003 | Configurar Three.js HD-2D Isométrico (escena jugable `src/scenes/world/`, luz cálida y cámara de seguimiento) | Alta | `#005` | Completada (06/12/2026) |
 | T-004 | Implementar personaje jugable, colisiones reales, teclado/móvil, click-to-move A\* y menú contextual | Alta | `#005` | Completada (06/12/2026) |
-| T-005 | Crear primer módulo de granja (parcelas interactivas en `src/core/farm/`) | Media | Pendiente | Pendiente |
+| T-005 | Crear primer módulo de granja (parcelas interactivas en `src/core/farm/` / `src/core/gameplay/`) | Media | `#021` | Completada (17/12/2026) |
 | T-006 | Construir UI del Libro de Tareas y primer diálogo con NPC literario | Media | Pendiente | Pendiente |
 | T-007 | Conectar guardado local (PC/caché) + sincronización con `Kymos-Backend` | Alta | `#018` | Completada (16/12/2026) |
 | T-008 | Fase 1 Editor · Modelo de datos de mapas por tiles (`80×80`), operaciones puras, Undo/Redo y JSON | Alta | `#004` | Completada (03/12/2026) |
@@ -48,6 +48,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-040 | Mapamundi Editable · Motor cartográfico multicapa con costas por nodos, biomas/bosques en 3 densidades, sellos con límites, cuevas variadas, paneles plegables e integración en `#dev → Mundo` | Alta | `#013` | Completada (15/12/2026) |
 | T-041 | Mapamundi Editable · Optimizar fluidez de `zoom +` (`>200%`) y paneo, más alineación del botón `⛶` en barra superior | Alta | `#013` | Completada (15/12/2026) |
 | T-042 | Mapa del Jugador (`M` / Libro) · Reemplazar mapa estático por el nuevo Mapamundi Editable conservando niebla de guerra, límites de zoom y versionado sincronizado (`dev → develop → main`) | Alta | `#013` | Completada (15/12/2026) |
+| T-043 | Jugabilidad + Modo Dev · Sistema de interactividad de objetos por PS (tala/recolección con herramientas por ataque y golpes/s), cultivos por semilla con tiempos de riego/brote/fruto y Editor Dev (`#dev-interactions`) | Alta | `#021` | Completada (17/12/2026) |
 
 ---
 
@@ -87,12 +88,12 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 
 ---
 
-### T-005 - Crear primer módulo de granja (parcelas interactivas en `src/core/farm/`)
+### T-005 - Crear primer módulo de granja (parcelas interactivas en `src/core/gameplay/farm-engine.ts`)
 - **Prioridad:** Media
-- **Rama:** Por asignar
-- **Estado:** Pendiente
-- **Descripción:** Implementar estados de cultivo (vacío, sembrado, regado, listo para cosechar) en lógica pura y reflejarlos visualmente en la escena 3D.
-- **Criterio de cierre:** Tests unitarios completos del ciclo de cultivo + interacción funcional en escena.
+- **Rama:** `021-feature-interactividad-objetos-tala-y-granja`
+- **Estado:** Completada el 17/12/2026 (`177/177` tests + build limpio sin chunks dev)
+- **Descripción:** Implementado el ciclo completo de cultivo (parcela vacía → siembra de semilla desde la bolsa → riego periódico con temporizador → brote → fruto maduro → cosecha con soporte de rebrote), capa 3D `FarmCropsRenderLayer`, persistencia en `SaveManager` (`homestead.crops`) y configuración editable desde `#dev-interactions`.
+- **Criterio de cierre:** Tests unitarios completos del ciclo de cultivo en `tests/gameplay-interactions.test.ts` + interacción funcional en escena 3D.
 
 ---
 

@@ -4,6 +4,7 @@ import {
   EQUIPMENT_SLOTS,
   findInventoryItemById,
   getCharacterSpeciesById,
+  getItemQty,
   STARTER_TRAVEL_BAG,
   type CharacterGender,
   type EquipmentSlotId,
@@ -65,6 +66,10 @@ export function serializeEquipmentToSaveInventory(
   return {
     equippedIds,
     bagItemIds: equipment.bagItems.map((item) => item.id),
+    bagStacks: equipment.bagItems.map((item) => ({
+      itemId: item.id,
+      qty: getItemQty(item),
+    })),
     chests: existingChests,
   };
 }
@@ -78,7 +83,10 @@ export function restoreEquipmentFromSaveInventory(
 
   const hasExplicitEquipped =
     saved.equippedIds && Object.keys(saved.equippedIds).length > 0;
-  if (!hasExplicitEquipped && saved.bagItemIds.length === 0) {
+  const hasBagData =
+    (Array.isArray(saved.bagStacks) && saved.bagStacks.length > 0) ||
+    saved.bagItemIds.length > 0;
+  if (!hasExplicitEquipped && !hasBagData) {
     return createStarterEquipmentState();
   }
 
@@ -108,10 +116,19 @@ export function restoreEquipmentFromSaveInventory(
   }
 
   const bagItems: InventoryItemDefinition[] = [];
-  for (const id of saved.bagItemIds) {
-    const resolved = findInventoryItemById(id);
-    if (resolved) {
-      bagItems.push(resolved);
+  if (Array.isArray(saved.bagStacks) && saved.bagStacks.length > 0) {
+    for (const stack of saved.bagStacks) {
+      const resolved = findInventoryItemById(stack.itemId, stack.qty);
+      if (resolved) {
+        bagItems.push(resolved);
+      }
+    }
+  } else {
+    for (const id of saved.bagItemIds) {
+      const resolved = findInventoryItemById(id);
+      if (resolved) {
+        bagItems.push(resolved);
+      }
     }
   }
 
@@ -193,6 +210,20 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
   }
 
   const bagItemIds = toStringArray(raw.bagItemIds, 200);
+  const bagStacks = Array.isArray(raw.bagStacks)
+    ? raw.bagStacks
+        .filter(
+          (entry): entry is { itemId: string; qty: number } =>
+            isRecord(entry) &&
+            typeof entry.itemId === 'string' &&
+            entry.itemId.trim().length > 0 &&
+            typeof entry.qty === 'number' &&
+            Number.isFinite(entry.qty) &&
+            entry.qty > 0
+        )
+        .slice(0, 200)
+        .map((entry) => ({ itemId: entry.itemId.trim(), qty: Math.floor(entry.qty) }))
+    : undefined;
   const chests: Record<string, SavedChestContainer> = {};
   if (isRecord(raw.chests)) {
     for (const [chestId, chestRaw] of Object.entries(raw.chests)) {
@@ -215,7 +246,12 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
     }
   }
 
-  return { equippedIds, bagItemIds, chests };
+  return {
+    equippedIds,
+    bagItemIds,
+    ...(bagStacks ? { bagStacks } : {}),
+    chests,
+  };
 }
 
 function normalizeEconomy(raw: unknown): SavedEconomyData {
@@ -303,6 +339,8 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
             stage: number;
             wateredAt: string | null;
             plantedAt: string;
+            growthSec?: number;
+            lastUpdatedAt?: string;
           } =>
             isRecord(c) &&
             typeof c.plotKey === 'string' &&
@@ -316,6 +354,12 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
           stage: Math.max(0, Math.floor(c.stage)),
           wateredAt: typeof c.wateredAt === 'string' ? c.wateredAt : null,
           plantedAt: c.plantedAt,
+          ...(typeof c.growthSec === 'number' && Number.isFinite(c.growthSec) && c.growthSec >= 0
+            ? { growthSec: Math.round(c.growthSec * 100) / 100 }
+            : {}),
+          ...(typeof c.lastUpdatedAt === 'string' && c.lastUpdatedAt
+            ? { lastUpdatedAt: c.lastUpdatedAt }
+            : {}),
         }))
     : [];
 

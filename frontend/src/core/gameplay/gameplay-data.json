@@ -1,0 +1,391 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "hand-basic-axe",
+      "name": "Hacha de Leñador Básica",
+      "icon": "🪓",
+      "category": "tool",
+      "description": "Hacha artesanal de hierro templado para talar árboles y cortar leña (10 PS por golpe).",
+      "stackable": false,
+      "maxStack": 1,
+      "starterQty": 1,
+      "statModifiers": {
+        "fuerza": 1
+      },
+      "toolStats": {
+        "toolKind": "axe",
+        "attackDamage": 10,
+        "hitsPerSecond": 1.0
+      }
+    },
+    {
+      "id": "hand-iron-pickaxe",
+      "name": "Pico de Hierro",
+      "icon": "⛏️",
+      "category": "tool",
+      "description": "Herramienta robusta para picar roca y extracción mineral (10 PS por golpe).",
+      "stackable": false,
+      "maxStack": 1,
+      "starterQty": 1,
+      "statModifiers": {
+        "fuerza": 3,
+        "destreza": -1
+      },
+      "toolStats": {
+        "toolKind": "pickaxe",
+        "attackDamage": 10,
+        "hitsPerSecond": 0.9
+      }
+    },
+    {
+      "id": "hand-watering-can",
+      "name": "Regadera de Cobre",
+      "icon": "🚿",
+      "category": "tool",
+      "description": "Regadera liviana para mantener húmedas las parcelas cultivadas de la huerta.",
+      "stackable": false,
+      "maxStack": 1,
+      "starterQty": 1,
+      "toolStats": {
+        "toolKind": "watering-can",
+        "attackDamage": 0,
+        "hitsPerSecond": 1.2
+      }
+    },
+    {
+      "id": "res-wood-log",
+      "name": "Tronco de Madera",
+      "icon": "🪵",
+      "category": "resource",
+      "description": "Madera firme obtenida al talar árboles y troncos del valle. Útil para reparar y construir.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "res-stone-chunk",
+      "name": "Piedra del Valle",
+      "icon": "🪨",
+      "category": "resource",
+      "description": "Bloques de piedra rústica extraídos de rocas con musgo.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "res-plant-fiber",
+      "name": "Fibras Vegetales",
+      "icon": "🌿",
+      "category": "resource",
+      "description": "Tallos y hojas resistentes útiles para cuerdas, canastos y abono.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "res-wild-berries",
+      "name": "Bayas del Valle",
+      "icon": "🫐",
+      "category": "consumable",
+      "description": "Frutos silvestres dulces y aromáticos recién cosechados.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "crop-golden-wheat",
+      "name": "Trigo Dorado",
+      "icon": "🌾",
+      "category": "consumable",
+      "description": "Espigas doradas cosechadas en tierra fértil del valle.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "crop-sweet-carrot",
+      "name": "Zanahoria Dulce",
+      "icon": "🥕",
+      "category": "consumable",
+      "description": "Raíz crujiente y dulce cultivada en huerta casera.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "seed-golden-wheat",
+      "name": "Semillas de Trigo Dorado",
+      "icon": "🌾",
+      "category": "seed",
+      "description": "Semillas rápidas de huerta. Piden riego cada 20 s, brotan en 15 s y dan fruto 25 s después.",
+      "stackable": true,
+      "maxStack": 99,
+      "starterQty": 4,
+      "cropProfile": {
+        "waterIntervalSec": 20,
+        "sproutAfterSec": 15,
+        "fruitAfterSec": 25,
+        "harvestItemId": "crop-golden-wheat",
+        "harvestQtyMin": 2,
+        "harvestQtyMax": 3,
+        "regrows": false,
+        "accentColor": "#f3c75a"
+      }
+    },
+    {
+      "id": "seed-sweet-carrot",
+      "name": "Semillas de Zanahoria Dulce",
+      "icon": "🥕",
+      "category": "seed",
+      "description": "Cultivo tierno de ciclo corto. Pide riego cada 18 s, brota en 12 s y madura 20 s después.",
+      "stackable": true,
+      "maxStack": 99,
+      "starterQty": 3,
+      "cropProfile": {
+        "waterIntervalSec": 18,
+        "sproutAfterSec": 12,
+        "fruitAfterSec": 20,
+        "harvestItemId": "crop-sweet-carrot",
+        "harvestQtyMin": 2,
+        "harvestQtyMax": 3,
+        "regrows": false,
+        "accentColor": "#ee8a3c"
+      }
+    },
+    {
+      "id": "seed-valley-berry",
+      "name": "Semillas de Baya del Valle",
+      "icon": "🫐",
+      "category": "seed",
+      "description": "Arbusto frutal que rebrota tras cada cosecha. Pide riego cada 25 s, brota en 20 s y da fruto 30 s después.",
+      "stackable": true,
+      "maxStack": 99,
+      "starterQty": 2,
+      "cropProfile": {
+        "waterIntervalSec": 25,
+        "sproutAfterSec": 20,
+        "fruitAfterSec": 30,
+        "harvestItemId": "res-wild-berries",
+        "harvestQtyMin": 2,
+        "harvestQtyMax": 4,
+        "regrows": true,
+        "accentColor": "#6f7be8"
+      }
+    }
+  ],
+  "objects": {
+    "tree-pine-deep": {
+      "assetId": "tree-pine-deep",
+      "mode": "harvestable",
+      "actionLabel": "Talar",
+      "actionIcon": "🪓",
+      "maxHp": 50,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 3,
+          "maxQty": 4,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": "res-stump",
+      "inspectText": "Un robusto pino de bosque con madera resinosa ideal para construir."
+    },
+    "tree-pine-sunlit": {
+      "assetId": "tree-pine-sunlit",
+      "mode": "harvestable",
+      "actionLabel": "Talar",
+      "actionIcon": "🪓",
+      "maxHp": 50,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 3,
+          "maxQty": 4,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": "res-stump",
+      "inspectText": "Un pino soleado cuyas ramas brillan con la luz del atardecer."
+    },
+    "tree-oak-meadow": {
+      "assetId": "tree-oak-meadow",
+      "mode": "harvestable",
+      "actionLabel": "Talar",
+      "actionIcon": "🪓",
+      "maxHp": 50,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 3,
+          "maxQty": 5,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": "res-stump",
+      "inspectText": "Un roble frondoso de pradera con madera dura de gran calidad."
+    },
+    "tree-oak-autumn": {
+      "assetId": "tree-oak-autumn",
+      "mode": "harvestable",
+      "actionLabel": "Talar",
+      "actionIcon": "🪓",
+      "maxHp": 50,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 3,
+          "maxQty": 5,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": "res-stump",
+      "inspectText": "Un roble dorado de hojas cálidas cargado de buena madera."
+    },
+    "res-log-mossy": {
+      "assetId": "res-log-mossy",
+      "mode": "harvestable",
+      "actionLabel": "Cortar leña",
+      "actionIcon": "🪓",
+      "maxHp": 30,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 2,
+          "maxQty": 3,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": null,
+      "inspectText": "Un tronco caído cubierto de musgo listo para aprovechar como leña."
+    },
+    "res-stump": {
+      "assetId": "res-stump",
+      "mode": "harvestable",
+      "actionLabel": "Quitar tocón",
+      "actionIcon": "🪓",
+      "maxHp": 20,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-log",
+          "minQty": 1,
+          "maxQty": 2,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": null,
+      "inspectText": "El tocón de un árbol recién talado. Puedes retirarlo para despejar el terreno."
+    },
+    "res-rock-mossy": {
+      "assetId": "res-rock-mossy",
+      "mode": "harvestable",
+      "actionLabel": "Picar piedra",
+      "actionIcon": "⛏️",
+      "maxHp": 40,
+      "requiredToolKind": "pickaxe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-stone-chunk",
+          "minQty": 2,
+          "maxQty": 4,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": null,
+      "inspectText": "Una roca gris cubierta de musgo. Con un pico puedes extraer piedra firme."
+    },
+    "plant-bush-berries": {
+      "assetId": "plant-bush-berries",
+      "mode": "harvestable",
+      "actionLabel": "Recolectar bayas",
+      "actionIcon": "🫐",
+      "maxHp": 20,
+      "requiredToolKind": "none",
+      "bareHandDamage": 10,
+      "drops": [
+        {
+          "itemId": "res-wild-berries",
+          "minQty": 2,
+          "maxQty": 3,
+          "chance": 1
+        },
+        {
+          "itemId": "seed-valley-berry",
+          "minQty": 1,
+          "maxQty": 1,
+          "chance": 0.65
+        }
+      ],
+      "leaveAssetId": "plant-bush-lush",
+      "inspectText": "Un arbusto repleto de bayas silvestres maduras."
+    },
+    "plant-bush-lush": {
+      "assetId": "plant-bush-lush",
+      "mode": "harvestable",
+      "actionLabel": "Podar arbusto",
+      "actionIcon": "🌿",
+      "maxHp": 20,
+      "requiredToolKind": "none",
+      "bareHandDamage": 10,
+      "drops": [
+        {
+          "itemId": "res-plant-fiber",
+          "minQty": 1,
+          "maxQty": 2,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": null,
+      "inspectText": "Un arbusto frondoso que puede podarse para obtener fibras vegetales."
+    },
+    "plant-bush-flowers": {
+      "assetId": "plant-bush-flowers",
+      "mode": "harvestable",
+      "actionLabel": "Podar arbusto",
+      "actionIcon": "🌼",
+      "maxHp": 20,
+      "requiredToolKind": "none",
+      "bareHandDamage": 10,
+      "drops": [
+        {
+          "itemId": "res-plant-fiber",
+          "minQty": 1,
+          "maxQty": 2,
+          "chance": 1
+        },
+        {
+          "itemId": "seed-golden-wheat",
+          "minQty": 1,
+          "maxQty": 1,
+          "chance": 0.4
+        }
+      ],
+      "leaveAssetId": null,
+      "inspectText": "Un arbusto silvestre con pequeñas flores luminosas."
+    },
+    "terrain-soil-tilled": {
+      "assetId": "terrain-soil-tilled",
+      "mode": "farm-plot",
+      "actionLabel": "Cultivar huerta",
+      "actionIcon": "🌱",
+      "maxHp": 0,
+      "requiredToolKind": "none",
+      "bareHandDamage": 0,
+      "drops": [],
+      "leaveAssetId": null,
+      "farmPlot": {
+        "fertile": true,
+        "allowSeeds": true
+      },
+      "inspectText": "Tierra fértil recién arada, lista para plantar semillas de tu bolsa."
+    }
+  }
+}

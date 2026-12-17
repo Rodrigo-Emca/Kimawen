@@ -11,6 +11,7 @@ import {
   formatItemModifiersSummary,
   getBagCapacity,
   getGenderLabel,
+  getItemQty,
   unequipSlotToBag,
   type EquipmentSlotId,
   type PlayerCharacterProfile,
@@ -330,24 +331,37 @@ export class PlayerProfileDrawer {
         : this.equipmentState.bagItems
             .map((item, idx) => {
               const isEquipable = item.category === 'equipment' && Boolean(item.slot);
-              const mods = formatItemModifiersSummary(item.statModifiers);
+              const qty = getItemQty(item);
+              const qtySuffix = qty > 1 ? ` ×${qty}` : '';
+              const subtitle = item.toolStats
+                ? `${item.toolStats.attackDamage > 0 ? `${item.toolStats.attackDamage} PS/golpe · ` : ''}${item.toolStats.hitsPerSecond}/s`
+                : isEquipable
+                  ? formatItemModifiersSummary(item.statModifiers)
+                  : item.cropProfile
+                    ? `Semilla · Riego ${item.cropProfile.waterIntervalSec}s · Fruto ${item.cropProfile.sproutAfterSec + item.cropProfile.fruitAfterSec}s`
+                    : item.category === 'resource'
+                      ? 'Recurso recolectado'
+                      : 'Consumible / cosecha';
+              const tagLabel = isEquipable
+                ? 'Equipar'
+                : item.category === 'seed'
+                  ? 'Semilla'
+                  : item.category === 'resource'
+                    ? 'Recurso'
+                    : 'Bolsa';
               return `
                 <button
                   type="button"
                   class="world-bag-item ${isEquipable ? 'is-equipable' : 'is-misc'}"
                   data-bag-item-idx="${idx}"
-                  title="${escapeHtml(`${item.name}: ${item.description} (${mods})`)}"
+                  title="${escapeHtml(`${item.name}${qtySuffix}: ${item.description} (${subtitle})`)}"
                 >
                   <span class="world-bag-item-icon" aria-hidden="true">${item.icon}</span>
                   <div class="world-bag-item-meta">
-                    <span class="world-bag-item-name">${escapeHtml(item.name)}</span>
-                    <span class="world-bag-item-mods">${isEquipable ? escapeHtml(mods) : 'Objeto de recolección'}</span>
+                    <span class="world-bag-item-name">${escapeHtml(item.name)}${qty > 1 ? ` <strong class="world-bag-qty">×${qty}</strong>` : ''}</span>
+                    <span class="world-bag-item-mods">${escapeHtml(subtitle)}</span>
                   </div>
-                  ${
-                    isEquipable
-                      ? '<span class="world-bag-equip-tag">Equipar</span>'
-                      : '<span class="world-bag-misc-tag">Bolsa</span>'
-                  }
+                  <span class="${isEquipable ? 'world-bag-equip-tag' : 'world-bag-misc-tag'}">${tagLabel}</span>
                 </button>
               `;
             })

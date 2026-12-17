@@ -1,4 +1,11 @@
 import { CHARACTER_STAT_LIST } from './catalog';
+import {
+  getGameplayItemById,
+  getGameplayItems,
+  type CropSeedProfile,
+  type GameplayItemDefinition,
+  type ItemToolStats,
+} from '../gameplay';
 import type { CharacterStatKey, CharacterStats } from './types';
 
 /** Rango natural de los atributos de un personaje (sin equipamiento). */
@@ -31,12 +38,18 @@ export interface InventoryItemDefinition {
   readonly id: string;
   readonly name: string;
   readonly icon: string;
-  readonly category: 'equipment' | 'consumable' | 'resource';
+  readonly category: 'equipment' | 'consumable' | 'resource' | 'seed';
   readonly slot?: EquipmentSlotId;
   readonly description: string;
   readonly statModifiers?: Readonly<Partial<Record<CharacterStatKey, number>>>;
   readonly bagCapacity?: number;
   readonly locked?: boolean;
+  /** Cantidad apilada en este hueco de la bolsa (1 por defecto). */
+  readonly qty?: number;
+  readonly stackable?: boolean;
+  readonly maxStack?: number;
+  readonly toolStats?: ItemToolStats;
+  readonly cropProfile?: CropSeedProfile;
 }
 
 export interface PlayerEquipmentState {
@@ -90,8 +103,8 @@ export const STARTER_TRAVEL_BAG: InventoryItemDefinition = {
   icon: '🎒',
   category: 'equipment',
   slot: 'bag',
-  description: 'Bolsa ligera de tela para llevar objetos al explorar y recolectar (12 huecos).',
-  bagCapacity: 12,
+  description: 'Bolsa ligera de tela para llevar objetos al explorar y recolectar (18 huecos).',
+  bagCapacity: 18,
   locked: true,
 };
 
@@ -117,15 +130,6 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
     slot: 'hand',
     description: 'Habilita y amplifica la magia arcana a costa de algo de ligereza.',
     statModifiers: { inteligencia: 3, agilidad: -1 },
-  },
-  {
-    id: 'hand-iron-pickaxe',
-    name: 'Pico de Hierro',
-    icon: '⛏️',
-    category: 'equipment',
-    slot: 'hand',
-    description: 'Herramienta robusta para extracción mineral y trabajos pesados.',
-    statModifiers: { fuerza: 3, destreza: -1 },
   },
   {
     id: 'head-straw-hat',
@@ -163,7 +167,47 @@ export const PILOT_SAMPLE_BAG_ITEMS: readonly InventoryItemDefinition[] = [
   },
 ] as const;
 
+export function toInventoryItemFromGameplay(
+  def: GameplayItemDefinition,
+  qty = 1
+): InventoryItemDefinition {
+  const safeQty = Math.max(1, Math.floor(qty));
+  if (def.category === 'tool') {
+    return {
+      id: def.id,
+      name: def.name,
+      icon: def.icon,
+      category: 'equipment',
+      slot: 'hand',
+      description: def.description,
+      statModifiers: def.statModifiers,
+      toolStats: def.toolStats,
+      stackable: false,
+      maxStack: 1,
+      qty: 1,
+    };
+  }
+  return {
+    id: def.id,
+    name: def.name,
+    icon: def.icon,
+    category: def.category,
+    description: def.description,
+    stackable: def.stackable,
+    maxStack: def.maxStack,
+    qty: def.stackable ? Math.min(def.maxStack, safeQty) : 1,
+    cropProfile: def.cropProfile,
+  };
+}
+
 export function createStarterEquipmentState(): PlayerEquipmentState {
+  const starterGameplayItems: InventoryItemDefinition[] = [];
+  for (const item of getGameplayItems()) {
+    if (typeof item.starterQty === 'number' && item.starterQty > 0) {
+      starterGameplayItems.push(toInventoryItemFromGameplay(item, item.starterQty));
+    }
+  }
+
   return {
     equipped: {
       head: null,
@@ -173,19 +217,163 @@ export function createStarterEquipmentState(): PlayerEquipmentState {
       accessory: null,
       bag: STARTER_TRAVEL_BAG,
     },
-    bagItems: [...PILOT_SAMPLE_BAG_ITEMS],
+    bagItems: [...PILOT_SAMPLE_BAG_ITEMS, ...starterGameplayItems],
   };
 }
 
-const KNOWN_INVENTORY_ITEMS_BY_ID: ReadonlyMap<string, InventoryItemDefinition> = new Map(
+const STATIC_INVENTORY_ITEMS_BY_ID: ReadonlyMap<string, InventoryItemDefinition> = new Map(
   [STARTER_LINEN_TUNIC, STARTER_TRAVEL_BAG, ...PILOT_SAMPLE_BAG_ITEMS].map((item) => [
     item.id,
     item,
   ])
 );
 
-export function findInventoryItemById(id: string): InventoryItemDefinition | null {
-  return KNOWN_INVENTORY_ITEMS_BY_ID.get(id) ?? null;
+export function findInventoryItemById(id: string, qty = 1): InventoryItemDefinition | null {
+  const gameplayDef = getGameplayItemById(id);
+  if (gameplayDef) {
+    return toInventoryItemFromGameplay(gameplayDef, qty);
+  }
+  const staticDef = STATIC_INVENTORY_ITEMS_BY_ID.get(id);
+  if (!staticDef) return null;
+  return staticDef.stackable ? { ...staticDef, qty: Math.max(1, Math.floor(qty)) } : staticDef;
+}
+
+export function getItemQty(item: InventoryItemDefinition): number {
+  return typeof item.qty === 'number' && Number.isFinite(item.qty) && item.qty > 0
+    ? Math.floor(item.qty)
+    : 1;
+}
+
+export function countItemInBag(state: PlayerEquipmentState, itemId: string): number {
+  let total = 0;
+  for (const item of state.bagItems) {
+    if (item.id === itemId) {
+      total += getItemQty(item);
+    }
+  }
+  return total;
+}
+
+export function getSeedsInBag(state: PlayerEquipmentState): readonly InventoryItemDefinition[] {
+  return state.bagItems.filter((item) => item.category === 'seed' && Boolean(item.cropProfile));
+}
+
+export function addItemToBag(
+  state: PlayerEquipmentState,
+  itemId: string,
+  qty = 1
+): { state: PlayerEquipmentState; added: number; overflow: number; message?: string } {
+  const template = findInventoryItemById(itemId, 1);
+  if (!template) {
+    return { state, added: 0, overflow: qty, message: `Ítem desconocido: ${itemId}` };
+  }
+  let remaining = Math.max(1, Math.floor(qty));
+  const capacity = getBagCapacity(state);
+  const nextBag = [...state.bagItems];
+  const isStackable = Boolean(template.stackable);
+  const maxStack = template.maxStack ?? (isStackable ? 99 : 1);
+
+  if (isStackable) {
+    for (let i = 0; i < nextBag.length && remaining > 0; i += 1) {
+      const existing = nextBag[i];
+      if (existing.id !== itemId) continue;
+      const cur = getItemQty(existing);
+      const space = Math.max(0, maxStack - cur);
+      if (space <= 0) continue;
+      const toAdd = Math.min(space, remaining);
+      nextBag[i] = { ...existing, qty: cur + toAdd };
+      remaining -= toAdd;
+    }
+  }
+
+  while (remaining > 0 && nextBag.length < capacity) {
+    const chunk = isStackable ? Math.min(maxStack, remaining) : 1;
+    nextBag.push({ ...template, qty: chunk });
+    remaining -= chunk;
+  }
+
+  const added = Math.max(1, Math.floor(qty)) - remaining;
+  if (added === 0) {
+    return {
+      state,
+      added: 0,
+      overflow: remaining,
+      message: 'Tu bolsa está llena. Libera un hueco para guardar más objetos.',
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      bagItems: nextBag,
+    },
+    added,
+    overflow: remaining,
+    ...(remaining > 0 ? { message: `Bolsa llena: solo se guardaron ${added} de ${added + remaining}.` } : {}),
+  };
+}
+
+export function consumeItemFromBag(
+  state: PlayerEquipmentState,
+  itemId: string,
+  qty = 1
+): { state: PlayerEquipmentState; consumed: boolean } {
+  const needed = Math.max(1, Math.floor(qty));
+  if (countItemInBag(state, itemId) < needed) {
+    return { state, consumed: false };
+  }
+
+  let left = needed;
+  const nextBag: InventoryItemDefinition[] = [];
+  for (const item of state.bagItems) {
+    if (item.id !== itemId || left <= 0) {
+      nextBag.push(item);
+      continue;
+    }
+    const cur = getItemQty(item);
+    if (cur <= left) {
+      left -= cur;
+      // Se elimina el stack completo
+    } else {
+      nextBag.push({ ...item, qty: cur - left });
+      left = 0;
+    }
+  }
+
+  return {
+    state: {
+      ...state,
+      bagItems: nextBag,
+    },
+    consumed: true,
+  };
+}
+
+export function refreshEquipmentDefinitionsFromCatalog(
+  state: PlayerEquipmentState
+): PlayerEquipmentState {
+  const nextEquipped = { ...state.equipped } as Record<
+    EquipmentSlotId,
+    InventoryItemDefinition | null
+  >;
+  for (const slot of EQUIPMENT_SLOTS) {
+    const cur = state.equipped[slot.id];
+    if (!cur) continue;
+    const fresh = findInventoryItemById(cur.id, getItemQty(cur));
+    if (fresh) {
+      nextEquipped[slot.id] = fresh;
+    }
+  }
+
+  const nextBag = state.bagItems.map((item) => {
+    const fresh = findInventoryItemById(item.id, getItemQty(item));
+    return fresh ?? item;
+  });
+
+  return {
+    equipped: nextEquipped,
+    bagItems: nextBag,
+  };
 }
 
 export function getBagCapacity(state: PlayerEquipmentState): number {

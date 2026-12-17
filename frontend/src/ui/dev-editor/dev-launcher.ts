@@ -1,5 +1,6 @@
 import { APP_VERSION } from '../../config/app-version';
 import { getCharacterCatalog, getTravelerQuizConfig } from '../../core/characters';
+import { getGameplayConfig } from '../../core/gameplay';
 import { createStarterValleyMap, type MapDocument } from '../../core/map-editor';
 import { loadEditableWorld } from '../../world-editable/repository';
 import { ConfirmModal } from './confirm-modal';
@@ -11,6 +12,7 @@ import {
   type DevHubModuleCard,
   type DevHubTab,
 } from './dev-hub-model';
+import { DevInteractionsRepository } from './dev-interactions-repository';
 import { DevMapRepository, type SavedMapDiskSummary } from './dev-map-repository';
 import { DevQuizRepository } from './dev-quiz-repository';
 import { downloadMapJsonFile } from './maps-modal';
@@ -24,6 +26,7 @@ export interface DevLauncherOptions {
   onOpenCharacters?: () => void;
   onOpenQuiz?: () => void;
   onOpenWorld?: () => void;
+  onOpenInteractions?: () => void;
   onExit: () => void;
 }
 
@@ -50,11 +53,13 @@ export class DevLauncherView {
   private readonly repo: DevMapRepository;
   private readonly charactersRepo: DevCharactersRepository;
   private readonly quizRepo: DevQuizRepository;
+  private readonly interactionsRepo: DevInteractionsRepository;
   private readonly onTabChange?: (tab: DevHubTab) => void;
   private readonly onSelectMap: (map: MapDocument, options?: { isNew?: boolean }) => void;
   private readonly onOpenCharacters?: () => void;
   private readonly onOpenQuiz?: () => void;
   private readonly onOpenWorld?: () => void;
+  private readonly onOpenInteractions?: () => void;
   private readonly onExit: () => void;
 
   private newMapModal: NewMapModal | null = null;
@@ -68,6 +73,8 @@ export class DevLauncherView {
   private quizProfileCount: number;
   private worldContinentCount: number | null = null;
   private worldRegionCount: number | null = null;
+  private interactiveObjectsCount: number;
+  private gameplayItemsCount: number;
 
   private searchQuery = '';
   private renamingId: string | null = null;
@@ -79,12 +86,14 @@ export class DevLauncherView {
     this.repo = new DevMapRepository();
     this.charactersRepo = new DevCharactersRepository();
     this.quizRepo = new DevQuizRepository();
+    this.interactionsRepo = new DevInteractionsRepository();
     this.activeTab = options.initialTab ?? 'overview';
     this.onTabChange = options.onTabChange;
     this.onSelectMap = options.onSelectMap;
     this.onOpenCharacters = options.onOpenCharacters;
     this.onOpenQuiz = options.onOpenQuiz;
     this.onOpenWorld = options.onOpenWorld;
+    this.onOpenInteractions = options.onOpenInteractions;
     this.onExit = options.onExit;
 
     const initialCatalog = getCharacterCatalog();
@@ -93,6 +102,12 @@ export class DevLauncherView {
     const initialQuiz = getTravelerQuizConfig();
     this.quizQuestionCount = initialQuiz.questions.length;
     this.quizProfileCount = Object.keys(initialQuiz.profiles).length;
+
+    const initialGameplay = getGameplayConfig();
+    this.interactiveObjectsCount = Object.values(initialGameplay.objects).filter(
+      (o) => o.mode !== 'none'
+    ).length;
+    this.gameplayItemsCount = initialGameplay.items.length;
 
     this.render();
     window.addEventListener('keydown', this.handleKeyDown);
@@ -124,6 +139,7 @@ export class DevLauncherView {
       this.refreshCharactersMetric(),
       this.refreshQuizMetric(),
       this.refreshWorldMetric(),
+      this.refreshInteractionsMetric(),
     ]);
   }
 
@@ -182,6 +198,22 @@ export class DevLauncherView {
     }
   }
 
+  private async refreshInteractionsMetric(): Promise<void> {
+    try {
+      const cfg = await this.interactionsRepo.loadConfig();
+      if (this.disposed) return;
+      const objCount = Object.values(cfg.objects).filter((o) => o.mode !== 'none').length;
+      const itemCount = cfg.items.length;
+      if (objCount !== this.interactiveObjectsCount || itemCount !== this.gameplayItemsCount) {
+        this.interactiveObjectsCount = objCount;
+        this.gameplayItemsCount = itemCount;
+        this.render();
+      }
+    } catch {
+      // Mantiene el valor en memoria
+    }
+  }
+
   private resolvePrimaryMapSummary(): SavedMapDiskSummary | null {
     if (this.maps.length === 0) return null;
     const lastId = this.repo.getLastActiveMapId();
@@ -201,6 +233,8 @@ export class DevLauncherView {
       quizProfileCount: this.quizProfileCount,
       worldContinentCount: this.worldContinentCount,
       worldRegionCount: this.worldRegionCount,
+      interactiveObjectsCount: this.interactiveObjectsCount,
+      gameplayItemsCount: this.gameplayItemsCount,
     };
   }
 
@@ -254,7 +288,7 @@ export class DevLauncherView {
             >
               <span aria-hidden="true">🧭</span>
               <span>Herramientas</span>
-              <span class="dev-hub-tab-count">4</span>
+              <span class="dev-hub-tab-count">5</span>
             </button>
             <button
               type="button"
@@ -528,6 +562,8 @@ export class DevLauncherView {
           this.onOpenCharacters?.();
         } else if (moduleId === 'quiz') {
           this.onOpenQuiz?.();
+        } else if (moduleId === 'interactions') {
+          this.onOpenInteractions?.();
         }
       });
     });
