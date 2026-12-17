@@ -119,10 +119,14 @@ export function advanceFarmPlot(
     }
   }
 
+  const roundedGrowth = Math.round(nextGrowth * 1000) / 1000;
+  const snappedGrowth =
+    roundedGrowth >= totalRequiredSec - 0.002 ? totalRequiredSec : roundedGrowth;
+
   return {
     ...plot,
-    growthSec: Math.round(nextGrowth * 100) / 100,
-    wateredAtMs: nextGrowth >= totalRequiredSec ? null : nextWateredAt,
+    growthSec: snappedGrowth,
+    wateredAtMs: snappedGrowth >= totalRequiredSec ? null : nextWateredAt,
     lastUpdatedAtMs: safeNow,
   };
 }

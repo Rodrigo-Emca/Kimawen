@@ -160,6 +160,20 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
     expect(berryHarvest!.regrew).toBe(true);
     expect(berryHarvest!.nextPlot).not.toBeNull();
     expect(inspectFarmPlot(berryHarvest!.nextPlot!, t0 + 50_000).stage).toBe('sprout');
+
+    // Regresión B-010: avanzar en muchos ticks cortos (503ms) no debe perder precisión al llegar a madurez exacta
+    let tickPlot = waterFarmPlot(createPlantedFarmPlot(3, 3, 'seed-golden-wheat', t0), t0);
+    let now = t0;
+    for (let i = 0; i < 40; i += 1) {
+      now += 503;
+      tickPlot = advanceFarmPlot(tickPlot, now);
+    }
+    tickPlot = waterFarmPlot(tickPlot, now);
+    for (let i = 0; i < 40; i += 1) {
+      now += 503;
+      tickPlot = advanceFarmPlot(tickPlot, now);
+    }
+    expect(inspectFarmPlot(tickPlot, now).stage).toBe('mature');
   });
 
   it('persiste stacks de bolsa y parcelas cultivadas en SaveSerializer', () => {

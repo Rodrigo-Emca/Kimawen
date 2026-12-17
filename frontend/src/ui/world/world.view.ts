@@ -324,6 +324,7 @@ export class WorldView {
           void this.triggerEventAutoSave();
         } else {
           this.viewport.setPaused(false);
+          this.stepLiveFarmPlots();
         }
       },
     });
@@ -359,14 +360,16 @@ export class WorldView {
         this.handleBookOrOverlayToggle('escape');
       },
       onPlayerInteract: (event) => this.showPlayerContextMenu(event),
-      buildMenuForObject: (asset, object) =>
-        buildObjectInteractionMenu(asset, object, {
+      buildMenuForObject: (asset, object) => {
+        this.stepLiveFarmPlots();
+        return buildObjectInteractionMenu(asset, object, {
           equipment: this.equipmentState,
           healthMap: this.objectHealthMap,
           farmPlots: this.farmPlots,
           regrowingNodes: this.regrowingNodes,
           nowMs: Date.now(),
-        }),
+        });
+      },
       onObjectInteract: (event) => this.showInteractionMenu(event),
       onDismissInteraction: () => this.hideInteractionMenu(),
       onCancelPendingAction: () => this.stopActiveHarvestLoop(),
@@ -397,6 +400,7 @@ export class WorldView {
     window.addEventListener('keydown', this.handleGlobalKeyDown);
     window.addEventListener('online', this.handleNetworkStatusChange);
     window.addEventListener('offline', this.handleNetworkStatusChange);
+    window.addEventListener('focus', this.handleWindowFocus);
     document.addEventListener('visibilitychange', this.handleDocumentVisibilityChange);
     window.addEventListener('pagehide', this.handlePageHide);
 
@@ -411,7 +415,7 @@ export class WorldView {
 
     this.farmTickIntervalId = window.setInterval(() => {
       this.stepLiveFarmPlots();
-    }, 1000);
+    }, 500);
 
     if (options.initialLoad.warning) {
       this.showToast(options.initialLoad.warning);
@@ -448,6 +452,7 @@ export class WorldView {
     window.removeEventListener('keydown', this.handleGlobalKeyDown);
     window.removeEventListener('online', this.handleNetworkStatusChange);
     window.removeEventListener('offline', this.handleNetworkStatusChange);
+    window.removeEventListener('focus', this.handleWindowFocus);
     document.removeEventListener('visibilitychange', this.handleDocumentVisibilityChange);
     window.removeEventListener('pagehide', this.handlePageHide);
     this.joystickController.destroy();
@@ -813,6 +818,7 @@ export class WorldView {
       onClose: () => {
         if (!this.disposed && !this.gameMenu.isOpen() && !this.authRequiredModal.isOpen()) {
           this.viewport.setPaused(false);
+          this.stepLiveFarmPlots();
         }
       },
     });
@@ -830,6 +836,7 @@ export class WorldView {
       onCancel: () => {
         if (!this.disposed && !this.gameMenu.isOpen()) {
           this.viewport.setPaused(false);
+          this.stepLiveFarmPlots();
         }
       },
     });
@@ -896,8 +903,14 @@ export class WorldView {
     if (document.visibilityState === 'hidden') {
       this.flushSaveOnHide();
     } else if (document.visibilityState === 'visible') {
+      this.stepLiveFarmPlots();
       void this.runConnectionHeartbeat();
     }
+  };
+
+  private readonly handleWindowFocus = (): void => {
+    if (this.disposed) return;
+    this.stepLiveFarmPlots();
   };
 
   private readonly handlePageHide = (): void => {
@@ -1378,7 +1391,7 @@ export class WorldView {
   }
 
   private stepLiveFarmPlots(): void {
-    if (this.disposed || this.viewport.isPaused()) return;
+    if (this.disposed) return;
     const nowMs = Date.now();
 
     if (this.farmPlots.size > 0) {

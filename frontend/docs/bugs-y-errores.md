@@ -15,6 +15,7 @@ Historial vivo de errores detectados en **Kymos-Frontend**, su causa raíz, solu
 | B-007 | Abrir Condiciones del Servicio / Política de Privacidad desde Cuenta y pulsar «Volver» regresaba a la pantalla inicial perdiendo los datos escritos | Media | Resuelto (16/12/2026) | `#015` |
 | B-008 | Scroll vertical innecesario en el modal de `⚙ Ajustes` cortando la sección Pantalla | Baja | Resuelto (16/12/2026) | `#016` |
 | B-009 | Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen en navegador al intentar abrir/cerrar el libro) | Alta | Resuelto (16/12/2026) | `#020` |
+| B-010 | Cultivos maduros tras pausa/foco quedaban con visual de brote hasta cosechar uno | Media | Resuelto (17/12/2026) | `#021` |
 
 ---
 
@@ -175,3 +176,22 @@ Por seguridad de la Fullscreen API de los navegadores web, la tecla `Esc` fuerza
 2. **Atajo dedicado universal `Tab` (`src/core/world/game-menu.ts`, `src/ui/world/world.view.ts`):** se incorporó `resolveBookToggleKey()` habilitando **`Tab`** para abrir y cerrar la Guía del Viajero en 100 % de los navegadores (incluidos Firefox y Safari) sin abandonar nunca Pantalla Completa, respetando entradas de texto (`INPUT`/`TEXTAREA`/`SELECT`/`contentEditable`) y modales externos (`AccountModal`, `ConnectionHealthModal`, `AuthRequiredToSaveModal`).
 3. **Limpieza y pistas UI:** se eliminó el listener duplicado de `KeyF` en `WorldViewport` y se actualizaron los tooltips y ayudas visibles en HUD y Libro a **`Tab` / `Esc`** (y en `⛶` activo a *«F o mantener Esc»* cuando aplica).
 4. **Validación:** nuevas pruebas unitarias en `tests/fullscreen.test.ts` y `tests/game-menu.test.ts` (`172/172` tests en verde) + `npm run build` limpio (`dev_chunks=0`).
+
+---
+
+### B-010 - Cultivos maduros tras pausa o cambio de ventana quedaban con imagen de brote hasta cosechar uno
+
+- **Severidad:** Media *(sincronización visual de cultivos in-game)*
+- **Estado:** Resuelto el 17/12/2026 en `#021` (`021-feature-interactividad-objetos-tala-y-granja`)
+- **Módulo afectado:** `src/ui/world/world.view.ts`, `src/core/gameplay/farm-engine.ts`
+
+#### 1. Síntoma y pasos para reproducir
+Tras regar varios cultivos y dejar al personaje en pausa (o volver de la pausa/ventana), cuando los cultivos ya estaban listos para cosechar su malla 3D continuaba mostrando la etapa de brote; recién al cosechar uno de ellos, el resto de las parcelas actualizaba su visual a fruto maduro.
+
+#### 2. Causa raíz
+`stepLiveFarmPlots()` en `WorldView` retornaba temprano cuando `this.viewport.isPaused()` era `true` (pese a que el crecimiento usa tiempo real de reloj `Date.now()`) y tampoco se disparaba al salir de pausa, al recuperar el foco de la ventana ni antes de abrir el menú contextual. Además, el redondeo acumulado a 2 decimales en `advanceFarmPlot()` podía arrastrar centésimas tras muchos ticks.
+
+#### 3. Solución y verificación de regresión
+1. Se habilitó el avance visual continuo de cultivos y rebrotes en tiempo real cada `500 ms` sin bloquearlo por pausa, disparando además una sincronización inmediata al cerrar la pausa/modales, al volver a la pestaña (`visibilitychange` / `window.focus`) y antes de construir el menú contextual del objeto.
+2. Se aumentó la precisión interna de `advanceFarmPlot()` a milésimas con ajuste exacto al umbral `totalRequiredSec`.
+3. Cubierto con prueba de regresión multi-tick en `tests/gameplay-interactions.test.ts` y verificado con `npm --prefix frontend test` (`177/177`) y `npm --prefix frontend run build`.
