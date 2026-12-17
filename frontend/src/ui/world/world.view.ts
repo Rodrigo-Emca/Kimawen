@@ -1143,7 +1143,7 @@ export class WorldView {
     if (action.kind === 'open-storage') {
       const storageId = action.payload || resolveChestStorageId(menu.object.uid, menu.object.assetId);
       this.stopActiveHarvestLoop();
-      this.viewport.walkToObjectAndRun(menu.object, () => {
+      this.viewport.walkToObjectFrontAndRun(menu.object, () => {
         this.openChestStorage(storageId, menu.object.assetId, menu.title);
       });
       return;

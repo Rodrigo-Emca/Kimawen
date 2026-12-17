@@ -23,14 +23,23 @@ import {
   sortAndCompactChest,
   withdrawChestItemToBag,
 } from '../src/core/gameplay';
-import { createStarterValleyMap } from '../src/core/map-editor';
+import {
+  createMapDocument,
+  createStarterValleyMap,
+  placeObject,
+} from '../src/core/map-editor';
 import {
   createEmptySavePayload,
   normalizeSavePayload,
   restoreEquipmentFromSaveInventory,
   serializeEquipmentToSaveInventory,
 } from '../src/core/save';
-import { buildObjectInteractionMenu } from '../src/core/world';
+import {
+  buildObjectInteractionMenu,
+  buildWorldCollisionMap,
+  findFrontApproachForObject,
+  getObjectFrontTiles,
+} from '../src/core/world';
 
 describe('Sistema de almacenamiento en Cofre (500 ítems) y persistencia (#022)', () => {
   it('registra el cofre 2×1 con musgo en el catálogo, gameplay-data y junto a la cabaña inicial', () => {
@@ -184,5 +193,84 @@ describe('Sistema de almacenamiento en Cofre (500 ítems) y persistencia (#022)'
     expect(countChestTotalItems(restoredChest!)).toBe(totalStored);
     expect(restoredChest!.items.some((i) => i.id === 'res-wood-golden' && i.qty === 8)).toBe(true);
     expect(restoredChest!.items.some((i) => i.id === 'hand-basic-axe')).toBe(true);
+  });
+
+  it('exige pararse frente al cofre para abrirlo y bloquea si hay obstáculos delante (2×1 y futuros 1×1)', () => {
+    const map = createMapDocument({
+      id: 'test-chest-front',
+      name: 'Test Cofre',
+      width: 16,
+      height: 16,
+      baseTerrainId: 'terrain-grass-warm',
+    });
+
+    const chestPlaced = placeObject(map, {
+      assetId: 'struct-chest-wood-mossy',
+      x: 6,
+      y: 6,
+      footprint: { width: 2, height: 1 },
+      rotation: 0,
+    });
+    expect(chestPlaced).not.toBeNull();
+
+    // Con rotación 0°, el frente (+Z) del cofre 2×1 en (6,6) son los tiles (6,7) y (7,7)
+    expect(getObjectFrontTiles(chestPlaced!)).toEqual([
+      { x: 6, y: 7 },
+      { x: 7, y: 7 },
+    ]);
+
+    // Un cofre chico (1×1) rotado a 90° (frente hacia -X / Oeste) exige pararse en (x-1, y)
+    expect(
+      getObjectFrontTiles({
+        uid: 'small-treasure',
+        assetId: 'res-crate-wood',
+        x: 10,
+        y: 10,
+        footprint: { width: 1, height: 1 },
+        rotation: 90,
+      })
+    ).toEqual([{ x: 9, y: 10 }]);
+
+    const openCollision = buildWorldCollisionMap(map);
+
+    // Si el jugador está detrás del cofre (6.5, 5.5), NO está frente a él: debe caminar al frente (y=7)
+    const fromBehind = findFrontApproachForObject(map, openCollision, chestPlaced!, 6.5, 5.5);
+    expect(fromBehind.ok).toBe(true);
+    if (fromBehind.ok) {
+      expect(fromBehind.alreadyInFront).toBe(false);
+      expect(Math.floor(fromBehind.waypoint.z)).toBe(7);
+      expect(fromBehind.waypoints.length).toBeGreaterThan(0);
+    }
+
+    // Si ya está parado frente al cofre (6.5, 7.5), habilita apertura inmediata
+    const fromFront = findFrontApproachForObject(map, openCollision, chestPlaced!, 6.5, 7.5);
+    expect(fromFront.ok).toBe(true);
+    if (fromFront.ok) {
+      expect(fromFront.alreadyInFront).toBe(true);
+    }
+
+    // Si colocamos rocas tapando AMBOS tiles frontales (6,7) y (7,7), aunque el jugador esté pegado atrás,
+    // no puede ponerse frente al cofre y se bloquea la apertura indicando el obstáculo
+    placeObject(map, {
+      assetId: 'res-rock-mossy',
+      x: 6,
+      y: 7,
+      footprint: { width: 1, height: 1 },
+      rotation: 0,
+    });
+    placeObject(map, {
+      assetId: 'res-rock-mossy',
+      x: 7,
+      y: 7,
+      footprint: { width: 1, height: 1 },
+      rotation: 0,
+    });
+    const blockedCollision = buildWorldCollisionMap(map);
+    const blocked = findFrontApproachForObject(map, blockedCollision, chestPlaced!, 6.5, 5.5);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.obstacleLabel).toBe('Roca');
+      expect(blocked.message).toContain('frente');
+    }
   });
 });

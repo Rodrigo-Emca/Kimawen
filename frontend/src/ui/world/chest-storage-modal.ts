@@ -165,7 +165,12 @@ export class ChestStorageModal {
             .join('')
         : chest.items.length === 0
           ? `<div class="world-chest-empty">
-               <span class="world-chest-empty-icon">🧰</span>
+               <img
+                 class="world-chest-empty-sprite"
+                 src="./assets/library/estructuras/struct-chest-wood-mossy.png"
+                 alt=""
+                 aria-hidden="true"
+               />
                <p>El cofre todavía está vacío.</p>
                <small>Hacé clic en un ítem de tu mochila (o arrastralo hacia aquí) para guardarlo hasta 500 unidades.</small>
              </div>`

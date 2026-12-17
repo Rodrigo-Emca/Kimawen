@@ -515,7 +515,7 @@ export class DevInteractionsView {
             : cfg.mode === 'farm-plot'
               ? `<span class="dev-int-chip is-farm">🌱 Huerta</span>`
               : cfg.mode === 'storage'
-                ? `<span class="dev-int-chip is-farm">🧰 ${cfg.storage?.capacityItems ?? 500} ítems</span>`
+                ? `<span class="dev-int-chip is-farm">📦 ${cfg.storage?.capacityItems ?? 500} ítems</span>`
                 : cfg.mode === 'inspect'
                   ? `<span class="dev-int-chip is-inspect">👁 Ver</span>`
                   : `<span class="dev-int-chip is-none">Decor.</span>`;

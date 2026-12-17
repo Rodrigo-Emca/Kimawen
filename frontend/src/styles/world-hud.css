@@ -2606,6 +2606,14 @@
   opacity: 0.82;
 }
 
+.world-chest-empty-sprite {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  opacity: 0.9;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+}
+
 .world-chest-empty p {
   margin: 0;
   font-family: var(--font-display);

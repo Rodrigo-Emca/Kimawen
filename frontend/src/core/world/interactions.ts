@@ -318,21 +318,21 @@ export function buildObjectInteractionMenu(
     const chestTitle = chestState?.label || config?.storage?.defaultLabel || asset.name;
     const subtitle =
       storedCount > 0
-        ? `🧰 ${storedCount} / ${capacity} ítems guardados`
-        : `🧰 Vacío · Capacidad ${capacity} ítems`;
+        ? `📦 ${storedCount} / ${capacity} ítems guardados`
+        : `📦 Vacío · Capacidad ${capacity} ítems`;
 
     return {
       object,
       asset,
       title: chestTitle,
       subtitle,
-      icon: config?.actionIcon || '🧰',
+      icon: config?.actionIcon || '📦',
       actions: [
         {
           id: 'open-storage-chest',
           label: config?.actionLabel || 'Abrir cofre',
-          tooltip: 'Abrir el cofre junto a tu mochila para guardar o retirar ítems',
-          icon: config?.actionIcon || '🧰',
+          tooltip: 'Acercarte frente al cofre para abrirlo junto a tu mochila',
+          icon: config?.actionIcon || '📦',
           kind: 'open-storage',
           payload: storageId,
           primary: true,

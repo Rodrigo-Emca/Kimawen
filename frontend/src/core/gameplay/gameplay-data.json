@@ -453,7 +453,7 @@
       "assetId": "struct-chest-wood-mossy",
       "mode": "storage",
       "actionLabel": "Abrir cofre",
-      "actionIcon": "🧰",
+      "actionIcon": "📦",
       "maxHp": 0,
       "requiredToolKind": "none",
       "bareHandDamage": 0,

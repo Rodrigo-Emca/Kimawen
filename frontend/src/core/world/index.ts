@@ -65,7 +65,12 @@ export {
 export {
   describeObstacleAtTile,
   findApproachTileForObject,
+  findFrontApproachForObject,
   findWorldPath,
+  getObjectFrontTiles,
+  type FrontApproachBlocked,
+  type FrontApproachResult,
+  type FrontApproachSuccess,
   type PathResult,
   type PathResultBlocked,
   type PathResultSuccess,

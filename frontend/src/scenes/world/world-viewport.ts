@@ -21,6 +21,7 @@ import {
   createInitialJumpState,
   createInitialPlayerState,
   findApproachTileForObject,
+  findFrontApproachForObject,
   findWorldPath,
   getSurfaceElevationAt,
   isInteractiveWorldAsset,
@@ -476,7 +477,58 @@ export class WorldViewport {
       this.onNavigationBlocked?.('No es posible llegar ahí por ahora (Obstáculo: Camino bloqueado)');
       return;
     }
-    this.startAutoWalkTo(approach.x, approach.z);
+    const started = this.startAutoWalkTo(approach.x, approach.z);
+    if (!started) {
+      return;
+    }
+    if (this.autoPath.length > 0) {
+      this.pendingArrivalAction = { faceX: center.x, faceZ: center.z, onArrive };
+    } else {
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+    }
+  }
+
+  /**
+   * Regla estricta de acceso frontal (cofres de almacenamiento y cofres de tesoro):
+   * - Obliga al jugador a caminar y pararse directamente frente a la cara frontal del objeto.
+   * - Si hay obstáculos impidiendo ponerse frente a él (aunque el jugador esté de costado o atrás),
+   *   informa el obstáculo y NO ejecuta `onArrive`.
+   */
+  public walkToObjectFrontAndRun(object: PlacedObject, onArrive: () => void): void {
+    const center = this.getObjectWorldCenter(object);
+    const front = findFrontApproachForObject(
+      this.map,
+      this.collisionMap,
+      object,
+      this.playerState.x,
+      this.playerState.z
+    );
+
+    if (!front.ok) {
+      this.cancelAutoWalk();
+      this.onNavigationBlocked?.(front.message);
+      return;
+    }
+
+    if (front.alreadyInFront) {
+      this.cancelAutoWalk();
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+      return;
+    }
+
+    this.autoPath = front.waypoints;
+    this.autoGoal = front.waypoints[front.waypoints.length - 1] ?? front.waypoint;
+    this.lastAutoDist = Infinity;
+    this.autoStallTimer = 0;
+
+    if (this.autoGoal) {
+      const elev = getSurfaceElevationAt(this.collisionMap, this.autoGoal.x, this.autoGoal.z);
+      this.destinationGroup.position.set(this.autoGoal.x, elev + 0.032, this.autoGoal.z);
+      this.destinationGroup.visible = true;
+    }
+
     if (this.autoPath.length > 0) {
       this.pendingArrivalAction = { faceX: center.x, faceZ: center.z, onArrive };
     } else {
@@ -902,7 +954,7 @@ export class WorldViewport {
     this.startAutoWalkTo(ground.x, ground.z);
   }
 
-  private startAutoWalkTo(targetX: number, targetZ: number): void {
+  private startAutoWalkTo(targetX: number, targetZ: number): boolean {
     const result = findWorldPath(
       this.map,
       this.collisionMap,
@@ -915,7 +967,7 @@ export class WorldViewport {
     if (!result.ok) {
       this.cancelAutoWalk();
       this.onNavigationBlocked?.(result.message);
-      return;
+      return false;
     }
 
     this.autoPath = result.waypoints;
@@ -928,6 +980,7 @@ export class WorldViewport {
       this.destinationGroup.position.set(this.autoGoal.x, elev + 0.032, this.autoGoal.z);
       this.destinationGroup.visible = true;
     }
+    return true;
   }
 
   private pickInteractiveObjectAt(clientX: number, clientY: number): PlacedObject | null {
