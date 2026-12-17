@@ -35,6 +35,7 @@ import {
   serializeEquipmentToSaveInventory,
 } from '../src/core/save/save-serializer';
 import { buildObjectInteractionMenu } from '../src/core/world/interactions';
+import { computePlayerHitboxSpec } from '../src/scenes/world/player-mesh';
 
 describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', () => {
   it('valida el catálogo base gameplay-data.json y el cálculo de golpes PS / herramienta', () => {
@@ -311,5 +312,14 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
       nowMs: t0,
     });
     expect(seededPlotMenu.actions[0].kind).toBe('water-crop');
+  });
+
+  it('calcula un hitbox ovalado compacto (cabeza y torso) que no invade celdas vecinas (B-011)', () => {
+    const baseSize = 1.91; // 1.56 * FORESHORTEN_COMPENSATION
+    const spec = computePlayerHitboxSpec(baseSize, baseSize);
+    expect(spec.width).toBeLessThan(0.55);
+    expect(spec.height).toBeLessThan(0.95);
+    expect(spec.centerY).toBeGreaterThan(0.5);
+    expect(spec.centerY).toBeLessThan(0.9);
   });
 });
