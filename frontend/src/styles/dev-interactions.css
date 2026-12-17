@@ -205,6 +205,23 @@
   font-weight: 700;
 }
 
+.dev-int-tier-pills {
+  padding-top: 4px;
+  border-top: 1px dashed rgba(243, 199, 132, 0.14);
+}
+
+.dev-int-pill.is-tier-pill {
+  border-color: rgba(243, 199, 132, 0.26);
+  color: #f6dc9c;
+}
+
+.dev-int-pill.is-tier-pill.is-active {
+  background: rgba(232, 168, 90, 0.3);
+  border-color: #f7d170;
+  color: #fff6db;
+  font-weight: 700;
+}
+
 .dev-int-list {
   flex: 1;
   overflow-y: auto;

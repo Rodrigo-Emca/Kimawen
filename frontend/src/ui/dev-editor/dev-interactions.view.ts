@@ -104,6 +104,7 @@ export class DevInteractionsView {
   private activeTab: DevInteractionsTab = 'objects';
   private objectCategoryFilter: AssetCategoryId | 'all' = 'all';
   private onlyInteractiveFilter = false;
+  private tierFilter: RarityTier | 'all' = 'all';
   private objectSearch = '';
   private selectedAssetId: string;
   private selectedItemId: string;
@@ -465,7 +466,11 @@ export class DevInteractionsView {
       if (this.objectCategoryFilter !== 'all' && asset.category !== this.objectCategoryFilter) {
         return false;
       }
-      if (this.onlyInteractiveFilter && this.getMutableObjectConfig(asset.id).mode === 'none') {
+      const cfg = this.getMutableObjectConfig(asset.id);
+      if (this.onlyInteractiveFilter && cfg.mode === 'none') {
+        return false;
+      }
+      if (this.tierFilter !== 'all' && cfg.rarityTier !== this.tierFilter) {
         return false;
       }
       if (!q) return true;
@@ -483,6 +488,17 @@ export class DevInteractionsView {
         (cat) => `
           <button type="button" class="dev-int-pill ${this.objectCategoryFilter === cat.id ? 'is-active' : ''}" data-di-cat="${cat.id}">
             ${escapeHtml(cat.label)}
+          </button>
+        `
+      ),
+    ].join('');
+
+    const tierPills = [
+      `<button type="button" class="dev-int-pill is-tier-pill ${this.tierFilter === 'all' ? 'is-active' : ''}" data-di-tier="all">Todos los tiers</button>`,
+      ...([1, 2, 3, 4, 5] as const).map(
+        (tier) => `
+          <button type="button" class="dev-int-pill is-tier-pill ${this.tierFilter === tier ? 'is-active' : ''}" data-di-tier="${tier}" title="Filtrar por Tier ${tier} (${RARITY_TIER_META[tier].label})">
+            ★${tier}
           </button>
         `
       ),
@@ -531,6 +547,7 @@ export class DevInteractionsView {
           data-di-obj-search
         />
         <div class="dev-int-pills">${catPills}</div>
+        <div class="dev-int-pills dev-int-tier-pills" role="group" aria-label="Filtrar por Tier de rareza">${tierPills}</div>
         <div class="dev-int-list">${listHtml || '<div class="dev-int-empty">Sin objetos coincidentes.</div>'}</div>
       </aside>
 
@@ -1122,6 +1139,19 @@ export class DevInteractionsView {
     this.root.querySelectorAll<HTMLButtonElement>('[data-di-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.objectCategoryFilter = (btn.dataset.diCat as AssetCategoryId | 'all') ?? 'all';
+        this.render();
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-tier]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.diTier;
+        if (raw === 'all' || !raw) {
+          this.tierFilter = 'all';
+        } else {
+          const parsed = Number(raw);
+          this.tierFilter = parsed >= 1 && parsed <= 5 ? (parsed as RarityTier) : 'all';
+        }
         this.render();
       });
     });
