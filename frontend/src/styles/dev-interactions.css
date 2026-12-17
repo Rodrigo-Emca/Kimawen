@@ -526,6 +526,239 @@
   font-weight: 600;
 }
 
+/* ── Simulador InPlay embebido (#dev-interactions) ─────────────────────── */
+.dev-sim-card {
+  border-color: rgba(243, 199, 132, 0.34);
+  background: linear-gradient(180deg, rgba(28, 20, 26, 0.88), rgba(18, 13, 18, 0.92));
+}
+
+.dev-sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dev-sim-select {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+.dev-sim-stage {
+  position: relative;
+  height: 176px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(243, 199, 132, 0.28);
+  background: linear-gradient(180deg, #43324b 0%, #6f4e52 46%, #7d944e 47%, #587236 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 64px;
+  padding: 18px 24px 22px;
+}
+
+.dev-sim-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 224, 152, 0.16), transparent 72%);
+  pointer-events: none;
+}
+
+.dev-sim-actor,
+.dev-sim-target {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dev-sim-char-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+  transition: transform 0.12s ease;
+}
+
+.dev-sim-stage.is-hitting .dev-sim-char-img {
+  transform: translateX(18px) rotate(8deg) scale(1.04);
+}
+
+.dev-sim-actor-label {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(20, 14, 18, 0.72);
+  color: #f5e9d3;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.dev-sim-object-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 84px;
+  min-height: 92px;
+}
+
+.dev-sim-object-img {
+  max-width: 108px;
+  max-height: 108px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.48));
+  transition: transform 0.12s ease;
+}
+
+.dev-sim-object-img.is-stump {
+  max-width: 68px;
+  max-height: 68px;
+}
+
+.dev-sim-stage.is-hitting .dev-sim-object-img {
+  transform: translateX(6px) rotate(5deg);
+}
+
+.dev-sim-sapling-sprout {
+  position: absolute;
+  top: 18px;
+  right: 12px;
+  font-size: 1.85rem;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+  animation: devSimSway 2.4s ease-in-out infinite;
+}
+
+@keyframes devSimSway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+.dev-sim-object-gone {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px dashed rgba(245, 233, 211, 0.45);
+  background: rgba(20, 14, 18, 0.48);
+  font-size: 0.76rem;
+  color: rgba(245, 233, 211, 0.84);
+}
+
+.dev-sim-hp-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(22, 15, 20, 0.85);
+  border: 1px solid rgba(243, 199, 132, 0.36);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff6e4;
+}
+
+.dev-sim-hp-track {
+  width: 74px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.dev-sim-hp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e07052, #f5b963);
+  transition: width 120ms ease;
+}
+
+.dev-sim-float-pill {
+  position: absolute;
+  top: -12px;
+  right: -18px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 22, 22, 0.9);
+  border: 1px solid rgba(255, 212, 132, 0.6);
+  color: #ffe8a8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dev-sim-crop-layer {
+  position: absolute;
+  bottom: 24px;
+  font-size: 1.7rem;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+}
+
+.dev-sim-crop-layer.is-mature {
+  font-size: 2.1rem;
+  filter: drop-shadow(0 0 8px var(--crop-accent, #f3c75a));
+}
+
+.dev-sim-crop-badge {
+  position: absolute;
+  top: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dev-sim-crop-badge.is-water {
+  background: rgba(20, 48, 72, 0.9);
+  border: 1px solid #7dd3fc;
+  color: #bae6fd;
+}
+
+.dev-sim-crop-badge.is-grow {
+  background: rgba(30, 56, 26, 0.9);
+  border: 1px solid #a3e635;
+  color: #d9f99d;
+}
+
+.dev-sim-crop-badge.is-ready {
+  background: rgba(74, 48, 16, 0.94);
+  border: 1px solid #f7d170;
+  color: #fff2be;
+}
+
+.dev-sim-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(16, 12, 16, 0.65);
+  border: 1px solid rgba(243, 199, 132, 0.16);
+  font-size: 0.8rem;
+}
+
+.dev-sim-log {
+  color: #f5e9d3;
+}
+
+.dev-sim-metrics {
+  color: rgba(243, 199, 132, 0.88);
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .dev-int-body {
     grid-template-columns: 1fr;

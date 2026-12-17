@@ -6,12 +6,14 @@ import {
   type AssetDefinition,
 } from '../../assets/library';
 import {
+  RARITY_TIER_META,
   applyGameplayConfigUpdates,
   cloneGameplayConfig,
   computeHitsToHarvest,
   computeSecondsToHarvest,
   createDefaultObjectInteractivityConfig,
   formatDurationShort,
+  formatRarityStars,
   getGameplayConfig,
   validateGameplayConfig,
   type GameplayConfigDocument,
@@ -21,8 +23,10 @@ import {
   type ObjectDropEntry,
   type ObjectInteractivityConfig,
   type ObjectInteractivityMode,
+  type RarityTier,
   type RequiredToolKind,
 } from '../../core/gameplay';
+import { DevInteractionSimulator } from './dev-interaction-simulator';
 import { DevInteractionsRepository } from './dev-interactions-repository';
 
 export type DevInteractionsTab = 'objects' | 'items' | 'seeds';
@@ -106,6 +110,7 @@ export class DevInteractionsView {
 
   private dirty = false;
   private saving = false;
+  private simulator: DevInteractionSimulator | null = null;
   private toastMessage: { text: string; tone: 'info' | 'error' } | null = null;
   private toastTimer: number | undefined;
   private disposed = false;
@@ -131,6 +136,8 @@ export class DevInteractionsView {
 
   public dispose(): void {
     this.disposed = true;
+    this.simulator?.dispose();
+    this.simulator = null;
     window.removeEventListener('keydown', this.handleKeyDown);
     if (this.toastTimer !== undefined) {
       window.clearTimeout(this.toastTimer);
@@ -349,6 +356,8 @@ export class DevInteractionsView {
   }
 
   private render(): void {
+    this.simulator?.dispose();
+    this.simulator = null;
     const validation = validateGameplayConfig(this.draft);
     const activeObjectsCount = Object.values(this.draft.objects).filter(
       (o) => o.mode !== 'none'
@@ -433,6 +442,19 @@ export class DevInteractionsView {
     `;
 
     this.bindEvents();
+
+    if (this.activeTab === 'objects') {
+      const simHost = this.root.querySelector<HTMLElement>('[data-di-simulator-host]');
+      const selectedAsset = getAssetById(this.selectedAssetId) ?? this.propAssets[0];
+      if (simHost && selectedAsset) {
+        this.simulator = new DevInteractionSimulator({
+          host: simHost,
+          asset: selectedAsset,
+          config: this.getMutableObjectConfig(selectedAsset.id),
+          draft: this.draft,
+        });
+      }
+    }
   }
 
   private renderObjectsTab(): string {
@@ -466,7 +488,7 @@ export class DevInteractionsView {
         const isSelected = asset.id === this.selectedAssetId;
         const statusChip =
           cfg.mode === 'harvestable'
-            ? `<span class="dev-int-chip is-hp">❤️ ${cfg.maxHp} PS</span>`
+            ? `<span class="dev-int-chip is-hp">${cfg.rarityTier ? `${'★'.repeat(cfg.rarityTier)} · ` : ''}${cfg.maxHp} PS</span>`
             : cfg.mode === 'farm-plot'
               ? `<span class="dev-int-chip is-farm">🌱 Huerta</span>`
               : cfg.mode === 'inspect'
@@ -524,6 +546,13 @@ export class DevInteractionsView {
       .map(
         (k) =>
           `<option value="${k}" ${cfg.requiredToolKind === k ? 'selected' : ''}>${escapeHtml(REQUIRED_TOOL_LABELS[k])}</option>`
+      )
+      .join('');
+
+    const rarityOptions = ([1, 2, 3, 4, 5] as const)
+      .map(
+        (tier) =>
+          `<option value="${tier}" ${(cfg.rarityTier ?? 1) === tier ? 'selected' : ''}>${formatRarityStars(tier)} · Nivel ${tier} (${RARITY_TIER_META[tier].label})</option>`
       )
       .join('');
 
@@ -632,10 +661,15 @@ export class DevInteractionsView {
         cfg.mode === 'harvestable'
           ? `
         <div class="dev-int-card">
-          <h3>🪓 Resistencia (PS) y Herramienta</h3>
+          <h3>🪓 Resistencia (PS), Rareza y Herramienta</h3>
           <div class="dev-int-form-grid">
             <label class="dev-int-field">
-              <span>Vida del objeto (PS)</span>
+              <span>Rareza / Tier (1 a 5 estrellas)</span>
+              <select class="dev-int-input" data-di-obj-field="rarityTier">${rarityOptions}</select>
+            </label>
+
+            <label class="dev-int-field is-narrow">
+              <span>Vida (PS)</span>
               <input type="number" class="dev-int-input" min="1" max="9999" step="5" value="${cfg.maxHp}" data-di-obj-field="maxHp" />
             </label>
 
@@ -644,8 +678,8 @@ export class DevInteractionsView {
               <select class="dev-int-input" data-di-obj-field="requiredToolKind">${reqToolOptions}</select>
             </label>
 
-            <label class="dev-int-field">
-              <span>Daño sin herramienta (0 = exige)</span>
+            <label class="dev-int-field is-narrow">
+              <span>Daño a mano</span>
               <input type="number" class="dev-int-input" min="0" max="100" value="${cfg.bareHandDamage}" data-di-obj-field="bareHandDamage" />
             </label>
           </div>
@@ -659,6 +693,44 @@ export class DevInteractionsView {
             <span>Al llegar a 0 PS (destruido)</span>
             <select class="dev-int-input" data-di-obj-field="leaveAssetId">${leaveOptions}</select>
           </label>
+        </div>
+
+        <div class="dev-int-card">
+          <div class="dev-int-card-head">
+            <h3>🌱 Regeneración / Respawn (Tocón → Brote → Adulto)</h3>
+            ${
+              cfg.regrowth?.enabled
+                ? `<button type="button" class="dev-mini-btn" data-di-apply-tier-regrowth title="Aplicar tiempos recomendados para el Tier actual">Usar tiempos Tier ${cfg.rarityTier ?? 1}</button>`
+                : ''
+            }
+          </div>
+          <label class="dev-int-check-row">
+            <input type="checkbox" ${cfg.regrowth?.enabled ? 'checked' : ''} data-di-regrow-field="enabled" />
+            <span><strong>Habilitar regeneración automática:</strong> tras talarlo, pasa a tocón, luego a brote con hojas y finalmente vuelve a árbol adulto</span>
+          </label>
+          ${
+            cfg.regrowth?.enabled
+              ? `
+            <div class="dev-int-form-grid">
+              <label class="dev-int-field">
+                <span>⏱ Tiempo hasta Brote (segundos reales)</span>
+                <input type="number" class="dev-int-input" min="5" max="86400" step="30" value="${cfg.regrowth.sproutAfterSec}" data-di-regrow-field="sproutAfterSec" />
+              </label>
+              <label class="dev-int-field">
+                <span>🌲 Tiempo tras brote hasta Adulto (segundos reales)</span>
+                <input type="number" class="dev-int-input" min="5" max="86400" step="30" value="${cfg.regrowth.adultAfterSproutSec}" data-di-regrow-field="adultAfterSproutSec" />
+              </label>
+            </div>
+            <div class="dev-int-timeline">
+              <div class="dev-int-timeline-step"><strong>0 s</strong><span>🪵 Tocón</span></div>
+              <span class="dev-int-timeline-arrow">→</span>
+              <div class="dev-int-timeline-step"><strong>${formatDurationShort(cfg.regrowth.sproutAfterSec)}</strong><span>🌿 Brote</span></div>
+              <span class="dev-int-timeline-arrow">→</span>
+              <div class="dev-int-timeline-step is-final"><strong>${formatDurationShort(cfg.regrowth.sproutAfterSec + cfg.regrowth.adultAfterSproutSec)}</strong><span>🌲 Adulto</span></div>
+            </div>
+          `
+              : ''
+          }
         </div>
 
         <div class="dev-int-card">
@@ -700,6 +772,8 @@ export class DevInteractionsView {
           <textarea class="dev-int-textarea" rows="2" data-di-obj-field="inspectText">${escapeHtml(cfg.inspectText ?? '')}</textarea>
         </label>
       </div>
+
+      <div data-di-simulator-host></div>
     `;
   }
 
@@ -807,6 +881,17 @@ export class DevInteractionsView {
         </label>
 
         <div class="dev-int-form-grid">
+          <label class="dev-int-field">
+            <span>Calidad / Rareza (1 a 5 estrellas)</span>
+            <select class="dev-int-input" data-di-item-field="rarityTier">
+              ${([1, 2, 3, 4, 5] as const)
+                .map(
+                  (tier) =>
+                    `<option value="${tier}" ${(item.rarityTier ?? 1) === tier ? 'selected' : ''}>${formatRarityStars(tier)} · ${RARITY_TIER_META[tier].label}</option>`
+                )
+                .join('')}
+            </select>
+          </label>
           <label class="dev-int-field">
             <span>Cantidad inicial en bolsa (0 = no inicial)</span>
             <input type="number" class="dev-int-input" min="0" max="99" value="${item.starterQty ?? 0}" data-di-item-field="starterQty" />
@@ -1059,6 +1144,9 @@ export class DevInteractionsView {
           next = { ...next, actionIcon: el.value.trim() || '✦' };
         } else if (field === 'maxHp') {
           next = { ...next, maxHp: Math.max(1, Math.round(Number(el.value) || 10)) };
+        } else if (field === 'rarityTier') {
+          const tier = Math.max(1, Math.min(5, Math.round(Number(el.value) || 1))) as RarityTier;
+          next = { ...next, rarityTier: tier };
         } else if (field === 'requiredToolKind') {
           next = { ...next, requiredToolKind: el.value as RequiredToolKind };
         } else if (field === 'bareHandDamage') {
@@ -1072,6 +1160,55 @@ export class DevInteractionsView {
         this.setObjectConfig(this.selectedAssetId, next);
         this.render();
       });
+    });
+
+    this.root.querySelectorAll<HTMLInputElement>('[data-di-regrow-field]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const field = el.dataset.diRegrowField;
+        if (!field) return;
+        const cur = this.getMutableObjectConfig(this.selectedAssetId);
+        const tier = cur.rarityTier ?? 1;
+        const defaults = RARITY_TIER_META[tier];
+        const curRegrow = cur.regrowth ?? {
+          enabled: false,
+          sproutAfterSec: defaults.defaultSproutSec,
+          adultAfterSproutSec: defaults.defaultAdultSec,
+        };
+
+        if (field === 'enabled') {
+          this.setObjectConfig(this.selectedAssetId, {
+            ...cur,
+            leaveAssetId: el.checked && !cur.leaveAssetId ? 'res-stump' : cur.leaveAssetId,
+            regrowth: { ...curRegrow, enabled: el.checked },
+          });
+        } else if (field === 'sproutAfterSec') {
+          this.setObjectConfig(this.selectedAssetId, {
+            ...cur,
+            regrowth: { ...curRegrow, sproutAfterSec: Math.max(5, Math.round(Number(el.value) || 300)) },
+          });
+        } else if (field === 'adultAfterSproutSec') {
+          this.setObjectConfig(this.selectedAssetId, {
+            ...cur,
+            regrowth: { ...curRegrow, adultAfterSproutSec: Math.max(5, Math.round(Number(el.value) || 300)) },
+          });
+        }
+        this.render();
+      });
+    });
+
+    this.root.querySelector('[data-di-apply-tier-regrowth]')?.addEventListener('click', () => {
+      const cur = this.getMutableObjectConfig(this.selectedAssetId);
+      const tier = cur.rarityTier ?? 1;
+      const defaults = RARITY_TIER_META[tier];
+      this.setObjectConfig(this.selectedAssetId, {
+        ...cur,
+        regrowth: {
+          enabled: true,
+          sproutAfterSec: defaults.defaultSproutSec,
+          adultAfterSproutSec: defaults.defaultAdultSec,
+        },
+      });
+      this.render();
     });
 
     this.root.querySelectorAll<HTMLInputElement>('[data-di-farm-field]').forEach((el) => {
@@ -1162,6 +1299,10 @@ export class DevInteractionsView {
             const qty = Math.max(0, Math.floor(Number(el.value) || 0));
             return { ...item, starterQty: qty > 0 ? qty : undefined };
           }
+          if (field === 'rarityTier') {
+            const tier = Math.max(1, Math.min(5, Math.round(Number(el.value) || 1))) as RarityTier;
+            return { ...item, rarityTier: tier };
+          }
           if (field === 'maxStack') {
             return { ...item, maxStack: Math.max(1, Math.min(999, Math.floor(Number(el.value) || 99))) };
           }
@@ -1225,6 +1366,10 @@ export class DevInteractionsView {
           if (field === 'starterQty') {
             const qty = Math.max(0, Math.floor(Number(el.value) || 0));
             return { ...item, starterQty: qty > 0 ? qty : undefined };
+          }
+          if (field === 'rarityTier') {
+            const tier = Math.max(1, Math.min(5, Math.round(Number(el.value) || 1))) as RarityTier;
+            return { ...item, rarityTier: tier };
           }
           return item;
         });

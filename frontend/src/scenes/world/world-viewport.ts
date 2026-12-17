@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { getAssetById, type AssetDefinition } from '../../assets/library';
 import type { CharacterFaceRig } from '../../core/characters';
-import type { FarmPlotRuntimeState } from '../../core/gameplay';
+import type {
+  FarmPlotRuntimeState,
+  RegrowingObjectRuntimeState,
+} from '../../core/gameplay';
 import {
   findObjectsAt,
   getRotatedFootprint,
@@ -43,6 +46,7 @@ import { WorldDustParticles } from './dust-particles';
 import { FarmCropsRenderLayer } from './farm-crops-layer';
 import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
+import { TreeRegrowthRenderLayer } from './tree-regrowth-layer';
 
 const SUN_OFFSET = new THREE.Vector3(22, 32, 16);
 const CLICK_MAX_DRAG_PX = 6;
@@ -91,6 +95,7 @@ export class WorldViewport {
   private readonly terrainLayer: TerrainMeshLayer;
   private readonly propsLayer: PropsRenderLayer;
   private readonly farmCropsLayer: FarmCropsRenderLayer;
+  private readonly treeRegrowthLayer: TreeRegrowthRenderLayer;
   private readonly playerMesh: PlayerCharacterMesh;
   private readonly dustParticles: WorldDustParticles;
   private readonly followCamera: WorldFollowCamera;
@@ -131,6 +136,12 @@ export class WorldViewport {
     string,
     { node: THREE.Object3D; baseX: number; baseZ: number; elapsed: number; duration: number }
   >();
+  private playerSwingAnim: {
+    dirX: number;
+    dirZ: number;
+    elapsed: number;
+    duration: number;
+  } | null = null;
   private lastAutoDist = Infinity;
   private autoStallTimer = 0;
 
@@ -202,6 +213,7 @@ export class WorldViewport {
 
     this.propsLayer = new PropsRenderLayer(this.textureCache, this.pixelPalette);
     this.farmCropsLayer = new FarmCropsRenderLayer();
+    this.treeRegrowthLayer = new TreeRegrowthRenderLayer();
     this.playerMesh = new PlayerCharacterMesh({
       spriteSheetUrl: options.characterSpriteSheetUrl,
       faceRig: options.characterFaceRig,
@@ -238,6 +250,7 @@ export class WorldViewport {
     this.scene.add(this.terrainLayer.group);
     this.scene.add(this.propsLayer.group);
     this.scene.add(this.farmCropsLayer.group);
+    this.scene.add(this.treeRegrowthLayer.group);
     this.scene.add(this.destinationGroup);
     this.scene.add(this.dustParticles.group);
     this.scene.add(this.playerMesh.group);
@@ -536,6 +549,16 @@ export class WorldViewport {
 
   public triggerObjectHitFeedback(uid: string, worldX: number, worldZ: number): void {
     this.dustParticles.emitLandingPuff(worldX, 0.16, worldZ);
+    const dx = worldX - this.playerState.x;
+    const dz = worldZ - this.playerState.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    this.playerSwingAnim = {
+      dirX: dx / dist,
+      dirZ: dz / dist,
+      elapsed: 0,
+      duration: 0.22,
+    };
+
     const node = this.propsLayer.getRenderedObjectNode(uid);
     if (!node) return;
     const existing = this.objectHitShakes.get(uid);
@@ -552,6 +575,36 @@ export class WorldViewport {
 
   public syncFarmPlots(plots: ReadonlyMap<string, FarmPlotRuntimeState>, nowMs: number): void {
     this.farmCropsLayer.sync(plots, nowMs);
+  }
+
+  public syncRegrowingNodes(
+    nodes: ReadonlyMap<string, RegrowingObjectRuntimeState>,
+    nowMs: number
+  ): void {
+    this.treeRegrowthLayer.sync(nodes, nowMs);
+  }
+
+  /**
+   * Restaura un árbol/recurso a su forma adulta original al completar su ciclo de regeneración,
+   * retirando el tocón marcador y reconstruyendo las colisiones y mallas en vivo.
+   */
+  public restoreRegrownObjectToScene(entry: RegrowingObjectRuntimeState): boolean {
+    const originalAsset = getAssetById(entry.originalAssetId);
+    if (!originalAsset) return false;
+
+    this.map.objects = this.map.objects.filter(
+      (o) => o.uid !== entry.placeholderUid && o.uid !== entry.originalUid
+    );
+    this.map.objects.push({
+      uid: entry.originalUid,
+      assetId: entry.originalAssetId,
+      x: entry.originalX,
+      y: entry.originalY,
+      rotation: entry.originalRotation,
+      footprint: { ...originalAsset.footprint },
+    });
+    this.refreshMapObjectsInPlace();
+    return true;
   }
 
   public projectWorldToScreen(
@@ -620,6 +673,7 @@ export class WorldViewport {
     this.terrainLayer.dispose();
     this.propsLayer.dispose();
     this.farmCropsLayer.dispose();
+    this.treeRegrowthLayer.dispose();
     this.playerMesh.dispose();
     this.dustParticles.dispose();
     for (const geo of this.destinationGeometries) geo.dispose();
@@ -1146,7 +1200,9 @@ export class WorldViewport {
         );
         this.dustParticles.update(dtSec, activeYaw);
         this.farmCropsLayer.update(this.elapsedSec);
+        this.treeRegrowthLayer.update(this.elapsedSec);
         this.stepObjectHitShakes(dtSec);
+        this.stepPlayerSwingAnim(dtSec);
         if (this.playerState.isMoving) {
           this.followCamera.clearPeekOffset();
         }
@@ -1171,6 +1227,19 @@ export class WorldViewport {
     };
 
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private stepPlayerSwingAnim(dtSec: number): void {
+    if (!this.playerSwingAnim) return;
+    this.playerSwingAnim.elapsed += dtSec;
+    if (this.playerSwingAnim.elapsed >= this.playerSwingAnim.duration) {
+      this.playerSwingAnim = null;
+      return;
+    }
+    const t = this.playerSwingAnim.elapsed / this.playerSwingAnim.duration;
+    const lunge = Math.sin(t * Math.PI) * 0.16;
+    this.playerMesh.group.position.x = this.playerState.x + this.playerSwingAnim.dirX * lunge;
+    this.playerMesh.group.position.z = this.playerState.z + this.playerSwingAnim.dirZ * lunge;
   }
 
   private stepObjectHitShakes(dtSec: number): void {

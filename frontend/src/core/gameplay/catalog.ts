@@ -6,7 +6,37 @@ import type {
   GameplayToolKind,
   GameplayValidationResult,
   ObjectInteractivityConfig,
+  RarityTier,
 } from './types';
+
+export const RARITY_TIER_META: Readonly<
+  Record<
+    RarityTier,
+    {
+      readonly tier: RarityTier;
+      readonly label: string;
+      readonly color: string;
+      readonly defaultSproutSec: number;
+      readonly defaultAdultSec: number;
+    }
+  >
+> = {
+  1: { tier: 1, label: 'Común', color: '#cfc4b2', defaultSproutSec: 300, defaultAdultSec: 300 },
+  2: { tier: 2, label: 'Poco común', color: '#8fd98a', defaultSproutSec: 420, defaultAdultSec: 420 },
+  3: { tier: 3, label: 'Raro', color: '#f3c75a', defaultSproutSec: 600, defaultAdultSec: 600 },
+  4: { tier: 4, label: 'Épico', color: '#c894f5', defaultSproutSec: 900, defaultAdultSec: 900 },
+  5: { tier: 5, label: 'Legendario', color: '#ff9666', defaultSproutSec: 1200, defaultAdultSec: 1200 },
+};
+
+export function formatRarityStars(tier?: RarityTier): string {
+  const safe = tier && tier >= 1 && tier <= 5 ? tier : 1;
+  return `${'★'.repeat(safe)}${'☆'.repeat(5 - safe)}`;
+}
+
+export function getRarityLabel(tier?: RarityTier): string {
+  const safe: RarityTier = tier && tier >= 1 && tier <= 5 ? tier : 1;
+  return RARITY_TIER_META[safe].label;
+}
 
 function cloneItem(item: GameplayItemDefinition): GameplayItemDefinition {
   return {
@@ -21,6 +51,7 @@ function cloneObjectConfig(cfg: ObjectInteractivityConfig): ObjectInteractivityC
   return {
     ...cfg,
     drops: cfg.drops.map((d) => ({ ...d })),
+    ...(cfg.regrowth ? { regrowth: { ...cfg.regrowth } } : {}),
     ...(cfg.farmPlot ? { farmPlot: { ...cfg.farmPlot } } : {}),
   };
 }
@@ -212,6 +243,17 @@ export function validateGameplayConfig(doc: GameplayConfigDocument): GameplayVal
       if (cfg.mode === 'harvestable') {
         if (!Number.isFinite(cfg.maxHp) || cfg.maxHp <= 0) {
           errors.push(`El objeto recolectable "${assetId}" requiere maxHp > 0 PS.`);
+        }
+        if (cfg.rarityTier !== undefined && (!Number.isInteger(cfg.rarityTier) || cfg.rarityTier < 1 || cfg.rarityTier > 5)) {
+          errors.push(`rarityTier inválido en "${assetId}" (debe ser 1..5).`);
+        }
+        if (cfg.regrowth?.enabled) {
+          if (!Number.isFinite(cfg.regrowth.sproutAfterSec) || cfg.regrowth.sproutAfterSec < 1) {
+            errors.push(`sproutAfterSec inválido en "${assetId}" (>= 1 s).`);
+          }
+          if (!Number.isFinite(cfg.regrowth.adultAfterSproutSec) || cfg.regrowth.adultAfterSproutSec < 1) {
+            errors.push(`adultAfterSproutSec inválido en "${assetId}" (>= 1 s).`);
+          }
         }
         if (!Number.isFinite(cfg.bareHandDamage) || cfg.bareHandDamage < 0) {
           errors.push(`bareHandDamage inválido en "${assetId}".`);

@@ -12,6 +12,7 @@ import {
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../characters';
+import type { ObjectRotation } from '../map-editor';
 import {
   MAX_PLAYER_MARKERS,
   sanitizePlayerMarkers,
@@ -183,6 +184,7 @@ export function createEmptySavePayload(
       placedObjects: [],
       removedObjectIds: [],
       crops: [],
+      regrowingNodes: [],
     },
     quests: {
       active: {},
@@ -293,6 +295,7 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
       placedObjects: [],
       removedObjectIds: [],
       crops: [],
+      regrowingNodes: [],
     };
   }
 
@@ -363,6 +366,61 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
         }))
     : [];
 
+  const regrowingNodes = Array.isArray(raw.regrowingNodes)
+    ? raw.regrowingNodes
+        .filter(
+          (n): n is {
+            originalUid: string;
+            placeholderUid: string;
+            originalAssetId: string;
+            originalX: number;
+            originalY: number;
+            originalRotation?: number;
+            stumpX: number;
+            stumpY: number;
+            felledAt: string;
+            sproutAfterSec: number;
+            adultAfterSproutSec: number;
+          } =>
+            isRecord(n) &&
+            typeof n.originalUid === 'string' &&
+            typeof n.placeholderUid === 'string' &&
+            typeof n.originalAssetId === 'string' &&
+            typeof n.originalX === 'number' &&
+            typeof n.originalY === 'number' &&
+            typeof n.stumpX === 'number' &&
+            typeof n.stumpY === 'number' &&
+            typeof n.felledAt === 'string'
+        )
+        .map((n) => {
+          const rot = n.originalRotation;
+          const validRots = [0, 45, 90, 135, 180, 225, 270, 315];
+          const safeRot: ObjectRotation =
+            typeof rot === 'number' && validRots.includes(rot)
+              ? (rot as ObjectRotation)
+              : 0;
+          return {
+            originalUid: n.originalUid.trim(),
+            placeholderUid: n.placeholderUid.trim(),
+            originalAssetId: n.originalAssetId.trim(),
+            originalX: Math.floor(n.originalX),
+            originalY: Math.floor(n.originalY),
+            originalRotation: safeRot,
+            stumpX: Math.floor(n.stumpX),
+            stumpY: Math.floor(n.stumpY),
+            felledAt: n.felledAt,
+            sproutAfterSec:
+              typeof n.sproutAfterSec === 'number' && n.sproutAfterSec >= 1
+                ? Math.round(n.sproutAfterSec)
+                : 300,
+            adultAfterSproutSec:
+              typeof n.adultAfterSproutSec === 'number' && n.adultAfterSproutSec >= 1
+                ? Math.round(n.adultAfterSproutSec)
+                : 300,
+          };
+        })
+    : [];
+
   return {
     mapId:
       typeof raw.mapId === 'string' && raw.mapId.trim() ? raw.mapId.trim() : fallbackMapId,
@@ -370,6 +428,7 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
     placedObjects,
     removedObjectIds: toStringArray(raw.removedObjectIds),
     crops,
+    regrowingNodes,
   };
 }
 

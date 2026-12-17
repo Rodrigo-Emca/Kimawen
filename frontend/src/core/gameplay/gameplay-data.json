@@ -6,10 +6,11 @@
       "name": "Hacha de Leñador Básica",
       "icon": "🪓",
       "category": "tool",
-      "description": "Hacha artesanal de hierro templado para talar árboles y cortar leña (10 PS por golpe).",
+      "description": "Hacha artesanal de hierro templado para talar árboles y cortar leña.",
       "stackable": false,
       "maxStack": 1,
       "starterQty": 1,
+      "rarityTier": 1,
       "statModifiers": {
         "fuerza": 1
       },
@@ -24,10 +25,11 @@
       "name": "Pico de Hierro",
       "icon": "⛏️",
       "category": "tool",
-      "description": "Herramienta robusta para picar roca y extracción mineral (10 PS por golpe).",
+      "description": "Herramienta robusta para picar roca y extracción mineral.",
       "stackable": false,
       "maxStack": 1,
       "starterQty": 1,
+      "rarityTier": 1,
       "statModifiers": {
         "fuerza": 3,
         "destreza": -1
@@ -47,6 +49,7 @@
       "stackable": false,
       "maxStack": 1,
       "starterQty": 1,
+      "rarityTier": 1,
       "toolStats": {
         "toolKind": "watering-can",
         "attackDamage": 0,
@@ -58,9 +61,30 @@
       "name": "Tronco de Madera",
       "icon": "🪵",
       "category": "resource",
-      "description": "Madera firme obtenida al talar árboles y troncos del valle. Útil para reparar y construir.",
+      "description": "Madera común firme obtenida de pinos de bosque y robles de pradera (Calidad ★).",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
+    },
+    {
+      "id": "res-wood-sunlit",
+      "name": "Madera Soleada",
+      "icon": "🪵",
+      "category": "resource",
+      "description": "Madera aromática de veta cálida obtenida de pinos soleados (Calidad ★★).",
+      "stackable": true,
+      "maxStack": 99,
+      "rarityTier": 2
+    },
+    {
+      "id": "res-wood-golden",
+      "name": "Madera Dorada",
+      "icon": "✨",
+      "category": "resource",
+      "description": "Madera noble y luminosa extraída de robles dorados de gran valor artesanal (Calidad ★★★).",
+      "stackable": true,
+      "maxStack": 99,
+      "rarityTier": 3
     },
     {
       "id": "res-stone-chunk",
@@ -69,7 +93,8 @@
       "category": "resource",
       "description": "Bloques de piedra rústica extraídos de rocas con musgo.",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
     },
     {
       "id": "res-plant-fiber",
@@ -78,7 +103,8 @@
       "category": "resource",
       "description": "Tallos y hojas resistentes útiles para cuerdas, canastos y abono.",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
     },
     {
       "id": "res-wild-berries",
@@ -87,7 +113,8 @@
       "category": "consumable",
       "description": "Frutos silvestres dulces y aromáticos recién cosechados.",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
     },
     {
       "id": "crop-golden-wheat",
@@ -96,7 +123,8 @@
       "category": "consumable",
       "description": "Espigas doradas cosechadas en tierra fértil del valle.",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
     },
     {
       "id": "crop-sweet-carrot",
@@ -105,7 +133,8 @@
       "category": "consumable",
       "description": "Raíz crujiente y dulce cultivada en huerta casera.",
       "stackable": true,
-      "maxStack": 99
+      "maxStack": 99,
+      "rarityTier": 1
     },
     {
       "id": "seed-golden-wheat",
@@ -116,6 +145,7 @@
       "stackable": true,
       "maxStack": 99,
       "starterQty": 4,
+      "rarityTier": 1,
       "cropProfile": {
         "waterIntervalSec": 20,
         "sproutAfterSec": 15,
@@ -136,6 +166,7 @@
       "stackable": true,
       "maxStack": 99,
       "starterQty": 3,
+      "rarityTier": 1,
       "cropProfile": {
         "waterIntervalSec": 18,
         "sproutAfterSec": 12,
@@ -156,6 +187,7 @@
       "stackable": true,
       "maxStack": 99,
       "starterQty": 2,
+      "rarityTier": 2,
       "cropProfile": {
         "waterIntervalSec": 25,
         "sproutAfterSec": 20,
@@ -174,6 +206,7 @@
       "mode": "harvestable",
       "actionLabel": "Talar",
       "actionIcon": "🪓",
+      "rarityTier": 1,
       "maxHp": 50,
       "requiredToolKind": "axe",
       "bareHandDamage": 0,
@@ -186,32 +219,19 @@
         }
       ],
       "leaveAssetId": "res-stump",
+      "regrowth": {
+        "enabled": true,
+        "sproutAfterSec": 300,
+        "adultAfterSproutSec": 300
+      },
       "inspectText": "Un robusto pino de bosque con madera resinosa ideal para construir."
-    },
-    "tree-pine-sunlit": {
-      "assetId": "tree-pine-sunlit",
-      "mode": "harvestable",
-      "actionLabel": "Talar",
-      "actionIcon": "🪓",
-      "maxHp": 50,
-      "requiredToolKind": "axe",
-      "bareHandDamage": 0,
-      "drops": [
-        {
-          "itemId": "res-wood-log",
-          "minQty": 3,
-          "maxQty": 4,
-          "chance": 1
-        }
-      ],
-      "leaveAssetId": "res-stump",
-      "inspectText": "Un pino soleado cuyas ramas brillan con la luz del atardecer."
     },
     "tree-oak-meadow": {
       "assetId": "tree-oak-meadow",
       "mode": "harvestable",
       "actionLabel": "Talar",
       "actionIcon": "🪓",
+      "rarityTier": 1,
       "maxHp": 50,
       "requiredToolKind": "axe",
       "bareHandDamage": 0,
@@ -219,37 +239,74 @@
         {
           "itemId": "res-wood-log",
           "minQty": 3,
-          "maxQty": 5,
+          "maxQty": 4,
           "chance": 1
         }
       ],
       "leaveAssetId": "res-stump",
-      "inspectText": "Un roble frondoso de pradera con madera dura de gran calidad."
+      "regrowth": {
+        "enabled": true,
+        "sproutAfterSec": 300,
+        "adultAfterSproutSec": 300
+      },
+      "inspectText": "Un roble frondoso de pradera con madera firme de buen rendimiento."
+    },
+    "tree-pine-sunlit": {
+      "assetId": "tree-pine-sunlit",
+      "mode": "harvestable",
+      "actionLabel": "Talar",
+      "actionIcon": "🪓",
+      "rarityTier": 2,
+      "maxHp": 70,
+      "requiredToolKind": "axe",
+      "bareHandDamage": 0,
+      "drops": [
+        {
+          "itemId": "res-wood-sunlit",
+          "minQty": 2,
+          "maxQty": 3,
+          "chance": 1
+        }
+      ],
+      "leaveAssetId": "res-stump",
+      "regrowth": {
+        "enabled": true,
+        "sproutAfterSec": 420,
+        "adultAfterSproutSec": 420
+      },
+      "inspectText": "Un pino soleado poco común cuya madera cálida brilla al atardecer."
     },
     "tree-oak-autumn": {
       "assetId": "tree-oak-autumn",
       "mode": "harvestable",
       "actionLabel": "Talar",
       "actionIcon": "🪓",
-      "maxHp": 50,
+      "rarityTier": 3,
+      "maxHp": 90,
       "requiredToolKind": "axe",
       "bareHandDamage": 0,
       "drops": [
         {
-          "itemId": "res-wood-log",
-          "minQty": 3,
-          "maxQty": 5,
+          "itemId": "res-wood-golden",
+          "minQty": 1,
+          "maxQty": 2,
           "chance": 1
         }
       ],
       "leaveAssetId": "res-stump",
-      "inspectText": "Un roble dorado de hojas cálidas cargado de buena madera."
+      "regrowth": {
+        "enabled": true,
+        "sproutAfterSec": 600,
+        "adultAfterSproutSec": 600
+      },
+      "inspectText": "Un raro roble dorado de follaje ambarino; su madera es muy codiciada por artesanos."
     },
     "res-log-mossy": {
       "assetId": "res-log-mossy",
       "mode": "harvestable",
       "actionLabel": "Cortar leña",
       "actionIcon": "🪓",
+      "rarityTier": 1,
       "maxHp": 30,
       "requiredToolKind": "axe",
       "bareHandDamage": 0,
@@ -269,6 +326,7 @@
       "mode": "harvestable",
       "actionLabel": "Quitar tocón",
       "actionIcon": "🪓",
+      "rarityTier": 1,
       "maxHp": 20,
       "requiredToolKind": "axe",
       "bareHandDamage": 0,
@@ -281,13 +339,14 @@
         }
       ],
       "leaveAssetId": null,
-      "inspectText": "El tocón de un árbol recién talado. Puedes retirarlo para despejar el terreno."
+      "inspectText": "Un tocón antiguo. Puedes retirarlo para despejar el terreno."
     },
     "res-rock-mossy": {
       "assetId": "res-rock-mossy",
       "mode": "harvestable",
       "actionLabel": "Picar piedra",
       "actionIcon": "⛏️",
+      "rarityTier": 1,
       "maxHp": 40,
       "requiredToolKind": "pickaxe",
       "bareHandDamage": 0,
@@ -307,6 +366,7 @@
       "mode": "harvestable",
       "actionLabel": "Recolectar bayas",
       "actionIcon": "🫐",
+      "rarityTier": 1,
       "maxHp": 20,
       "requiredToolKind": "none",
       "bareHandDamage": 10,
@@ -332,6 +392,7 @@
       "mode": "harvestable",
       "actionLabel": "Podar arbusto",
       "actionIcon": "🌿",
+      "rarityTier": 1,
       "maxHp": 20,
       "requiredToolKind": "none",
       "bareHandDamage": 10,
@@ -351,6 +412,7 @@
       "mode": "harvestable",
       "actionLabel": "Podar arbusto",
       "actionIcon": "🌼",
+      "rarityTier": 1,
       "maxHp": 20,
       "requiredToolKind": "none",
       "bareHandDamage": 10,

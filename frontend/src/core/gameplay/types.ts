@@ -4,6 +4,7 @@ export type GameplayToolKind = 'axe' | 'pickaxe' | 'watering-can' | 'hoe';
 export type RequiredToolKind = 'none' | 'any' | 'axe' | 'pickaxe';
 export type GameplayItemCategory = 'tool' | 'resource' | 'seed' | 'consumable';
 export type ObjectInteractivityMode = 'none' | 'harvestable' | 'farm-plot' | 'inspect';
+export type RarityTier = 1 | 2 | 3 | 4 | 5;
 
 export interface ItemToolStats {
   readonly toolKind: GameplayToolKind;
@@ -39,6 +40,8 @@ export interface GameplayItemDefinition {
   readonly stackable: boolean;
   readonly maxStack: number;
   readonly starterQty?: number;
+  /** Nivel de calidad / rareza de 1 a 5 estrellas (opcional). */
+  readonly rarityTier?: RarityTier;
   readonly statModifiers?: Readonly<Partial<Record<CharacterStatKey, number>>>;
   readonly toolStats?: ItemToolStats;
   readonly cropProfile?: CropSeedProfile;
@@ -57,11 +60,21 @@ export interface FarmPlotConfig {
   readonly allowSeeds: boolean;
 }
 
+export interface ObjectRegrowthConfig {
+  readonly enabled: boolean;
+  /** Segundos reales tras talar hasta que el tocón muestre un brote (ej. 300 s = 5 min). */
+  readonly sproutAfterSec: number;
+  /** Segundos reales adicionales tras el brote hasta volver a ser adulto (ej. 300 s = 5 min). */
+  readonly adultAfterSproutSec: number;
+}
+
 export interface ObjectInteractivityConfig {
   readonly assetId: string;
   readonly mode: ObjectInteractivityMode;
   readonly actionLabel: string;
   readonly actionIcon: string;
+  /** Rareza / Tier de 1 a 5 estrellas (ej. árboles: 1 común .. 5 legendario). */
+  readonly rarityTier?: RarityTier;
   /** Vida total en PS del objeto recolectable (ej. 50 PS para un árbol). */
   readonly maxHp: number;
   readonly requiredToolKind: RequiredToolKind;
@@ -70,6 +83,8 @@ export interface ObjectInteractivityConfig {
   readonly drops: readonly ObjectDropEntry[];
   /** Asset opcional que reemplaza al objeto al destruirse (ej. "res-stump" o null para desaparecer). */
   readonly leaveAssetId: string | null;
+  /** Configuración opcional de regeneración (Tocón → Brote → Adulto). */
+  readonly regrowth?: ObjectRegrowthConfig;
   readonly farmPlot?: FarmPlotConfig;
   readonly inspectText?: string;
 }

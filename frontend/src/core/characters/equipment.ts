@@ -5,6 +5,7 @@ import {
   type CropSeedProfile,
   type GameplayItemDefinition,
   type ItemToolStats,
+  type RarityTier,
 } from '../gameplay';
 import type { CharacterStatKey, CharacterStats } from './types';
 
@@ -48,6 +49,7 @@ export interface InventoryItemDefinition {
   readonly qty?: number;
   readonly stackable?: boolean;
   readonly maxStack?: number;
+  readonly rarityTier?: RarityTier;
   readonly toolStats?: ItemToolStats;
   readonly cropProfile?: CropSeedProfile;
 }
@@ -181,6 +183,7 @@ export function toInventoryItemFromGameplay(
       slot: 'hand',
       description: def.description,
       statModifiers: def.statModifiers,
+      rarityTier: def.rarityTier,
       toolStats: def.toolStats,
       stackable: false,
       maxStack: 1,
@@ -193,6 +196,7 @@ export function toInventoryItemFromGameplay(
     icon: def.icon,
     category: def.category,
     description: def.description,
+    rarityTier: def.rarityTier,
     stackable: def.stackable,
     maxStack: def.maxStack,
     qty: def.stackable ? Math.min(def.maxStack, safeQty) : 1,

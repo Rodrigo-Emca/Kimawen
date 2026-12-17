@@ -13,14 +13,19 @@ import {
   computeHitsToHarvest,
   computeSecondsToHarvest,
   createPlantedFarmPlot,
+  createRegrowingObjectState,
+  formatRarityStars,
   getDefaultGameplayConfig,
   getObjectInteractivityConfig,
   harvestFarmPlot,
   inspectFarmPlot,
+  inspectRegrowingObject,
   makeFarmPlotKey,
   resolveHarvestTool,
   restoreFarmPlotsFromSave,
+  restoreRegrowingObjectsFromSave,
   serializeFarmPlotsToSave,
+  serializeRegrowingObjectsToSave,
   validateGameplayConfig,
   waterFarmPlot,
   type ObjectRuntimeHealth,
@@ -179,7 +184,7 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
     expect(inspectFarmPlot(restoredPlot!, t0 + 14_000).stage).toBe('sprout');
   });
 
-  it('construye menús contextuales dinámicos para árboles y parcelas de huerta', () => {
+  it('construye menús contextuales inmersivos (sin exponer PS/daño in-game) y gestiona rarezas y rebrote de árboles', () => {
     const starter = createStarterEquipmentState();
     const pineAsset = getAssetById('tree-pine-deep')!;
     const pineMenu = buildObjectInteractionMenu(
@@ -194,9 +199,82 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
       },
       { equipment: starter }
     );
-    expect(pineMenu.subtitle).toContain('50/50 PS');
-    expect(pineMenu.subtitle).toContain('5 golpes');
+    // In-game NO se exponen números de PS ni cantidad de golpes al jugador
+    expect(pineMenu.subtitle).toContain('★☆☆☆☆');
+    expect(pineMenu.subtitle).not.toContain('PS');
+    expect(pineMenu.subtitle).not.toContain('golpes');
     expect(pineMenu.actions[0].kind).toBe('harvest');
+
+    // Tiers de rareza de árboles: 1★ (Pino de Bosque / Roble de Pradera), 2★ (Pino Soleado), 3★ (Roble Dorado)
+    const pineDeep = getObjectInteractivityConfig('tree-pine-deep')!;
+    const oakMeadow = getObjectInteractivityConfig('tree-oak-meadow')!;
+    const pineSunlit = getObjectInteractivityConfig('tree-pine-sunlit')!;
+    const oakGolden = getObjectInteractivityConfig('tree-oak-autumn')!;
+    expect(pineDeep.rarityTier).toBe(1);
+    expect(oakMeadow.rarityTier).toBe(1);
+    expect(pineSunlit.rarityTier).toBe(2);
+    expect(oakGolden.rarityTier).toBe(3);
+    expect(formatRarityStars(oakGolden.rarityTier)).toBe('★★★☆☆');
+
+    // A mayor tier: menor cantidad de recompensa, mayor calidad de madera y mayor tiempo de crecimiento
+    expect(pineDeep.drops[0].maxQty).toBeGreaterThan(oakGolden.drops[0].maxQty);
+    expect(pineSunlit.drops[0].itemId).toBe('res-wood-sunlit');
+    expect(oakGolden.drops[0].itemId).toBe('res-wood-golden');
+    expect(pineDeep.regrowth!.sproutAfterSec).toBe(300);
+    expect(pineDeep.regrowth!.adultAfterSproutSec).toBe(300);
+    expect(pineSunlit.regrowth!.sproutAfterSec).toBeGreaterThan(pineDeep.regrowth!.sproutAfterSec);
+    expect(oakGolden.regrowth!.sproutAfterSec).toBeGreaterThan(pineSunlit.regrowth!.sproutAfterSec);
+
+    // Ciclo de regeneración de árbol Tier 1: 0..299s tocón -> 300..599s brote -> >=600s adulto
+    const t0 = 1_700_000_000_000;
+    const regrow = createRegrowingObjectState({
+      originalUid: 'tree-1',
+      placeholderUid: 'rep-stump-1',
+      originalAssetId: 'tree-pine-deep',
+      originalX: 5,
+      originalY: 5,
+      originalRotation: 0,
+      stumpX: 5,
+      stumpY: 5,
+      regrowth: pineDeep.regrowth!,
+      felledAtMs: t0,
+    });
+    expect(inspectRegrowingObject(regrow, t0 + 120_000).stage).toBe('stump');
+    const saplingInfo = inspectRegrowingObject(regrow, t0 + 300_000);
+    expect(saplingInfo.stage).toBe('sapling');
+    expect(saplingInfo.playerMessage).toBe('Este árbol aún está creciendo. Dale tiempo.');
+    expect(inspectRegrowingObject(regrow, t0 + 600_000).stage).toBe('adult');
+
+    // Menú contextual sobre el brote: muestra mensaje de crecimiento y NO ofrece talar
+    const stumpAsset = getAssetById('res-stump')!;
+    const saplingMenu = buildObjectInteractionMenu(
+      stumpAsset,
+      {
+        uid: 'rep-stump-1',
+        assetId: 'res-stump',
+        x: 5,
+        y: 5,
+        rotation: 0,
+        footprint: { ...stumpAsset.footprint },
+      },
+      {
+        equipment: starter,
+        regrowingNodes: new Map([['rep-stump-1', regrow]]),
+        nowMs: t0 + 320_000,
+      }
+    );
+    expect(saplingMenu.title).toContain('Brote');
+    expect(saplingMenu.subtitle).toContain('Este árbol aún está creciendo. Dale tiempo.');
+    expect(saplingMenu.actions.some((a) => a.kind === 'harvest')).toBe(false);
+
+    // Serialización y restauración offline de árboles en regeneración
+    const serializedRegrow = serializeRegrowingObjectsToSave([regrow]);
+    const restoredMid = restoreRegrowingObjectsFromSave(serializedRegrow, t0 + 350_000);
+    expect(restoredMid.active.size).toBe(1);
+    expect(restoredMid.maturedOriginalUids).toEqual([]);
+    const restoredMature = restoreRegrowingObjectsFromSave(serializedRegrow, t0 + 650_000);
+    expect(restoredMature.active.size).toBe(0);
+    expect(restoredMature.maturedOriginalUids).toEqual(['tree-1']);
 
     const soilAsset = getAssetById('terrain-soil-tilled')!;
     const soilObj = {
@@ -210,7 +288,6 @@ describe('Sistema de interactividad de objetos, tala por PS y granja (#021)', ()
     const emptyPlotMenu = buildObjectInteractionMenu(soilAsset, soilObj, { equipment: starter });
     expect(emptyPlotMenu.actions.some((a) => a.kind === 'plant-seed')).toBe(true);
 
-    const t0 = 1_700_000_000_000;
     const farmPlots = new Map([
       [makeFarmPlotKey(8, 8), createPlantedFarmPlot(8, 8, 'seed-golden-wheat', t0)],
     ]);

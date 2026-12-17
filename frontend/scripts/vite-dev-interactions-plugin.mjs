@@ -110,6 +110,22 @@ function validateGameplayConfigPayload(config) {
       if (typeof cfg.maxHp !== 'number' || !Number.isFinite(cfg.maxHp) || cfg.maxHp <= 0) {
         return `El objeto recolectable "${assetId}" requiere maxHp > 0.`;
       }
+      if (
+        cfg.rarityTier !== undefined &&
+        (!Number.isInteger(cfg.rarityTier) || cfg.rarityTier < 1 || cfg.rarityTier > 5)
+      ) {
+        return `rarityTier inválido en "${assetId}" (1..5).`;
+      }
+      if (cfg.regrowth?.enabled) {
+        if (
+          typeof cfg.regrowth.sproutAfterSec !== 'number' ||
+          cfg.regrowth.sproutAfterSec < 1 ||
+          typeof cfg.regrowth.adultAfterSproutSec !== 'number' ||
+          cfg.regrowth.adultAfterSproutSec < 1
+        ) {
+          return `Tiempos de regeneración inválidos en "${assetId}".`;
+        }
+      }
       if (!Array.isArray(cfg.drops)) {
         return `Falta el arreglo drops en "${assetId}".`;
       }

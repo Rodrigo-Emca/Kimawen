@@ -14,6 +14,7 @@ import {
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../../core/characters';
+import { formatRarityStars } from '../../core/gameplay';
 import {
   MAX_CAMERA_SPEED,
   MIN_CAMERA_SPEED,
@@ -558,15 +559,19 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
           .map(({ item, idx }) => {
             const isEquipable = item.category === 'equipment' && Boolean(item.slot);
             const qty = getItemQty(item);
+            const rarityTag =
+              item.rarityTier && item.rarityTier >= 2
+                ? `${formatRarityStars(item.rarityTier)} · `
+                : '';
             const mods = item.toolStats
-              ? `${item.toolStats.attackDamage > 0 ? `${item.toolStats.attackDamage} PS/golpe · ` : ''}${item.toolStats.hitsPerSecond}/s${item.statModifiers ? ` · ${formatItemModifiersSummary(item.statModifiers)}` : ''}`
+              ? `${rarityTag}Herramienta${item.statModifiers ? ` · ${formatItemModifiersSummary(item.statModifiers)}` : ''}`
               : isEquipable
                 ? formatItemModifiersSummary(item.statModifiers)
                 : item.cropProfile
-                  ? `Semilla · Riego ${item.cropProfile.waterIntervalSec}s · Brote ${item.cropProfile.sproutAfterSec}s · Fruto +${item.cropProfile.fruitAfterSec}s`
+                  ? `${rarityTag}Semilla cultivable de huerta`
                   : item.category === 'resource'
-                    ? 'Material recolectado'
-                    : 'Objeto de recolección / viaje';
+                    ? `${rarityTag}Material recolectado`
+                    : `${rarityTag}Objeto de recolección / viaje`;
             const tag = isEquipable
               ? 'Equipar'
               : item.category === 'seed'

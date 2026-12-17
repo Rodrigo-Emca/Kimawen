@@ -1,3 +1,4 @@
+import { getAssetById } from '../../assets/library/catalog';
 import type { AssetDefinition } from '../../assets/library/types';
 import {
   getItemQty,
@@ -5,15 +6,17 @@ import {
   type PlayerEquipmentState,
 } from '../characters/equipment';
 import {
-  computeHitsToHarvest,
   formatDurationShort,
-  getObjectCurrentHp,
+  formatRarityStars,
   getObjectInteractivityConfig,
+  getRarityLabel,
   inspectFarmPlot,
+  inspectRegrowingObject,
   makeFarmPlotKey,
   resolveHarvestTool,
   type FarmPlotRuntimeState,
   type ObjectRuntimeHealth,
+  type RegrowingObjectRuntimeState,
 } from '../gameplay';
 import type { PlacedObject } from '../map-editor';
 
@@ -54,6 +57,7 @@ export interface ObjectInteractionContext {
   equipment?: PlayerEquipmentState;
   healthMap?: ReadonlyMap<string, ObjectRuntimeHealth>;
   farmPlots?: ReadonlyMap<string, FarmPlotRuntimeState>;
+  regrowingNodes?: ReadonlyMap<string, RegrowingObjectRuntimeState>;
   nowMs?: number;
 }
 
@@ -95,6 +99,59 @@ export function buildObjectInteractionMenu(
   };
 
   const config = getObjectInteractivityConfig(asset.id);
+
+  // ── 0. Árbol talado en proceso de regeneración (Tocón → Brote → Adulto) ──
+  const regrowing = context.regrowingNodes?.get(object.uid);
+  if (regrowing) {
+    const nowMs = context.nowMs ?? Date.now();
+    const regrowInfo = inspectRegrowingObject(regrowing, nowMs);
+    const originalAsset = getAssetById(regrowing.originalAssetId);
+    const originalConfig = getObjectInteractivityConfig(regrowing.originalAssetId);
+    const originalName = originalAsset?.name ?? 'Árbol';
+    const stars = originalConfig?.rarityTier
+      ? `${formatRarityStars(originalConfig.rarityTier)} · `
+      : '';
+
+    if (regrowInfo.stage === 'sapling') {
+      return {
+        object,
+        asset,
+        title: `Brote de ${originalName}`,
+        subtitle: `🌱 ${stars}Este árbol aún está creciendo. Dale tiempo.`,
+        icon: '🌱',
+        actions: [
+          {
+            id: 'inspect-sapling',
+            label: 'Observar brote',
+            icon: '🌱',
+            kind: 'inspect',
+            primary: true,
+            placeholderMessage: 'Este árbol aún está creciendo. Dale tiempo.',
+          },
+          walkAction,
+        ],
+      };
+    }
+
+    return {
+      object,
+      asset,
+      title: `Tocón de ${originalName}`,
+      subtitle: `🪵 ${stars}Árbol talado · Pronto brotará de nuevo`,
+      icon: '🪵',
+      actions: [
+        {
+          id: 'inspect-regrowing-stump',
+          label: 'Observar',
+          icon: '👁',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage: regrowInfo.playerMessage,
+        },
+        walkAction,
+      ],
+    };
+  }
 
   // ── 1. Parcela de huerta fértil (sembrar / regar / cosechar) ──────────────
   if (config?.mode === 'farm-plot' && config.farmPlot?.fertile) {
@@ -206,25 +263,20 @@ export function buildObjectInteractionMenu(
     };
   }
 
-  // ── 2. Objeto recolectable / talable con vida en PS ───────────────────────
+  // ── 2. Objeto recolectable / talable (in-game inmersivo, sin exponer PS/daño) ─
   if (config?.mode === 'harvestable' && config.maxHp > 0) {
-    const hp = context.healthMap
-      ? getObjectCurrentHp(context.healthMap, object.uid, config)
-      : { currentHp: Math.round(config.maxHp), maxHp: Math.round(config.maxHp) };
-
     const resolvedTool = context.equipment
       ? resolveHarvestTool(context.equipment, config)
       : null;
 
-    let subtitle = `❤️ ${hp.currentHp}/${hp.maxHp} PS`;
-    if (resolvedTool) {
-      if (resolvedTool.ok) {
-        const hits = computeHitsToHarvest(hp.currentHp, resolvedTool.attackDamage) ?? 1;
-        const toolName = resolvedTool.toolItem?.name ?? 'a mano';
-        subtitle = `❤️ ${hp.currentHp}/${hp.maxHp} PS · ${hits} ${hits === 1 ? 'golpe' : 'golpes'} (${resolvedTool.attackDamage} PS · ${toolName})`;
-      } else {
-        subtitle = `❤️ ${hp.currentHp}/${hp.maxHp} PS · ${resolvedTool.reason}`;
-      }
+    const rarityPrefix = config.rarityTier
+      ? `${formatRarityStars(config.rarityTier)} · ${getRarityLabel(config.rarityTier)}`
+      : '';
+    let subtitle: string | undefined = rarityPrefix || undefined;
+    if (resolvedTool && !resolvedTool.ok && resolvedTool.reason) {
+      subtitle = rarityPrefix
+        ? `${rarityPrefix} · ${resolvedTool.reason}`
+        : resolvedTool.reason;
     }
 
     const actions: ObjectInteractionAction[] = [
@@ -241,8 +293,7 @@ export function buildObjectInteractionMenu(
         label: 'Observar',
         icon: '👁',
         kind: 'inspect',
-        placeholderMessage:
-          config.inspectText || `Observas «${asset.name}» (${hp.currentHp}/${hp.maxHp} PS).`,
+        placeholderMessage: config.inspectText || `Observas «${asset.name}».`,
       },
     ];
 
@@ -250,7 +301,7 @@ export function buildObjectInteractionMenu(
       object,
       asset,
       title: asset.name,
-      subtitle,
+      ...(subtitle ? { subtitle } : {}),
       icon: config.actionIcon || '✦',
       actions,
     };

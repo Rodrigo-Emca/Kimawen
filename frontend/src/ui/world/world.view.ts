@@ -13,16 +13,21 @@ import {
   advanceFarmPlot,
   applyHarvestHit,
   createPlantedFarmPlot,
+  createRegrowingObjectState,
   getGameplayItemById,
   getObjectInteractivityConfig,
   harvestFarmPlot,
+  inspectRegrowingObject,
   makeFarmPlotKey,
   resolveHarvestTool,
   restoreFarmPlotsFromSave,
+  restoreRegrowingObjectsFromSave,
   serializeFarmPlotsToSave,
+  serializeRegrowingObjectsToSave,
   waterFarmPlot,
   type FarmPlotRuntimeState,
   type ObjectRuntimeHealth,
+  type RegrowingObjectRuntimeState,
 } from '../../core/gameplay';
 import { createStarterValleyMap, type PlacedObject } from '../../core/map-editor';
 import {
@@ -124,15 +129,14 @@ export class WorldView {
   private readonly toastEl: HTMLElement;
   private readonly contextMenuEl: HTMLElement;
   private readonly floatingFeedbackLayerEl: HTMLElement;
-  private readonly targetHpBarEl: HTMLElement;
 
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
   private readonly objectHealthMap = new Map<string, ObjectRuntimeHealth>();
   private farmPlots = new Map<string, FarmPlotRuntimeState>();
+  private regrowingNodes = new Map<string, RegrowingObjectRuntimeState>();
   private readonly removedObjectIds = new Set<string>();
   private placedReplacementObjects: SavedHomesteadPlacedObject[] = [];
   private activeHarvestLoop: { uid: string; timerId: number } | null = null;
-  private targetHpBarTimeout: number | undefined;
   private farmTickIntervalId: number | undefined;
   private availableMaps: PublishedMapEntry[];
   private activeFilename: string;
@@ -181,11 +185,29 @@ export class WorldView {
     );
     const savedHomestead = options.initialSave?.payload.homestead;
     if (savedHomestead && savedHomestead.mapId === this.activeFilename) {
+      const nowMs = Date.now();
+      const restoredRegrow = restoreRegrowingObjectsFromSave(savedHomestead.regrowingNodes, nowMs);
+      this.regrowingNodes = restoredRegrow.active;
+      const maturedSet = new Set(restoredRegrow.maturedOriginalUids);
+      const activePlaceholderSet = new Set(this.regrowingNodes.keys());
+
       for (const id of savedHomestead.removedObjectIds) {
-        this.removedObjectIds.add(id);
+        if (!maturedSet.has(id)) {
+          this.removedObjectIds.add(id);
+        }
       }
-      this.placedReplacementObjects = [...savedHomestead.placedObjects];
-      this.farmPlots = restoreFarmPlotsFromSave(savedHomestead.crops, Date.now());
+      this.placedReplacementObjects = savedHomestead.placedObjects.filter((obj) => {
+        // Si era un tocón de un árbol que ya maduró offline, descartarlo para que reaparezca el adulto
+        const wasMaturedPlaceholder =
+          savedHomestead.regrowingNodes?.some(
+            (n) => n.placeholderUid === obj.id && maturedSet.has(n.originalUid)
+          ) ?? false;
+        if (wasMaturedPlaceholder && !activePlaceholderSet.has(obj.id)) {
+          return false;
+        }
+        return true;
+      });
+      this.farmPlots = restoreFarmPlotsFromSave(savedHomestead.crops, nowMs);
     }
     this.cameraSettingsStore = new CameraSettingsStore();
     this.audioSettingsStore = new AudioSettingsStore();
@@ -205,7 +227,6 @@ export class WorldView {
     this.toastEl = this.requireElement<HTMLElement>('[data-world-toast]');
     this.contextMenuEl = this.requireElement<HTMLElement>('[data-world-context-menu]');
     this.floatingFeedbackLayerEl = this.requireElement<HTMLElement>('[data-world-floating-layer]');
-    this.targetHpBarEl = this.requireElement<HTMLElement>('[data-world-target-hp]');
 
     const profileHostEl = this.requireElement<HTMLElement>('[data-world-profile-host]');
     this.profileDrawer = new PlayerProfileDrawer({
@@ -343,6 +364,7 @@ export class WorldView {
           equipment: this.equipmentState,
           healthMap: this.objectHealthMap,
           farmPlots: this.farmPlots,
+          regrowingNodes: this.regrowingNodes,
           nowMs: Date.now(),
         }),
       onObjectInteract: (event) => this.showInteractionMenu(event),
@@ -351,8 +373,10 @@ export class WorldView {
       onNavigationBlocked: (message) => this.showToast(message, 'warning'),
     });
 
+    const initNow = Date.now();
     this.viewport.applyHomesteadObjects(this.removedObjectIds, this.placedReplacementObjects);
-    this.viewport.syncFarmPlots(this.farmPlots, Date.now());
+    this.viewport.syncFarmPlots(this.farmPlots, initNow);
+    this.viewport.syncRegrowingNodes(this.regrowingNodes, initNow);
 
     this.joystickController = new TouchJoystickController(
       {
@@ -406,10 +430,6 @@ export class WorldView {
     this.exitingOverlayEl?.remove();
     this.exitingOverlayEl = null;
     this.stopActiveHarvestLoop();
-    if (this.targetHpBarTimeout !== undefined) {
-      window.clearTimeout(this.targetHpBarTimeout);
-      this.targetHpBarTimeout = undefined;
-    }
     if (this.farmTickIntervalId !== undefined) {
       window.clearInterval(this.farmTickIntervalId);
       this.farmTickIntervalId = undefined;
@@ -506,7 +526,6 @@ export class WorldView {
         <div class="world-toast" data-world-toast role="status" aria-live="polite"></div>
 
         <div class="world-floating-layer" data-world-floating-layer aria-hidden="true"></div>
-        <div class="world-target-hp hidden" data-world-target-hp aria-hidden="true"></div>
 
         <div
           class="world-context-menu hidden"
@@ -661,6 +680,7 @@ export class WorldView {
         placedObjects: [...this.placedReplacementObjects],
         removedObjectIds: [...this.removedObjectIds],
         crops: serializeFarmPlotsToSave(this.farmPlots.values(), Date.now()),
+        regrowingNodes: serializeRegrowingObjectsToSave(this.regrowingNodes.values()),
       },
     };
     this.baseSavePayload = nextPayload;
@@ -1148,9 +1168,7 @@ export class WorldView {
       if (equippedOutcome.changed) {
         this.commitEquipmentState(equippedOutcome.state);
         if (resolved.toolItem) {
-          this.showToast(
-            `${resolved.toolItem.icon} Equipaste ${resolved.toolItem.name} (${resolved.attackDamage} PS/golpe)`
-          );
+          this.showToast(`${resolved.toolItem.icon} Equipaste ${resolved.toolItem.name}`);
         }
       }
     }
@@ -1170,7 +1188,6 @@ export class WorldView {
     const object = this.viewport.getObjectByUid(uid);
     if (!object) {
       this.stopActiveHarvestLoop();
-      this.hideTargetHpBar();
       return;
     }
 
@@ -1194,16 +1211,7 @@ export class WorldView {
     const outcome = applyHarvestHit(this.objectHealthMap, uid, config, resolved.attackDamage);
     this.viewport.triggerObjectHitFeedback(uid, center.x, center.z);
 
-    this.spawnFloatingFeedback(
-      center.x,
-      Math.max(1.1, center.height * 0.65),
-      center.z,
-      `-${outcome.damageDealt} PS`,
-      'damage'
-    );
-
     if (!outcome.destroyed) {
-      this.showTargetHpBar(center.x, Math.max(1.4, center.height * 0.85), center.z, outcome.currentHp, outcome.maxHp);
       const intervalMs = Math.max(180, Math.round(1000 / Math.max(0.1, resolved.hitsPerSecond)));
       const timerId = window.setTimeout(() => {
         this.activeHarvestLoop = null;
@@ -1213,13 +1221,14 @@ export class WorldView {
       return;
     }
 
-    // Objeto destruido / talado completamente
+    // Objeto talado / recolectado completamente
     this.stopActiveHarvestLoop();
-    this.hideTargetHpBar();
     this.removedObjectIds.add(uid);
     this.placedReplacementObjects = this.placedReplacementObjects.filter((o) => o.id !== uid);
 
-    const replacement = this.viewport.removeObjectFromScene(uid, outcome.leaveAssetId);
+    const replacementAssetId =
+      config.regrowth?.enabled && !outcome.leaveAssetId ? 'res-stump' : outcome.leaveAssetId;
+    const replacement = this.viewport.removeObjectFromScene(uid, replacementAssetId);
     if (replacement) {
       this.placedReplacementObjects.push({
         id: replacement.uid,
@@ -1227,6 +1236,24 @@ export class WorldView {
         x: replacement.x,
         y: replacement.y,
       });
+
+      if (config.regrowth?.enabled) {
+        const nowMs = Date.now();
+        const regrowEntry = createRegrowingObjectState({
+          originalUid: uid,
+          placeholderUid: replacement.uid,
+          originalAssetId: object.assetId,
+          originalX: object.x,
+          originalY: object.y,
+          originalRotation: object.rotation,
+          stumpX: replacement.x,
+          stumpY: replacement.y,
+          regrowth: config.regrowth,
+          felledAtMs: nowMs,
+        });
+        this.regrowingNodes.set(replacement.uid, regrowEntry);
+        this.viewport.syncRegrowingNodes(this.regrowingNodes, nowMs);
+      }
     }
 
     let nextEquipment = this.equipmentState;
@@ -1351,47 +1378,38 @@ export class WorldView {
   }
 
   private stepLiveFarmPlots(): void {
-    if (this.disposed || this.viewport.isPaused() || this.farmPlots.size === 0) return;
+    if (this.disposed || this.viewport.isPaused()) return;
     const nowMs = Date.now();
-    for (const [key, plot] of this.farmPlots.entries()) {
-      this.farmPlots.set(key, advanceFarmPlot(plot, nowMs));
-    }
-    this.viewport.syncFarmPlots(this.farmPlots, nowMs);
-  }
 
-  private showTargetHpBar(
-    worldX: number,
-    worldY: number,
-    worldZ: number,
-    currentHp: number,
-    maxHp: number
-  ): void {
-    const screen = this.viewport.projectWorldToScreen(worldX, worldY, worldZ);
-    if (!screen.visible) {
-      this.hideTargetHpBar();
-      return;
+    if (this.farmPlots.size > 0) {
+      for (const [key, plot] of this.farmPlots.entries()) {
+        this.farmPlots.set(key, advanceFarmPlot(plot, nowMs));
+      }
+      this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     }
-    const pct = Math.max(0, Math.min(100, Math.round((currentHp / Math.max(1, maxHp)) * 100)));
-    this.targetHpBarEl.innerHTML = `
-      <div class="world-target-hp-track">
-        <div class="world-target-hp-fill" style="width:${pct}%"></div>
-      </div>
-      <span class="world-target-hp-text">${currentHp} / ${maxHp} PS</span>
-    `;
-    this.targetHpBarEl.style.left = `${Math.round(screen.x)}px`;
-    this.targetHpBarEl.style.top = `${Math.round(screen.y)}px`;
-    this.targetHpBarEl.classList.remove('hidden');
 
-    if (this.targetHpBarTimeout !== undefined) {
-      window.clearTimeout(this.targetHpBarTimeout);
+    if (this.regrowingNodes.size > 0) {
+      const maturedEntries: RegrowingObjectRuntimeState[] = [];
+      for (const entry of this.regrowingNodes.values()) {
+        const info = inspectRegrowingObject(entry, nowMs);
+        if (info.stage === 'adult') {
+          maturedEntries.push(entry);
+        }
+      }
+
+      if (maturedEntries.length > 0) {
+        for (const entry of maturedEntries) {
+          this.regrowingNodes.delete(entry.placeholderUid);
+          this.removedObjectIds.delete(entry.originalUid);
+          this.placedReplacementObjects = this.placedReplacementObjects.filter(
+            (o) => o.id !== entry.placeholderUid
+          );
+          this.viewport.restoreRegrownObjectToScene(entry);
+        }
+        void this.triggerEventAutoSave();
+      }
+      this.viewport.syncRegrowingNodes(this.regrowingNodes, nowMs);
     }
-    this.targetHpBarTimeout = window.setTimeout(() => {
-      this.hideTargetHpBar();
-    }, 2600);
-  }
-
-  private hideTargetHpBar(): void {
-    this.targetHpBarEl.classList.add('hidden');
   }
 
   private spawnFloatingFeedback(
@@ -1499,10 +1517,6 @@ export class WorldView {
     this.toastEl.classList.toggle('is-warning', tone === 'warning');
     this.toastEl.classList.add('is-visible');
     this.stopActiveHarvestLoop();
-    if (this.targetHpBarTimeout !== undefined) {
-      window.clearTimeout(this.targetHpBarTimeout);
-      this.targetHpBarTimeout = undefined;
-    }
     if (this.farmTickIntervalId !== undefined) {
       window.clearInterval(this.farmTickIntervalId);
       this.farmTickIntervalId = undefined;

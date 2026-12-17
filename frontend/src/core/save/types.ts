@@ -1,4 +1,5 @@
 import type { CharacterGender, EquipmentSlotId } from '../characters';
+import type { ObjectRotation } from '../map-editor';
 import type { PlayerMapMarker } from '../world-atlas';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
@@ -73,6 +74,20 @@ export interface SavedHomesteadCrop {
   readonly lastUpdatedAt?: string;
 }
 
+export interface SavedRegrowingNode {
+  readonly originalUid: string;
+  readonly placeholderUid: string;
+  readonly originalAssetId: string;
+  readonly originalX: number;
+  readonly originalY: number;
+  readonly originalRotation: ObjectRotation;
+  readonly stumpX: number;
+  readonly stumpY: number;
+  readonly felledAt: string;
+  readonly sproutAfterSec: number;
+  readonly adultAfterSproutSec: number;
+}
+
 /**
  * Cambios propios (delta) sobre la parcela editable inicial del jugador.
  * El mapa base es compartido; aquí solo se guarda lo que modificó este jugador.
@@ -83,6 +98,8 @@ export interface SavedHomesteadData {
   readonly placedObjects: readonly SavedHomesteadPlacedObject[];
   readonly removedObjectIds: readonly string[];
   readonly crops: readonly SavedHomesteadCrop[];
+  /** Árboles/recursos talados en proceso de rebrote (Tocón → Brote → Adulto). */
+  readonly regrowingNodes?: readonly SavedRegrowingNode[];
 }
 
 export interface SavedQuestProgressEntry {

@@ -1,3 +1,4 @@
+import { formatRarityStars } from '../../core/gameplay';
 import {
   CHARACTER_STAT_LIST,
   EQUIPMENT_EXTRA_STAT_MAX,
@@ -333,15 +334,19 @@ export class PlayerProfileDrawer {
               const isEquipable = item.category === 'equipment' && Boolean(item.slot);
               const qty = getItemQty(item);
               const qtySuffix = qty > 1 ? ` ×${qty}` : '';
+              const rarityPrefix =
+                item.rarityTier && item.rarityTier >= 2
+                  ? `${formatRarityStars(item.rarityTier)} · `
+                  : '';
               const subtitle = item.toolStats
-                ? `${item.toolStats.attackDamage > 0 ? `${item.toolStats.attackDamage} PS/golpe · ` : ''}${item.toolStats.hitsPerSecond}/s`
+                ? `${rarityPrefix}Herramienta${item.statModifiers ? ` · ${formatItemModifiersSummary(item.statModifiers)}` : ''}`
                 : isEquipable
                   ? formatItemModifiersSummary(item.statModifiers)
                   : item.cropProfile
-                    ? `Semilla · Riego ${item.cropProfile.waterIntervalSec}s · Fruto ${item.cropProfile.sproutAfterSec + item.cropProfile.fruitAfterSec}s`
+                    ? `${rarityPrefix}Semilla de huerta`
                     : item.category === 'resource'
-                      ? 'Recurso recolectado'
-                      : 'Consumible / cosecha';
+                      ? `${rarityPrefix}Recurso recolectado`
+                      : `${rarityPrefix}Consumible / cosecha`;
               const tagLabel = isEquipable
                 ? 'Equipar'
                 : item.category === 'seed'
