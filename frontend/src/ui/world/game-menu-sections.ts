@@ -210,7 +210,7 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
           type="button"
           class="gmenu-top-close-btn"
           data-gmenu-action="close"
-          title="Volver al valle (Esc)"
+          title="Volver al valle (Tab / Esc)"
           aria-label="Cerrar Guía del Viajero"
         >✕</button>
       </div>
@@ -272,7 +272,7 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
 
       <footer class="gmenu-hub-footer">
         <span class="gmenu-hub-hint">
-          Elige un capítulo del libro · <kbd>M</kbd> Mapa directo · <kbd>Esc</kbd> Volver al valle
+          Elige un capítulo del libro · <kbd>M</kbd> Mapa directo · <kbd>Tab</kbd>/<kbd>Esc</kbd> Volver al valle
         </span>
         <button type="button" class="gmenu-pill-btn gmenu-pill-primary" data-gmenu-action="close">
           ✦ Continuar viaje
@@ -360,7 +360,7 @@ export function renderGameMenuTopbar(
           type="button"
           class="gmenu-top-close-btn"
           data-gmenu-action="close"
-          title="Volver al valle (Esc)"
+          title="Volver al valle (Tab / Esc)"
           aria-label="Cerrar Guía del Viajero"
         >✕</button>
       </div>

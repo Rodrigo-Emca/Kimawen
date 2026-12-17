@@ -6,6 +6,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+> **Tipo de versión:** Bugfix (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.4.x`.
+
+### Corregido
+- **Atajo de la Guía del Viajero en Pantalla Completa (`#020`, `B-009`, `docs/20 - Atajo del Libro en Pantalla Completa (B-009).md`):**
+  - Agregado **`Tab`** como atajo universal dedicado para abrir y cerrar la Guía del Viajero en todos los navegadores (incluidos Firefox y Safari) sin abandonar nunca Pantalla Completa, respetando campos de texto y modales activos.
+  - Activado **Keyboard Lock** automático (`navigator.keyboard.lock(['Escape'])`) en navegadores compatibles (Chrome, Edge, Brave, Opera y PC Electron): un **toque corto de `Esc`** abre/cierra el libro sin salir de Pantalla Completa, mientras que **mantener `Esc`** o pulsar **`F` / `⛶`** sale limpiamente.
+  - Añadido aviso breve anclado debajo del botón `⛶` al entrar en Pantalla Completa y actualizadas las pistas visuales del HUD y del libro a **`Tab` / `Esc`**.
+  - Eliminado manejador duplicado de la tecla `F` en `WorldViewport`.
+
 ## [0.4.0] - 2026-12-16
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.4.0`.

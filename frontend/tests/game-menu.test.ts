@@ -11,6 +11,7 @@ import {
   cycleGameMenuSection,
   getGameMenuSectionMeta,
   isBookSpreadSection,
+  resolveBookToggleKey,
   resolveMenuTransition,
 } from '../src/core/world';
 import {
@@ -177,5 +178,17 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
     expect(hubHtml).toContain('data-gmenu-action="exit-title"');
     expect(hubHtml).toContain('Salir de la partida');
     expect(hubHtml).toContain('data-gmenu-action="close"');
+    expect(hubHtml).toContain('<kbd>Tab</kbd>/<kbd>Esc</kbd>');
+  });
+
+  it('reconoce Tab y Escape sin repetición para abrir/cerrar el libro en Pantalla Completa (B-009)', () => {
+    expect(resolveBookToggleKey({ key: 'Tab' })).toBe('tab');
+    expect(resolveBookToggleKey({ key: 'Escape' })).toBe('escape');
+    expect(resolveBookToggleKey({ key: 'Escape', repeat: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', repeat: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', ctrlKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', altKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Escape', metaKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'm' })).toBeNull();
   });
 });

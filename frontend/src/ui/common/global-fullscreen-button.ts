@@ -1,8 +1,11 @@
 import {
+  isEscapeKeyLockSupported,
   isFullscreenActive,
   isFullscreenSupported,
+  lockEscapeKeyForFullscreen,
   onFullscreenChange,
   toggleFullscreen,
+  unlockEscapeKeyForFullscreen,
 } from '../../platform/fullscreen';
 
 export interface GlobalFullscreenButtonHandle {
@@ -47,21 +50,85 @@ export function mountGlobalFullscreenButton(
 
   const existing = doc.getElementById('kimawen-global-fullscreen-btn');
   existing?.remove();
+  doc.getElementById('kimawen-global-fullscreen-hint')?.remove();
 
   const btn = doc.createElement('button');
   btn.id = 'kimawen-global-fullscreen-btn';
   btn.type = 'button';
   btn.className = 'global-fullscreen-btn';
 
+  const hintEl = doc.createElement('div');
+  hintEl.id = 'kimawen-global-fullscreen-hint';
+  hintEl.className = 'global-fullscreen-hint';
+  hintEl.setAttribute('role', 'status');
+  hintEl.setAttribute('aria-live', 'polite');
+
+  let wasActive = isFullscreenActive(doc);
+  let hintHideTimer: number | undefined;
+
+  const hideHint = (): void => {
+    if (hintHideTimer !== undefined) {
+      window.clearTimeout(hintHideTimer);
+      hintHideTimer = undefined;
+    }
+    hintEl.classList.remove('is-visible');
+  };
+
+  const showFullscreenHint = (): void => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      return;
+    }
+    const lockSupported = isEscapeKeyLockSupported();
+    hintEl.innerHTML = lockSupported
+      ? `
+        <span class="global-fullscreen-hint-line"><kbd>Esc</kbd> o <kbd>Tab</kbd> para abrir el libro</span>
+        <span class="global-fullscreen-hint-line"><kbd>Esc</kbd> mantenido o <kbd>F</kbd> para salir de pantalla completa</span>
+      `
+      : `
+        <span class="global-fullscreen-hint-line"><kbd>Tab</kbd> para abrir el libro sin salir</span>
+        <span class="global-fullscreen-hint-line"><kbd>Esc</kbd> o <kbd>F</kbd> para salir de pantalla completa</span>
+      `;
+    hintEl.classList.add('is-visible');
+    if (hintHideTimer !== undefined) {
+      window.clearTimeout(hintHideTimer);
+    }
+    hintHideTimer = window.setTimeout(() => {
+      hintHideTimer = undefined;
+      hintEl.classList.remove('is-visible');
+    }, 4800);
+  };
+
   const sync = (active: boolean): void => {
+    const enteredNow = active && !wasActive;
+    wasActive = active;
+
     btn.classList.toggle('is-active', active);
     btn.innerHTML = active ? EXIT_FULLSCREEN_SVG : ENTER_FULLSCREEN_SVG;
-    btn.title = active ? 'Salir de pantalla completa (F)' : 'Pantalla completa (F)';
+    const exitHint = isEscapeKeyLockSupported()
+      ? 'Salir de pantalla completa (F o mantener Esc)'
+      : 'Salir de pantalla completa (F o Esc)';
+    btn.title = active ? exitHint : 'Pantalla completa (F)';
     btn.setAttribute(
       'aria-label',
       active ? 'Salir de pantalla completa' : 'Activar pantalla completa'
     );
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+
+    if (active) {
+      void lockEscapeKeyForFullscreen();
+      if (enteredNow) {
+        showFullscreenHint();
+      }
+    } else {
+      unlockEscapeKeyForFullscreen();
+      hideHint();
+    }
+  };
+
+  const handleWindowFocus = (): void => {
+    if (isFullscreenActive(doc)) {
+      void lockEscapeKeyForFullscreen();
+    }
   };
 
   const triggerToggle = (): void => {
@@ -83,15 +150,21 @@ export function mountGlobalFullscreenButton(
   sync(isFullscreenActive(doc));
   btn.addEventListener('click', handleClick);
   window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('focus', handleWindowFocus);
   const unsubscribe = onFullscreenChange(sync, doc);
   doc.body.appendChild(btn);
+  doc.body.appendChild(hintEl);
 
   return {
     dispose: () => {
       unsubscribe();
+      hideHint();
+      unlockEscapeKeyForFullscreen();
       btn.removeEventListener('click', handleClick);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('focus', handleWindowFocus);
       btn.remove();
+      hintEl.remove();
     },
   };
 }

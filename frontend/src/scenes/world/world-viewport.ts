@@ -28,7 +28,6 @@ import {
   type Waypoint,
   type WorldCollisionMap,
 } from '../../core/world';
-import { isFullscreenSupported, toggleFullscreen } from '../../platform/fullscreen';
 import { PixelMaterialPalette } from '../editor/pixel-textures';
 import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
@@ -647,6 +646,9 @@ export class WorldViewport {
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
       event.preventDefault();
       this.onPauseToggle?.();
       return;
@@ -685,11 +687,6 @@ export class WorldViewport {
       event.preventDefault();
       this.followCamera.resetView();
       return;
-    }
-
-    if (code === 'KeyF' && !event.ctrlKey && !event.metaKey && isFullscreenSupported()) {
-      event.preventDefault();
-      void toggleFullscreen(document.documentElement, document, false);
     }
   };
 

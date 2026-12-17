@@ -22,6 +22,7 @@ import { PLAYER_WORLD_DISCOVERY_STORAGE_KEY } from '../../core/services/title-me
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
 import {
   loadWorldMap,
+  resolveBookToggleKey,
   type ActiveIdleEmoteKind,
   type ObjectInteractionMenu,
   type PublishedMapEntry,
@@ -292,26 +293,7 @@ export class WorldView {
         this.gameMenu.syncCameraReadout(snapshot.angleDeg, snapshot.zoomPercent);
       },
       onPauseToggle: () => {
-        if (this.authRequiredModal.isOpen()) {
-          this.authRequiredModal.close();
-          return;
-        }
-        if (this.connectionHealthModal.isOpen()) {
-          this.connectionHealthModal.close();
-          return;
-        }
-        if (this.gameMenu.handleEscape()) {
-          return;
-        }
-        if (!this.contextMenuEl.classList.contains('hidden')) {
-          this.hideInteractionMenu();
-          return;
-        }
-        if (this.profileDrawer.isOpen()) {
-          this.profileDrawer.close();
-          return;
-        }
-        this.gameMenu.open('hub');
+        this.handleBookOrOverlayToggle('escape');
       },
       onPlayerInteract: (event) => this.showPlayerContextMenu(event),
       onObjectInteract: (event) => this.showInteractionMenu(event),
@@ -415,7 +397,7 @@ export class WorldView {
                 type="button"
                 class="world-traveler-book-btn"
                 data-world-action="guide-hub"
-                title="Abrir portada de la Guía del Viajero (Esc)"
+                title="Abrir portada de la Guía del Viajero (Tab / Esc)"
                 aria-label="Abrir portada de la Guía del Viajero"
               >
                 <span aria-hidden="true">📖</span>
@@ -469,7 +451,7 @@ export class WorldView {
         <div class="hidden" data-world-game-menu-host></div>
 
         <div class="world-controls-hint" aria-hidden="true">
-          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>Q</kbd>/<kbd>E</kbd> girar · <kbd>M</kbd> mapa · <kbd>Esc</kbd> guía
+          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>Q</kbd>/<kbd>E</kbd> girar · <kbd>M</kbd> mapa · <kbd>Tab</kbd>/<kbd>Esc</kbd> guía
         </div>
 
         <div class="world-floating-joystick hidden" data-world-floating-joystick aria-hidden="true">
@@ -1008,15 +990,68 @@ export class WorldView {
     this.showToast(action.placeholderMessage ?? `${action.label} · Próximamente`);
   }
 
+  private hasExternalModalOpen(): boolean {
+    const modals = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
+    for (const modal of modals) {
+      if (!this.root.contains(modal) && !modal.classList.contains('hidden')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private handleBookOrOverlayToggle(source: 'escape' | 'tab'): void {
+    if (this.disposed || this.hasExternalModalOpen()) return;
+
+    if (this.authRequiredModal.isOpen()) {
+      if (source === 'escape') {
+        this.authRequiredModal.close();
+      }
+      return;
+    }
+    if (this.connectionHealthModal.isOpen()) {
+      if (source === 'escape') {
+        this.connectionHealthModal.close();
+      }
+      return;
+    }
+    if (this.gameMenu.handleEscape()) {
+      return;
+    }
+    if (!this.contextMenuEl.classList.contains('hidden')) {
+      this.hideInteractionMenu();
+      return;
+    }
+    if (this.profileDrawer.isOpen()) {
+      this.profileDrawer.close();
+      return;
+    }
+    this.gameMenu.open('hub');
+  }
+
   private readonly handleGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.hasExternalModalOpen()) return;
     const target = event.target as HTMLElement | null;
     if (
       target &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      (target.isContentEditable ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT')
     ) {
       return;
     }
+
+    const bookToggleKey = resolveBookToggleKey(event);
+    if (bookToggleKey === 'tab') {
+      if (this.authRequiredModal.isOpen() || this.connectionHealthModal.isOpen()) {
+        return;
+      }
+      event.preventDefault();
+      this.handleBookOrOverlayToggle('tab');
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     const key = event.key.toLowerCase();
