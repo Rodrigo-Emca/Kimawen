@@ -30,6 +30,32 @@ const DEFAULT_CHARACTER_SIZE_TILES = 1.56;
 /** Compensa el margen inferior transparente de 10px/192px del spritesheet para apoyar los pies en la sombra. */
 const GROUND_BASELINE_OFFSET_RATIO = 0.05;
 
+/**
+ * Proporciones del hitbox ovalado central (cabeza + torso) respecto al quad completo del sprite:
+ * excluye márgenes transparentes, brazos, piernas, orejas/astas y el cartel de nombre para
+ * no interferir con el clic sobre parcelas de cultivo u objetos adyacentes al personaje.
+ */
+export const PLAYER_HITBOX_WIDTH_RATIO = 0.24;
+export const PLAYER_HITBOX_HEIGHT_RATIO = 0.44;
+export const PLAYER_HITBOX_CENTER_Y_RATIO = 0.37;
+
+export interface PlayerHitboxSpec {
+  readonly width: number;
+  readonly height: number;
+  readonly centerY: number;
+}
+
+export function computePlayerHitboxSpec(
+  baseWidth: number,
+  baseHeight: number
+): PlayerHitboxSpec {
+  return {
+    width: Math.round(baseWidth * PLAYER_HITBOX_WIDTH_RATIO * 1000) / 1000,
+    height: Math.round(baseHeight * PLAYER_HITBOX_HEIGHT_RATIO * 1000) / 1000,
+    centerY: Math.round(baseHeight * PLAYER_HITBOX_CENTER_Y_RATIO * 1000) / 1000,
+  };
+}
+
 export const DEFAULT_CHARACTER_SPRITESHEET_URL =
   './assets/characters/vulpes-cervus/spritesheet.png';
 
@@ -52,6 +78,7 @@ export class PlayerCharacterMesh {
 
   private readonly billboardPivot = new THREE.Group();
   private readonly spriteMesh: THREE.Mesh;
+  private readonly hitColliderMesh: THREE.Mesh;
   private readonly spriteMaterial: THREE.MeshBasicMaterial;
   private readonly shadowMesh: THREE.Mesh;
   private readonly shadowMaterial: THREE.MeshBasicMaterial;
@@ -119,12 +146,29 @@ export class PlayerCharacterMesh {
     this.spriteMesh.position.y = this.groundOffsetY;
     this.spriteMesh.renderOrder = 2;
 
+    // Hitbox ovalado invisible ceñido únicamente al centro de cabeza y torso (B-011)
+    const hitboxSpec = computePlayerHitboxSpec(this.baseWidth, this.baseHeight);
+    const hitboxGeo = new THREE.CircleGeometry(0.5, 16);
+    const hitboxMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.ownedGeometries.push(hitboxGeo);
+    this.ownedMaterials.push(hitboxMat);
+    this.hitColliderMesh = new THREE.Mesh(hitboxGeo, hitboxMat);
+    this.hitColliderMesh.scale.set(hitboxSpec.width, hitboxSpec.height, 1);
+    this.hitColliderMesh.position.set(0, hitboxSpec.centerY, 0.02);
+
     this.emoteVisuals = new PlayerEmoteVisuals(this.baseHeight * 0.9);
     this.nameplate = new PlayerNameplate(this.baseHeight * 1.04);
     this.nameplate.setVisible(options.showNameplate ?? true);
     this.nameplate.setName(options.playerName ?? null);
 
     this.billboardPivot.add(this.spriteMesh);
+    this.billboardPivot.add(this.hitColliderMesh);
     this.billboardPivot.add(this.emoteVisuals.group);
     this.billboardPivot.add(this.nameplate.mesh);
     this.group.add(this.billboardPivot);
@@ -148,7 +192,7 @@ export class PlayerCharacterMesh {
   }
 
   public getHoverTargetMeshes(): THREE.Object3D[] {
-    return [this.spriteMesh, this.nameplate.mesh];
+    return [this.hitColliderMesh];
   }
 
   /**

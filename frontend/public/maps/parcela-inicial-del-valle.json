@@ -7399,28 +7399,6 @@
       }
     },
     {
-      "uid": "obj-mxb6nul6-m1wrqn",
-      "assetId": "res-crate-wood",
-      "x": 43,
-      "y": 36,
-      "rotation": 0,
-      "footprint": {
-        "width": 1,
-        "height": 1
-      }
-    },
-    {
-      "uid": "obj-mxb6nul6-u7yr5f",
-      "assetId": "res-crate-wood",
-      "x": 43,
-      "y": 37,
-      "rotation": 45,
-      "footprint": {
-        "width": 1,
-        "height": 1
-      }
-    },
-    {
       "uid": "obj-mxb6nul6-hhi6z3",
       "assetId": "res-log-mossy",
       "x": 45,
@@ -7457,17 +7435,6 @@
       "uid": "obj-mxb6nul6-zvdq3x",
       "assetId": "plant-bush-flowers",
       "x": 37,
-      "y": 38,
-      "rotation": 0,
-      "footprint": {
-        "width": 1,
-        "height": 1
-      }
-    },
-    {
-      "uid": "obj-mxb6nul6-oyn9wf",
-      "assetId": "plant-bush-berries",
-      "x": 44,
       "y": 38,
       "rotation": 0,
       "footprint": {
@@ -13392,8 +13359,52 @@
         "width": 2,
         "height": 2
       }
+    },
+    {
+      "uid": "obj-homestead-chest-main",
+      "assetId": "struct-chest-wood-mossy",
+      "x": 42,
+      "y": 36,
+      "rotation": 270,
+      "footprint": {
+        "width": 2,
+        "height": 1
+      }
+    },
+    {
+      "uid": "obj-mxb6nul6-u7yr5f",
+      "assetId": "res-crate-wood",
+      "x": 42,
+      "y": 35,
+      "rotation": 45,
+      "footprint": {
+        "width": 1,
+        "height": 1
+      }
+    },
+    {
+      "uid": "obj-mxb6nul6-m1wrqn",
+      "assetId": "res-crate-wood",
+      "x": 42,
+      "y": 34,
+      "rotation": 0,
+      "footprint": {
+        "width": 1,
+        "height": 1
+      }
+    },
+    {
+      "uid": "obj-mxb6nul6-oyn9wf",
+      "assetId": "plant-bush-berries",
+      "x": 42,
+      "y": 38,
+      "rotation": 0,
+      "footprint": {
+        "width": 1,
+        "height": 1
+      }
     }
   ],
   "createdAt": "2026-12-06T01:58:34.104Z",
-  "updatedAt": "2026-12-09T22:56:33.603Z"
+  "updatedAt": "2026-12-17T21:11:59.900Z"
 }

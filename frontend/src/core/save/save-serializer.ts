@@ -4,6 +4,7 @@ import {
   EQUIPMENT_SLOTS,
   findInventoryItemById,
   getCharacterSpeciesById,
+  getItemQty,
   STARTER_TRAVEL_BAG,
   type CharacterGender,
   type EquipmentSlotId,
@@ -11,6 +12,8 @@ import {
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../characters';
+import { ensureBagItemsPlacedInPockets } from '../gameplay/spatial-inventory';
+import type { ObjectRotation } from '../map-editor';
 import {
   MAX_PLAYER_MARKERS,
   sanitizePlayerMarkers,
@@ -65,6 +68,12 @@ export function serializeEquipmentToSaveInventory(
   return {
     equippedIds,
     bagItemIds: equipment.bagItems.map((item) => item.id),
+    bagStacks: equipment.bagItems.map((item) => ({
+      itemId: item.id,
+      qty: getItemQty(item),
+      ...(typeof item.gridX === 'number' ? { gridX: item.gridX } : {}),
+      ...(typeof item.gridY === 'number' ? { gridY: item.gridY } : {}),
+    })),
     chests: existingChests,
   };
 }
@@ -78,7 +87,11 @@ export function restoreEquipmentFromSaveInventory(
 
   const hasExplicitEquipped =
     saved.equippedIds && Object.keys(saved.equippedIds).length > 0;
-  if (!hasExplicitEquipped && saved.bagItemIds.length === 0) {
+  const hasBagData =
+    (Array.isArray(saved.bagStacks) && saved.bagStacks.length > 0) ||
+    saved.bagItemIds.length > 0;
+  const hasChestData = Boolean(saved.chests && Object.keys(saved.chests).length > 0);
+  if (!hasExplicitEquipped && !hasBagData && !hasChestData) {
     return createStarterEquipmentState();
   }
 
@@ -108,14 +121,27 @@ export function restoreEquipmentFromSaveInventory(
   }
 
   const bagItems: InventoryItemDefinition[] = [];
-  for (const id of saved.bagItemIds) {
-    const resolved = findInventoryItemById(id);
-    if (resolved) {
-      bagItems.push(resolved);
+  if (Array.isArray(saved.bagStacks) && saved.bagStacks.length > 0) {
+    for (const stack of saved.bagStacks) {
+      const resolved = findInventoryItemById(stack.itemId, stack.qty);
+      if (resolved) {
+        bagItems.push({
+          ...resolved,
+          ...(typeof stack.gridX === 'number' ? { gridX: stack.gridX } : {}),
+          ...(typeof stack.gridY === 'number' ? { gridY: stack.gridY } : {}),
+        });
+      }
+    }
+  } else {
+    for (const id of saved.bagItemIds) {
+      const resolved = findInventoryItemById(id);
+      if (resolved) {
+        bagItems.push(resolved);
+      }
     }
   }
 
-  return { equipped, bagItems };
+  return { equipped, bagItems: ensureBagItemsPlacedInPockets(bagItems) };
 }
 
 export function createEmptySavePayload(
@@ -166,6 +192,7 @@ export function createEmptySavePayload(
       placedObjects: [],
       removedObjectIds: [],
       crops: [],
+      regrowingNodes: [],
     },
     quests: {
       active: {},
@@ -193,13 +220,10 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
   }
 
   const bagItemIds = toStringArray(raw.bagItemIds, 200);
-  const chests: Record<string, SavedChestContainer> = {};
-  if (isRecord(raw.chests)) {
-    for (const [chestId, chestRaw] of Object.entries(raw.chests)) {
-      if (!isRecord(chestRaw) || !Array.isArray(chestRaw.items)) continue;
-      const items = chestRaw.items
+  const bagStacks = Array.isArray(raw.bagStacks)
+    ? raw.bagStacks
         .filter(
-          (entry): entry is { itemId: string; qty: number } =>
+          (entry): entry is { itemId: string; qty: number; gridX?: number; gridY?: number } =>
             isRecord(entry) &&
             typeof entry.itemId === 'string' &&
             entry.itemId.trim().length > 0 &&
@@ -207,7 +231,42 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
             Number.isFinite(entry.qty) &&
             entry.qty > 0
         )
-        .map((entry) => ({ itemId: entry.itemId.trim(), qty: Math.floor(entry.qty) }));
+        .slice(0, 200)
+        .map((entry) => ({
+          itemId: entry.itemId.trim(),
+          qty: Math.floor(entry.qty),
+          ...(typeof entry.gridX === 'number' && Number.isInteger(entry.gridX) && entry.gridX >= 0
+            ? { gridX: entry.gridX }
+            : {}),
+          ...(typeof entry.gridY === 'number' && Number.isInteger(entry.gridY) && entry.gridY >= 0
+            ? { gridY: entry.gridY }
+            : {}),
+        }))
+    : undefined;
+  const chests: Record<string, SavedChestContainer> = {};
+  if (isRecord(raw.chests)) {
+    for (const [chestId, chestRaw] of Object.entries(raw.chests)) {
+      if (!isRecord(chestRaw) || !Array.isArray(chestRaw.items)) continue;
+      const items = chestRaw.items
+        .filter(
+          (entry): entry is { itemId: string; qty: number; gridX?: number; gridY?: number } =>
+            isRecord(entry) &&
+            typeof entry.itemId === 'string' &&
+            entry.itemId.trim().length > 0 &&
+            typeof entry.qty === 'number' &&
+            Number.isFinite(entry.qty) &&
+            entry.qty > 0
+        )
+        .map((entry) => ({
+          itemId: entry.itemId.trim(),
+          qty: Math.floor(entry.qty),
+          ...(typeof entry.gridX === 'number' && Number.isInteger(entry.gridX) && entry.gridX >= 0
+            ? { gridX: entry.gridX }
+            : {}),
+          ...(typeof entry.gridY === 'number' && Number.isInteger(entry.gridY) && entry.gridY >= 0
+            ? { gridY: entry.gridY }
+            : {}),
+        }));
       chests[chestId] = {
         ...(typeof chestRaw.label === 'string' ? { label: chestRaw.label.trim() } : {}),
         items,
@@ -215,7 +274,12 @@ function normalizeInventory(raw: unknown): SavedInventoryData {
     }
   }
 
-  return { equippedIds, bagItemIds, chests };
+  return {
+    equippedIds,
+    bagItemIds,
+    ...(bagStacks ? { bagStacks } : {}),
+    chests,
+  };
 }
 
 function normalizeEconomy(raw: unknown): SavedEconomyData {
@@ -257,6 +321,7 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
       placedObjects: [],
       removedObjectIds: [],
       crops: [],
+      regrowingNodes: [],
     };
   }
 
@@ -303,6 +368,8 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
             stage: number;
             wateredAt: string | null;
             plantedAt: string;
+            growthSec?: number;
+            lastUpdatedAt?: string;
           } =>
             isRecord(c) &&
             typeof c.plotKey === 'string' &&
@@ -316,7 +383,68 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
           stage: Math.max(0, Math.floor(c.stage)),
           wateredAt: typeof c.wateredAt === 'string' ? c.wateredAt : null,
           plantedAt: c.plantedAt,
+          ...(typeof c.growthSec === 'number' && Number.isFinite(c.growthSec) && c.growthSec >= 0
+            ? { growthSec: Math.round(c.growthSec * 100) / 100 }
+            : {}),
+          ...(typeof c.lastUpdatedAt === 'string' && c.lastUpdatedAt
+            ? { lastUpdatedAt: c.lastUpdatedAt }
+            : {}),
         }))
+    : [];
+
+  const regrowingNodes = Array.isArray(raw.regrowingNodes)
+    ? raw.regrowingNodes
+        .filter(
+          (n): n is {
+            originalUid: string;
+            placeholderUid: string;
+            originalAssetId: string;
+            originalX: number;
+            originalY: number;
+            originalRotation?: number;
+            stumpX: number;
+            stumpY: number;
+            felledAt: string;
+            sproutAfterSec: number;
+            adultAfterSproutSec: number;
+          } =>
+            isRecord(n) &&
+            typeof n.originalUid === 'string' &&
+            typeof n.placeholderUid === 'string' &&
+            typeof n.originalAssetId === 'string' &&
+            typeof n.originalX === 'number' &&
+            typeof n.originalY === 'number' &&
+            typeof n.stumpX === 'number' &&
+            typeof n.stumpY === 'number' &&
+            typeof n.felledAt === 'string'
+        )
+        .map((n) => {
+          const rot = n.originalRotation;
+          const validRots = [0, 45, 90, 135, 180, 225, 270, 315];
+          const safeRot: ObjectRotation =
+            typeof rot === 'number' && validRots.includes(rot)
+              ? (rot as ObjectRotation)
+              : 0;
+          return {
+            originalUid: n.originalUid.trim(),
+            placeholderUid: n.placeholderUid.trim(),
+            originalAssetId: n.originalAssetId.trim(),
+            originalX: Math.floor(n.originalX),
+            originalY: Math.floor(n.originalY),
+            originalRotation: safeRot,
+            stumpX: Math.floor(n.stumpX),
+            stumpY: Math.floor(n.stumpY),
+            felledAt: n.felledAt,
+            sproutAfterSec:
+              typeof n.sproutAfterSec === 'number' && n.sproutAfterSec >= 1
+                ? Math.round(n.sproutAfterSec)
+                : 300,
+            adultAfterSproutSec:
+              typeof n.adultAfterSproutSec === 'number' && n.adultAfterSproutSec >= 1
+                ? Math.round(n.adultAfterSproutSec)
+                : 300,
+          };
+        })
     : [];
 
   return {
@@ -326,6 +454,7 @@ function normalizeHomestead(raw: unknown, fallbackMapId: string): SavedHomestead
     placedObjects,
     removedObjectIds: toStringArray(raw.removedObjectIds),
     crops,
+    regrowingNodes,
   };
 }
 

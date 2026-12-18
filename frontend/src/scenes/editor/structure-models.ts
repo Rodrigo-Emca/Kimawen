@@ -6,6 +6,7 @@ import { buildPlantModel, PLANT_3D_IDS } from './plant-models';
 export const SUPPORTED_STRUCTURE_IDS = [
   'struct-cabin-ruined',
   'struct-cabin-ruined-alt',
+  'struct-chest-wood-mossy',
   'dock-fishing',
   'dock-trade',
   'bridge-wood',
@@ -174,6 +175,41 @@ function buildWoodCrate(palette: PixelMaterialPalette): THREE.Group {
   return group;
 }
 
+function buildMossyWoodChest(palette: PixelMaterialPalette): THREE.Group {
+  const group = new THREE.Group();
+
+  // Cuerpo principal de tablones de cedro (2x1 tiles: ancho 1.66, profundidad 0.78)
+  addBox(group, 1.64, 0.52, 0.76, palette.woodPlanks, 0, 0.27, 0);
+  // Zócalo oscuro en la base
+  addBox(group, 1.68, 0.07, 0.8, palette.woodDark, 0, 0.035, 0);
+
+  // Tapa abovedada en 2 niveles para simular arco suave HD-2D
+  addBox(group, 1.7, 0.16, 0.82, palette.woodWarm, 0, 0.61, 0);
+  addBox(group, 1.66, 0.12, 0.6, palette.woodWarm, 0, 0.74, 0);
+  addBox(group, 1.64, 0.06, 0.34, palette.woodPlanks, 0, 0.82, 0);
+
+  // Flejes de hierro forjado rodeando la tapa y costados
+  for (const bx of [-0.78, -0.26, 0.26, 0.78]) {
+    addBox(group, 0.08, 0.56, 0.8, palette.ironForged, bx, 0.29, 0);
+    addBox(group, 0.09, 0.19, 0.85, palette.ironForged, bx, 0.62, 0);
+    addBox(group, 0.09, 0.14, 0.63, palette.ironForged, bx, 0.75, 0);
+    addBox(group, 0.09, 0.07, 0.37, palette.ironForged, bx, 0.83, 0);
+  }
+
+  // Esquineros inferiores de hierro y cerradura frontal central (+Z)
+  addBox(group, 0.16, 0.24, 0.07, palette.ironForged, 0, 0.5, 0.42);
+  addBox(group, 0.1, 0.14, 0.06, palette.woodDark, 0, 0.46, 0.445);
+
+  // Parches orgánicos de musgo verde oliva sobre esquina superior y borde inferior frontal
+  addBox(group, 0.34, 0.07, 0.24, palette.mossAccent, 0.54, 0.79, -0.1, 0.08, -0.12, -0.05);
+  addBox(group, 0.22, 0.06, 0.16, palette.mossAccent, 0.62, 0.69, 0.26, 0.15, 0.1, 0);
+  addBox(group, 0.32, 0.08, 0.09, palette.mossAccent, -0.36, 0.09, 0.39, 0, 0.05, 0.06);
+  addBox(group, 0.26, 0.07, 0.08, palette.mossAccent, 0.42, 0.11, 0.39, 0, -0.04, -0.04);
+
+  enableShadows(group);
+  return group;
+}
+
 function buildMossyRock(palette: PixelMaterialPalette): THREE.Group {
   const group = new THREE.Group();
 
@@ -283,6 +319,8 @@ export function buildStructureModel(
       return buildRuinedCabinModel(palette, 'A');
     case 'struct-cabin-ruined-alt':
       return buildRuinedCabinModel(palette, 'B');
+    case 'struct-chest-wood-mossy':
+      return buildMossyWoodChest(palette);
     case 'dock-fishing':
       return buildFishingDock(palette);
     case 'dock-trade':

@@ -1,4 +1,5 @@
 import '../../styles/game-menu.css';
+import '../../styles/book-theme.css';
 import {
   equipItemFromBag,
   unequipSlotToBag,
@@ -18,6 +19,7 @@ import {
   type PublishedMapEntry,
 } from '../../core/world';
 import { renderMapBookFrame } from './game-menu-book';
+import { CharacterSpritePreview } from '../character-creator/sprite-preview';
 import {
   renderActivitiesPage,
   renderChallengesPage,
@@ -84,7 +86,7 @@ export class GameMenuView {
   private opened = false;
   private mode: GameMenuMode = 'hub';
   private pendingTransition: GameMenuTransitionKind = 'none';
-  private inventoryFilter: InventoryFilter = 'all';
+  private inventoryFilter: InventoryFilter = 'main';
   private selectedQuestChapterId = 'cap-1';
   private selectedQuestId = 'quest-home';
   private selectedMailId = 'mail-welcome';
@@ -98,6 +100,10 @@ export class GameMenuView {
   private worldMap: PlayerWorldMapModal | null = null;
   private pageHostEl: HTMLDivElement | null = null;
   private topbarHostEl: HTMLDivElement | null = null;
+  private hubSpritePreview: CharacterSpritePreview | null = null;
+  private hubEmoteTimer: number | undefined;
+  private hubEmoteReturnTimer: number | undefined;
+  private hubEmoteToggle = false;
 
   constructor(options: GameMenuViewOptions) {
     this.options = options;
@@ -136,6 +142,7 @@ export class GameMenuView {
   public close(): void {
     if (!this.opened) return;
     this.opened = false;
+    this.disposeHubAvatarPreview();
     window.removeEventListener('keydown', this.handleKeyDown);
     this.worldMap?.close();
     this.host.classList.add('hidden');
@@ -337,14 +344,18 @@ export class GameMenuView {
 
     if (this.mode === 'hub') {
       this.worldMap?.close();
+      this.disposeHubAvatarPreview();
       this.topbarHostEl.innerHTML = '';
       this.topbarHostEl.classList.add('hidden');
       this.mapHostEl.classList.add('hidden');
       this.pageHostEl.classList.remove('hidden');
       this.pageHostEl.innerHTML = renderGameMenuHub(this.buildRenderContext());
+      this.mountHubAvatarPreview();
       this.pendingTransition = 'none';
       return;
     }
+
+    this.disposeHubAvatarPreview();
 
     this.topbarHostEl.classList.remove('hidden');
     this.topbarHostEl.innerHTML = renderGameMenuTopbar(
@@ -447,6 +458,12 @@ export class GameMenuView {
         if (outcome.message) this.options.onNotify(outcome.message);
         this.renderCurrentMode();
       }
+      return;
+    }
+
+    const avatarTrigger = target.closest<HTMLElement>('[data-gmenu-hub-avatar-trigger]');
+    if (avatarTrigger) {
+      this.triggerHubEmote();
       return;
     }
 
@@ -619,4 +636,46 @@ export class GameMenuView {
       this.navigateToMode(cycleGameMenuSection(this.mode, 1), 1);
     }
   };
+
+  private mountHubAvatarPreview(): void {
+    const canvas = this.pageHostEl?.querySelector<HTMLCanvasElement>('[data-gmenu-hub-avatar]');
+    if (!canvas) return;
+    const preview = new CharacterSpritePreview(canvas);
+    preview.setDirection('front');
+    preview.setMode('idle');
+    preview.setSpriteSheet(this.options.profile.spriteSheetUrl, this.options.profile.faceRig);
+    this.hubSpritePreview = preview;
+
+    this.hubEmoteTimer = window.setInterval(() => {
+      if (!this.opened || this.mode !== 'hub') return;
+      this.triggerHubEmote();
+    }, 5800);
+  }
+
+  private triggerHubEmote(): void {
+    if (!this.hubSpritePreview) return;
+    if (this.hubEmoteReturnTimer !== undefined) {
+      window.clearTimeout(this.hubEmoteReturnTimer);
+      this.hubEmoteReturnTimer = undefined;
+    }
+    this.hubEmoteToggle = !this.hubEmoteToggle;
+    this.hubSpritePreview.setMode(this.hubEmoteToggle ? 'whistle' : 'play');
+    this.hubEmoteReturnTimer = window.setTimeout(() => {
+      this.hubEmoteReturnTimer = undefined;
+      this.hubSpritePreview?.setMode('idle');
+    }, 2200);
+  }
+
+  private disposeHubAvatarPreview(): void {
+    if (this.hubEmoteTimer !== undefined) {
+      window.clearInterval(this.hubEmoteTimer);
+      this.hubEmoteTimer = undefined;
+    }
+    if (this.hubEmoteReturnTimer !== undefined) {
+      window.clearTimeout(this.hubEmoteReturnTimer);
+      this.hubEmoteReturnTimer = undefined;
+    }
+    this.hubSpritePreview?.dispose();
+    this.hubSpritePreview = null;
+  }
 }

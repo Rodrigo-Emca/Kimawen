@@ -314,6 +314,10 @@ export class PropsRenderLayer {
     this.group.add(this.carriedGroupRoot);
   }
 
+  public getRenderedObjectNode(uid: string): THREE.Object3D | null {
+    return this.renderedByUid.get(uid)?.node ?? null;
+  }
+
   public rebuild(map: MapDocument): void {
     this.clearHoverOutline();
     this.renderedByUid.clear();

@@ -202,6 +202,7 @@ export function createStarterValleyMap(
 
   // 7. Estructuras clave del claro inicial (con orientación 3D real, incluyendo 45°)
   tryPlaceAsset(map, 'struct-cabin-ruined', cx - 2, cy - 5, 0);
+  tryPlaceAsset(map, 'struct-chest-wood-mossy', cx + 2, cy - 2, 0);
   tryPlaceAsset(map, 'res-crate-wood', cx + 3, cy - 4, 0);
   tryPlaceAsset(map, 'res-crate-wood', cx + 3, cy - 3, 45);
   tryPlaceAsset(map, 'res-log-mossy', cx + 5, cy - 1, 0);

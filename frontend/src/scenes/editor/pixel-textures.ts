@@ -273,6 +273,7 @@ export class PixelMaterialPalette {
   public readonly bark: THREE.MeshLambertMaterial;
   public readonly woodRings: THREE.MeshLambertMaterial;
   public readonly mossAccent: THREE.MeshLambertMaterial;
+  public readonly ironForged: THREE.MeshLambertMaterial;
   public readonly clothAccent: THREE.MeshLambertMaterial;
   public readonly earthBank: THREE.MeshLambertMaterial;
   public readonly bushLeaf: THREE.MeshLambertMaterial;
@@ -353,6 +354,7 @@ export class PixelMaterialPalette {
     this.bark = this.track(new THREE.MeshLambertMaterial({ map: barkTex }));
     this.woodRings = this.track(new THREE.MeshLambertMaterial({ map: ringsTex }));
     this.mossAccent = this.track(new THREE.MeshLambertMaterial({ color: 0x6f8d42 }));
+    this.ironForged = this.track(new THREE.MeshLambertMaterial({ color: 0x524a4c }));
     this.clothAccent = this.track(new THREE.MeshLambertMaterial({ color: 0xd96e4c }));
     this.earthBank = this.track(new THREE.MeshLambertMaterial({ map: earthBankTex }));
     this.bushLeaf = this.track(new THREE.MeshLambertMaterial({ map: bushLeafTex }));

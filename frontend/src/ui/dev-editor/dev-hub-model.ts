@@ -1,6 +1,6 @@
 export type DevHubTab = 'overview' | 'maps';
 
-export type DevHubModuleId = 'maps' | 'world' | 'characters' | 'quiz';
+export type DevHubModuleId = 'maps' | 'world' | 'characters' | 'quiz' | 'interactions';
 
 export interface DevHubMetrics {
   readonly mapCount: number;
@@ -13,6 +13,8 @@ export interface DevHubMetrics {
   readonly quizProfileCount: number;
   readonly worldContinentCount: number | null;
   readonly worldRegionCount: number | null;
+  readonly interactiveObjectsCount?: number;
+  readonly gameplayItemsCount?: number;
 }
 
 export interface DevHubModuleCard {
@@ -45,7 +47,8 @@ export function isDevLocationHash(hash: string): boolean {
     normalized === '#dev-maps' ||
     normalized === '#dev-characters' ||
     normalized === '#dev-quiz' ||
-    normalized === '#dev-world'
+    normalized === '#dev-world' ||
+    normalized === '#dev-interactions'
   );
 }
 
@@ -62,6 +65,12 @@ export function buildDevHubModuleCards(metrics: DevHubMetrics): readonly DevHubM
   const speciesBadge = `${metrics.playableSpeciesCount}/${metrics.totalSpeciesMatrixCount} jugables`;
 
   const quizBadge = `${metrics.quizQuestionCount} preg. · ${metrics.quizProfileCount} perfiles`;
+
+  const interactionsBadge =
+    typeof metrics.interactiveObjectsCount === 'number' &&
+    typeof metrics.gameplayItemsCount === 'number'
+      ? `${metrics.interactiveObjectsCount} obj. · ${metrics.gameplayItemsCount} ítems`
+      : 'PS, hachas y semillas';
 
   return [
     {
@@ -109,6 +118,17 @@ export function buildDevHubModuleCards(metrics: DevHubMetrics): readonly DevHubM
         'Ajusta preguntas, opciones, pesos de afinidad y simula todos los resultados posibles del cuestionario.',
       primaryActionLabel: 'Abrir Test del Viajero',
       accentTone: 'violet',
+    },
+    {
+      id: 'interactions',
+      icon: '🪓',
+      title: 'Interactividad y Cultivos',
+      sourceLabel: 'gameplay-data.json',
+      metricBadge: interactionsBadge,
+      description:
+        'Define la vida (PS) de árboles y rocas, ataque/velocidad de herramientas, drops y tiempos de riego, brote y fruto de cada semilla.',
+      primaryActionLabel: 'Abrir Interactividad',
+      accentTone: 'emerald',
     },
   ];
 }

@@ -12,6 +12,9 @@ Esta guía define cómo organizamos el código de **Kymos-Frontend** para que el
    main.ts ─▶ ui/ & scenes/ ─▶ platform/ & core/ ─▶ config/
    ```
    * `config/` y `core/` nunca importan de `scenes/` ni `ui/`.
+5. **Regla obligatoria para objetos con cambios de estado por tiempo (`WorldClock`):**
+   * Toda entidad del mundo cuyo estado cambie con el paso del tiempo (cultivos, rebrotes de árboles, talleres/hornos, cofres/recursos regenerables, clima o eventos) debe calcular sus etapas determinísticamente con marcas temporales reales (`Date.now()`) en lógica pura (`src/core/`), sin perder precisión tras múltiples ticks.
+   * Su actualización visual 3D y de colisiones debe registrarse en el **reloj unificado de entidades** (`WorldView.stepLiveWorldEntities(nowMs)`), invocado desde el propio bucle de render (`WorldViewport.onWorldClockTick` cada `~250 ms` reales **sin bloquearse por `isPaused()`**), además de sincronizarse inmediatamente al salir de pausa/modales, al volver el foco/visibilidad de pestaña y antes de abrir un menú contextual. Ningún cambio temporal puede depender de que el jugador interactúe con otro objeto para refrescar la escena.
 
 ---
 

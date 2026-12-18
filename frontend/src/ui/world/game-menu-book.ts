@@ -1,3 +1,4 @@
+import { BAG_CLOSED_SPRITE_URL } from '../../core/gameplay';
 import {
   GAME_MENU_SECTIONS,
   type GameMenuSectionId,
@@ -13,9 +14,11 @@ function escapeBookHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const BOOK_OPEN_SPREAD_BG_URL = './assets/ui/libro/book-open-spread-bg.jpg';
+
 /**
- * Renderiza el índice lateral con lengüetas sobresalientes (solo iconos grandes)
- * adheridas al borde izquierdo del libro abierto para navegar en 1 clic entre vistas.
+ * Renderiza el índice lateral con lengüetas de cuero sobresalientes en el borde derecho
+ * del libro abierto para navegar en 1 clic entre capítulos.
  */
 export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
   const tabsHtml = GAME_MENU_SECTIONS.map((sec, idx) => {
@@ -23,6 +26,10 @@ export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
     const labelText = isCurrent
       ? `${sec.label} (sección actual)`
       : `Ir a ${sec.label}${sec.shortcutHint ? ` (${sec.shortcutHint})` : ''}`;
+    const iconHtml =
+      sec.id === 'inventario'
+        ? `<img class="gmenu-thumb-bag-img" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+        : sec.icon;
     return `
       <button
         type="button"
@@ -33,7 +40,7 @@ export function renderBookThumbIndex(activeSection: GameMenuSectionId): string {
         aria-label="${escapeBookHtml(labelText)}"
         title="${escapeBookHtml(labelText)}"
       >
-        <span class="gmenu-thumb-icon" aria-hidden="true">${sec.icon}</span>
+        <span class="gmenu-thumb-icon" aria-hidden="true">${iconHtml}</span>
         <span class="gmenu-thumb-notch" aria-hidden="true"></span>
       </button>
     `;
@@ -84,9 +91,14 @@ export function renderOpenBookSpread(
   return `
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
-        ${renderBookThumbIndex(activeSection)}
         <div class="gmenu-book-binding">
-          <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
+          <img
+            class="gmenu-open-book-bg"
+            src="${BOOK_OPEN_SPREAD_BG_URL}"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <div class="${spreadClasses.join(' ')}">
             <section class="gmenu-page gmenu-page-left">
               ${leftPageHtml}
@@ -97,6 +109,7 @@ export function renderOpenBookSpread(
             ${pageTurnOverlayHtml}
           </div>
         </div>
+        ${renderBookThumbIndex(activeSection)}
       </div>
     </div>
   `;
@@ -133,14 +146,20 @@ export function renderMapBookFrame(transition: GameMenuTransitionKind = 'none'):
   return `
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
-        ${renderBookThumbIndex('mapa')}
         <div class="gmenu-book-binding">
-          <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
+          <img
+            class="gmenu-open-book-bg"
+            src="${BOOK_OPEN_SPREAD_BG_URL}"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <div class="${spreadClasses.join(' ')}">
             <div class="gmenu-book-map-host" data-gmenu-book-map-host></div>
             ${pageTurnOverlayHtml}
           </div>
         </div>
+        ${renderBookThumbIndex('mapa')}
       </div>
     </div>
   `;

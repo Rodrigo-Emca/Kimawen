@@ -6,6 +6,31 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.5.0`.
+
+### Agregado
+- **Interactividad de mundo, tala por PS, agricultura y Editor Dev (`#021`, `T-005`, `T-043`, `docs/21 - Interactividad de Objetos, Tala por PS, Granja y Editor Dev.md`):**
+  - Sistema de tala de árboles por PS y ataque/cadencia del hacha con rareza de `1` a `5` estrellas (`★`), recompensas graduadas y regeneración automática en tiempo real (*tronco talado → brote en crecimiento → árbol adulto*).
+  - Sistema de agricultura en tierra fértil con siembra desde la mochila, ciclos de riego, brote y cosecha sincronizados por marcas de tiempo reales mediante el reloj unificado `WorldClock`.
+  - Nuevo **menú radial de 12 casilleros** tipo reloj con foco 3D sobre el objeto seleccionado, paginación en casilleros `8` (Volver/Anterior) y `4` (Siguiente), y submenú `🌱 Sembrar → Semillas`.
+  - Nuevo **Editor de Interactividad** en Modo Desarrollador (`#dev-interactions`, solo `DEV`) con **Simulador In-Play** a escala real del juego y filtros por interactividad y tier.
+- **Almacenamiento espacial: Cofre 12×8 con musgo y Mochila de 4 bolsillos (`#022`, `T-044`, `docs/22 - Almacenamiento en Cofre de la Cabaña y Modal Dual Mochila-Cofre.md`):**
+  - Nuevo **Cofre de Madera con Musgo (`2×1` tiles)** junto a la cabaña inicial (sprite HD-2D `256×256` + modelo 3D) con regla de **acceso frontal estricto** (`findFrontApproachForObject`) y cuadrícula espacial `12×8` (`96` casilleros, persistente al guardar/cargar con `gridX`/`gridY`).
+  - **Mochila auto-organizada en 4 bolsillos** (*Principal `8×4`, Delantero `6×3`, Semillas `3×3`, Herramientas `3×3`*) con 5 ilustraciones Soft Pixel Art del bolso gastado (`public/assets/ui/bolso/`) y tamaños espaciales (`W×H`) + stacks realistas (`1–10`) por objeto.
+  - Traspaso ágil entre Mochila y Cofre: **arrastrar** mueve el grupo entero o reubica dentro de la cuadrícula; **clic simple** transfiere de inmediato si es `1` unidad o abre el selector de cantidad si el bloque tiene más de `1`.
+
+### Cambiado
+- **Rediseño visual oficial «Madera y Pergamino» en Almacenamiento y Libro (`#022`, `T-046` a `T-049`, `docs/guia-de-estilo-ui.md`):**
+  - Paleta oficial normalizada en `tokens.css` (sin contornos `#000000`, madera `#5C3B24`/`#3A2314`, pergamino `#EFE2C6`/`#DFCCA6`, casillas biseladas `#E2CEAB` y acentos dorados `#E5B567`).
+  - Modal dual Mochila ↔ Cofre con cabeceras de altura igualada, enredaderas botánicas ilustradas en PNG transparente y fondos integrados del bolso y del cofre abierto.
+  - Libro «Guía del Viajero» renovado con **portada vertical tradicional (`3:4`) en cuero repujado** (conservando copia de respaldo de la portada horizontal), **personaje animado en vivo** dentro del medallón central de bronce y pergamino, y las 9 páginas internas montadas sobre libro abierto ilustrado con pestañas laterales derechas.
+
+### Corregido
+- **`B-010` (`#021`):** Cultivos y rebrotes de árboles ahora actualizan su apariencia 3D y colisiones de forma autónoma en tiempo real a través de `WorldClock` incluso al estar en pausa o al regresar a la pestaña, sin requerir clics manuales.
+- **`B-011` (`#021`):** Ajustada el área clicable del personaje a un óvalo ceñido a cabeza y torso para evitar que interfiera con parcelas y objetos adyacentes.
+
 ## [0.4.1] - 2026-12-17
 
 > **Tipo de versión:** Bugfix (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.4.x`.

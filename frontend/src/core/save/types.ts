@@ -1,4 +1,5 @@
 import type { CharacterGender, EquipmentSlotId } from '../characters';
+import type { ObjectRotation } from '../map-editor';
 import type { PlayerMapMarker } from '../world-atlas';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
@@ -21,6 +22,9 @@ export interface SavedLocationData {
 export interface SavedChestItemStack {
   readonly itemId: string;
   readonly qty: number;
+  /** Coordenadas en la cuadrícula espacial 2D (agregado en #022; si faltan, se auto-ubica). */
+  readonly gridX?: number;
+  readonly gridY?: number;
 }
 
 export interface SavedChestContainer {
@@ -31,6 +35,8 @@ export interface SavedChestContainer {
 export interface SavedInventoryData {
   readonly equippedIds: Readonly<Partial<Record<EquipmentSlotId, string | null>>>;
   readonly bagItemIds: readonly string[];
+  /** Stacks con cantidad exacta por hueco (agregado en #021; compatible hacia atrás con `bagItemIds`). */
+  readonly bagStacks?: readonly SavedChestItemStack[];
   readonly chests: Readonly<Record<string, SavedChestContainer>>;
 }
 
@@ -66,6 +72,23 @@ export interface SavedHomesteadCrop {
   readonly stage: number;
   readonly wateredAt: string | null;
   readonly plantedAt: string;
+  /** Tiempo de crecimiento efectivo acumulado en segundos (#021). */
+  readonly growthSec?: number;
+  readonly lastUpdatedAt?: string;
+}
+
+export interface SavedRegrowingNode {
+  readonly originalUid: string;
+  readonly placeholderUid: string;
+  readonly originalAssetId: string;
+  readonly originalX: number;
+  readonly originalY: number;
+  readonly originalRotation: ObjectRotation;
+  readonly stumpX: number;
+  readonly stumpY: number;
+  readonly felledAt: string;
+  readonly sproutAfterSec: number;
+  readonly adultAfterSproutSec: number;
 }
 
 /**
@@ -78,6 +101,8 @@ export interface SavedHomesteadData {
   readonly placedObjects: readonly SavedHomesteadPlacedObject[];
   readonly removedObjectIds: readonly string[];
   readonly crops: readonly SavedHomesteadCrop[];
+  /** Árboles/recursos talados en proceso de rebrote (Tocón → Brote → Adulto). */
+  readonly regrowingNodes?: readonly SavedRegrowingNode[];
 }
 
 export interface SavedQuestProgressEntry {
