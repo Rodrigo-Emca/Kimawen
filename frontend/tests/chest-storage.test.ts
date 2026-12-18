@@ -74,12 +74,19 @@ describe('Sistema de almacenamiento espacial (Cofre 12×8 + Mochila 4 bolsillos)
     expect(chest!.x).toBe(cabin!.x + 4);
     expect(chest!.footprint).toEqual({ width: 2, height: 1 });
 
-    // Verificar existencia real de las 5 imágenes Soft Pixel Art del bolso gastado y el fondo del cofre abierto
+    // Verificar existencia real de las imágenes ilustradas del bolso, cofre, decoración botánica y libro
     const publicDir = path.resolve(process.cwd(), 'public');
     const urls = [
       BAG_CLOSED_SPRITE_URL,
       ...BAG_POCKETS.map((p) => p.spriteUrl),
       './assets/ui/cofre/chest-interior-bg.jpg',
+      './assets/ui/decor/vine-corner-left.png',
+      './assets/ui/decor/vine-corner-blossom.png',
+      './assets/ui/decor/page-botanical-corner.png',
+      './assets/ui/decor/gold-filigree-corner.png',
+      './assets/ui/libro/book-cover-bg.jpg',
+      './assets/ui/libro/book-lantern-medallion.png',
+      './assets/ui/libro/book-open-spread-bg.jpg',
     ];
     for (const rel of urls) {
       const abs = path.join(publicDir, rel.replace(/^\.\//, ''));

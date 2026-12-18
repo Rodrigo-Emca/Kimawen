@@ -37,13 +37,22 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 12px;
-  background: var(--ui-wood-base);
+  padding: 0 7px;
+  border-radius: 13px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(58, 35, 20, 0.08) 0px,
+      rgba(58, 35, 20, 0.08) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, #6d472c 0%, var(--ui-wood-base) 42%, #4a2d1a 100%);
   border: 3px solid var(--ui-wood-dark);
   box-shadow:
     inset 0 0 0 2px var(--ui-wood-light),
-    inset 0 0 0 3.5px rgba(247, 239, 224, 0.28),
-    0 20px 44px rgba(34, 20, 12, 0.62);
+    inset 0 0 0 3.5px rgba(247, 239, 224, 0.24),
+    0 22px 48px rgba(34, 20, 12, 0.66);
   color: var(--ui-ink-light);
   overflow: visible;
   transition:
@@ -59,30 +68,54 @@
     0 20px 44px rgba(34, 20, 12, 0.68);
 }
 
-/* Enredaderas y flores discretas únicamente en esquinas superiores exteriores */
+/* Enredaderas y flores pintadas en esquinas superiores exteriores */
 .world-wood-vine {
   position: absolute;
-  top: -11px;
-  z-index: 8;
+  top: -15px;
+  width: 96px;
+  height: auto;
+  z-index: 10;
   pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(58, 35, 20, 0.45));
+  user-select: none;
+  filter: drop-shadow(0 3px 5px rgba(42, 24, 14, 0.55));
 }
 
 .world-wood-vine.is-left {
-  left: -10px;
+  left: -14px;
 }
 
 .world-wood-vine.is-right {
-  right: -10px;
+  right: -14px;
+}
+
+.world-wood-vine.is-blossom {
+  width: 104px;
+  top: -16px;
+  right: -15px;
+}
+
+.world-wood-vine.is-mirrored {
+  transform: scaleX(-1);
 }
 
 /* ── Cabecera Unificada de 2 Niveles (ALTURA IDÉNTICA en Mochila y Cofre) ── */
 .world-wood-header-block {
   flex-shrink: 0;
-  border-radius: 9px 9px 0 0;
-  background: linear-gradient(180deg, #6d472c 0%, var(--ui-wood-base) 58%, #4d301d 100%);
+  margin: 0 -7px;
+  border-radius: 10px 10px 0 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(58, 35, 20, 0.1) 0px,
+      rgba(58, 35, 20, 0.1) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    linear-gradient(180deg, #744c2f 0%, var(--ui-wood-base) 56%, #4b2f1c 100%);
   border-bottom: 2.5px solid var(--ui-wood-dark);
-  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.24);
+  box-shadow:
+    inset 0 1.5px 0 rgba(247, 239, 224, 0.28),
+    0 3px 8px rgba(42, 24, 14, 0.28);
   overflow: hidden;
 }
 
@@ -465,6 +498,7 @@
 
 /* Avisos y barra de contador al clic simple */
 .world-chest-notice {
+  margin: 0 -7px;
   padding: 6px 14px;
   background: var(--ui-parchment-shade);
   border-bottom: 1.5px solid var(--ui-slot-border);
@@ -476,6 +510,7 @@
 }
 
 .world-transfer-counter {
+  margin: 0 -7px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -544,7 +579,10 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  margin: 6px 0;
   padding: 14px;
+  border-radius: 6px;
+  border: 2px solid var(--ui-wood-dark);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -552,10 +590,13 @@
   gap: 10px;
   background: radial-gradient(
     ellipse at center,
-    var(--ui-parchment-base) 42%,
+    #f6ebd2 28%,
+    var(--ui-parchment-base) 68%,
     var(--ui-parchment-shade) 100%
   );
-  box-shadow: inset 0 0 24px rgba(92, 59, 36, 0.22);
+  box-shadow:
+    inset 0 0 0 2px rgba(247, 239, 224, 0.42),
+    inset 0 0 28px rgba(92, 59, 36, 0.26);
 }
 
 .world-bag-parchment-stage {
@@ -567,13 +608,13 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(330px, 88%);
-  max-height: 86%;
+  width: min(372px, 94%);
+  max-height: 92%;
   object-fit: contain;
-  opacity: 0.84;
+  opacity: 0.96;
   pointer-events: none;
   z-index: 0;
-  filter: drop-shadow(0 8px 16px rgba(92, 59, 36, 0.22));
+  filter: drop-shadow(0 10px 18px rgba(92, 59, 36, 0.28));
 }
 
 .world-chest-parchment-stage {
@@ -586,7 +627,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.86;
+  opacity: 0.95;
   pointer-events: none;
   z-index: 0;
 }
@@ -596,13 +637,12 @@
   position: relative;
   z-index: 2;
   padding: 7px;
-  border-radius: 9px;
-  background: rgba(166, 124, 82, 0.56);
-  border: 2px solid var(--ui-accent-gold-border);
+  border-radius: 8px;
+  background: rgba(154, 112, 70, 0.62);
+  border: 2px solid #7d532d;
   box-shadow:
-    inset 0 1px 0 rgba(247, 239, 224, 0.5),
-    0 8px 20px rgba(58, 35, 20, 0.34);
-  backdrop-filter: blur(1px);
+    inset 0 1px 0 rgba(247, 239, 224, 0.56),
+    0 10px 22px rgba(58, 35, 20, 0.36);
 }
 
 /* ── Cuadrículas y Casillas Biseladas en Pergamino (guia-de-estilo-ui.md) ── */
@@ -628,11 +668,16 @@
   width: 100%;
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(180deg, #ead8b8 0%, var(--ui-slot-bg) 100%);
+  background:
+    radial-gradient(circle at 3px 3px, rgba(138, 90, 43, 0.36) 1px, transparent 1.2px),
+    radial-gradient(circle at calc(100% - 3px) 3px, rgba(138, 90, 43, 0.36) 1px, transparent 1.2px),
+    radial-gradient(circle at 3px calc(100% - 3px), rgba(138, 90, 43, 0.36) 1px, transparent 1.2px),
+    radial-gradient(circle at calc(100% - 3px) calc(100% - 3px), rgba(138, 90, 43, 0.36) 1px, transparent 1.2px),
+    linear-gradient(180deg, #efe0c0 0%, var(--ui-slot-bg) 100%);
   border: 1.5px solid var(--ui-slot-border);
   box-shadow:
     inset 0 1.5px 0 var(--ui-slot-highlight),
-    inset 0 -1.5px 0 rgba(92, 59, 36, 0.16);
+    inset 0 -1.5px 0 rgba(92, 59, 36, 0.18);
   transition:
     background 0.12s ease,
     border-color 0.12s ease;
@@ -788,15 +833,24 @@
 .world-wood-footer-bar {
   height: 44px;
   flex-shrink: 0;
+  margin: 0 -7px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 12px;
-  border-radius: 0 0 9px 9px;
-  background: linear-gradient(180deg, var(--ui-wood-base) 0%, #482d1a 100%);
+  border-radius: 0 0 10px 10px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(58, 35, 20, 0.09) 0px,
+      rgba(58, 35, 20, 0.09) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, var(--ui-wood-base) 0%, #482d1a 100%);
   border-top: 2px solid var(--ui-wood-dark);
-  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.16);
+  box-shadow: inset 0 1px 0 rgba(247, 239, 224, 0.18);
 }
 
 .world-wood-foot-hint {

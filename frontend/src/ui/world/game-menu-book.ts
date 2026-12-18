@@ -14,27 +14,7 @@ function escapeBookHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function renderPageBotanicalSprig(side: 'left' | 'right'): string {
-  const flip = side === 'right' ? 'transform="scale(-1 1) translate(-64 0)"' : '';
-  return `
-    <svg class="gmenu-page-botanical is-${side}" viewBox="0 0 64 52" width="64" height="52" aria-hidden="true">
-      <g ${flip}>
-        <path d="M6 42 C7 22, 16 10, 44 7" fill="none" stroke="#5E8A45" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
-        <path d="M16 17 C12 10, 18 6, 24 12 C21 16, 18 17, 16 17 Z" fill="#8CB35E" stroke="#5E8A45" stroke-width="0.9" />
-        <path d="M32 9 C35 3, 42 4, 42 10 C38 12, 35 11, 32 9 Z" fill="#8CB35E" stroke="#5E8A45" stroke-width="0.9" />
-        <path d="M9 29 C3 26, 4 19, 11 21 C12 24, 11 27, 9 29 Z" fill="#5E8A45" opacity="0.85" />
-        <g transform="translate(22 22)">
-          <circle cx="0" cy="-3.2" r="2.5" fill="#E8A598" />
-          <circle cx="3" cy="-0.8" r="2.5" fill="#E8A598" />
-          <circle cx="1.9" cy="2.7" r="2.5" fill="#E8A598" />
-          <circle cx="-1.9" cy="2.7" r="2.5" fill="#E8A598" />
-          <circle cx="-3" cy="-0.8" r="2.5" fill="#E8A598" />
-          <circle cx="0" cy="0" r="1.6" fill="#F5E6C4" />
-        </g>
-      </g>
-    </svg>
-  `;
-}
+const BOOK_OPEN_SPREAD_BG_URL = './assets/ui/libro/book-open-spread-bg.jpg';
 
 /**
  * Renderiza el índice lateral con lengüetas de cuero sobresalientes en el borde derecho
@@ -112,14 +92,18 @@ export function renderOpenBookSpread(
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
         <div class="gmenu-book-binding">
-          <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
+          <img
+            class="gmenu-open-book-bg"
+            src="${BOOK_OPEN_SPREAD_BG_URL}"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <div class="${spreadClasses.join(' ')}">
             <section class="gmenu-page gmenu-page-left">
-              ${renderPageBotanicalSprig('left')}
               ${leftPageHtml}
             </section>
             <section class="gmenu-page gmenu-page-right">
-              ${renderPageBotanicalSprig('right')}
               ${rightPageHtml}
             </section>
             ${pageTurnOverlayHtml}
@@ -163,7 +147,13 @@ export function renderMapBookFrame(transition: GameMenuTransitionKind = 'none'):
     <div class="${stageClass}">
       <div class="gmenu-book-assembly">
         <div class="gmenu-book-binding">
-          <div class="gmenu-book-pages-stack" aria-hidden="true"></div>
+          <img
+            class="gmenu-open-book-bg"
+            src="${BOOK_OPEN_SPREAD_BG_URL}"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
           <div class="${spreadClasses.join(' ')}">
             <div class="gmenu-book-map-host" data-gmenu-book-map-host></div>
             ${pageTurnOverlayHtml}

@@ -75,37 +75,12 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function renderBotanicalCornerSvg(side: 'left' | 'right', withBlossom = false): string {
-  const flip = side === 'right' ? 'transform="scale(-1 1) translate(-72 0)"' : '';
-  return `
-    <svg class="world-wood-vine is-${side}" viewBox="0 0 72 60" width="72" height="60" aria-hidden="true">
-      <g ${flip}>
-        <path d="M5 48 C6 28, 12 12, 34 7 C46 5, 58 6, 67 4" fill="none" stroke="#3A2314" stroke-width="3.2" stroke-linecap="round" />
-        <path d="M5 48 C6 28, 12 12, 34 7 C46 5, 58 6, 67 4" fill="none" stroke="#5E8A45" stroke-width="1.9" stroke-linecap="round" />
-        <path d="M16 18 C11 10, 17 5, 25 11 C21 16, 18 18, 16 18 Z" fill="#5E8A45" stroke="#3A2314" stroke-width="1.2" />
-        <path d="M17 15 C15 11, 18 8, 22 11" fill="none" stroke="#8CB35E" stroke-width="1" />
-        <path d="M36 9 C38 2, 47 2, 48 10 C43 12, 39 11, 36 9 Z" fill="#8CB35E" stroke="#3A2314" stroke-width="1.2" />
-        <path d="M9 32 C2 28, 3 20, 11 22 C12 26, 11 30, 9 32 Z" fill="#8CB35E" stroke="#3A2314" stroke-width="1.2" />
-        <path d="M54 7 C57 1, 64 2, 63 9 C59 10, 56 9, 54 7 Z" fill="#5E8A45" stroke="#3A2314" stroke-width="1.1" />
-        ${
-          withBlossom
-            ? `
-          <g transform="translate(22 24)">
-            <circle cx="0" cy="-4.5" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
-            <circle cx="4.3" cy="-1.2" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
-            <circle cx="2.7" cy="3.8" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
-            <circle cx="-2.7" cy="3.8" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
-            <circle cx="-4.3" cy="-1.2" r="3.4" fill="#E8A598" stroke="#3A2314" stroke-width="1" />
-            <circle cx="0" cy="0" r="2.3" fill="#F5E6C4" stroke="#3A2314" stroke-width="0.9" />
-          </g>
-        `
-            : `
-          <circle cx="29" cy="14" r="2.4" fill="#F5E6C4" stroke="#3A2314" stroke-width="0.9" />
-        `
-        }
-      </g>
-    </svg>
-  `;
+function renderBotanicalCornerImg(side: 'left' | 'right', withBlossom = false): string {
+  if (withBlossom) {
+    return `<img class="world-wood-vine is-${side} is-blossom" src="./assets/ui/decor/vine-corner-blossom.png" alt="" aria-hidden="true" draggable="false" />`;
+  }
+  const mirrorClass = side === 'right' ? ' is-mirrored' : '';
+  return `<img class="world-wood-vine is-${side}${mirrorClass}" src="./assets/ui/decor/vine-corner-left.png" alt="" aria-hidden="true" draggable="false" />`;
 }
 
 /**
@@ -193,7 +168,7 @@ export class ChestStorageModal {
     const chest = this.opts.getActiveChest();
     if (this.selectedTransfer.side === 'bag') {
       const item = eq.bagItems[this.selectedTransfer.index];
-      if (!item) {
+      if (!item || getItemQty(item) <= 1) {
         this.selectedTransfer = null;
       } else {
         this.selectedTransfer.qty = Math.max(
@@ -203,7 +178,7 @@ export class ChestStorageModal {
       }
     } else if (chest) {
       const item = chest.items[this.selectedTransfer.index];
-      if (!item) {
+      if (!item || getItemQty(item) <= 1) {
         this.selectedTransfer = null;
       } else {
         this.selectedTransfer.qty = Math.max(
@@ -296,8 +271,8 @@ export class ChestStorageModal {
         <div class="world-chest-layout" role="dialog" aria-modal="true" aria-label="${escapeHtml(chest.label)}">
           <!-- Panel Izquierdo (1/3): Mochila de 4 Bolsillos -->
           <section class="world-chest-panel world-chest-panel-bag" data-drop-zone="bag" aria-label="Mochila del jugador">
-            ${renderBotanicalCornerSvg('left', false)}
-            ${renderBotanicalCornerSvg('right', true)}
+            ${renderBotanicalCornerImg('left', false)}
+            ${renderBotanicalCornerImg('right', true)}
 
             <!-- Cabecera unificada de 2 niveles (misma altura exacta que la del Cofre) -->
             <div class="world-wood-header-block">
@@ -361,13 +336,13 @@ export class ChestStorageModal {
               >
                 Guardar recursos →
               </button>
-              <span class="world-wood-foot-hint">Arrastrá = todo · Clic = elegir cantidad</span>
+              <span class="world-wood-foot-hint">Arrastrá = todo · Clic = mover / cantidad</span>
             </footer>
           </section>
 
           <!-- Panel Derecho (2/3): Cofre Espacial 12×8 -->
           <section class="world-chest-panel world-chest-panel-storage" data-drop-zone="chest" aria-label="${escapeHtml(chest.label)}">
-            ${renderBotanicalCornerSvg('right', false)}
+            ${renderBotanicalCornerImg('right', false)}
 
             <!-- Cabecera unificada de 2 niveles (misma altura exacta que la de la Mochila) -->
             <div class="world-wood-header-block">
@@ -464,7 +439,7 @@ export class ChestStorageModal {
 
             <footer class="world-wood-footer-bar">
               <span class="world-wood-foot-hint">
-                Cuadrícula ${chest.gridCols}×${chest.gridRows} · Arrastrar: mueve el grupo completo (o reordena) · Clic simple: abre contador de cantidad · Guardado persistente
+                Cuadrícula ${chest.gridCols}×${chest.gridRows} · Arrastrar: mueve el grupo completo · Clic: mueve 1 unidad o elige cantidad · Guardado persistente
               </span>
             </footer>
           </section>
@@ -501,7 +476,11 @@ export class ChestStorageModal {
     const isSelected =
       this.selectedTransfer?.side === side && this.selectedTransfer?.index === index;
     const stars = item.rarityTier && item.rarityTier > 1 ? ` · ${formatRarityStars(item.rarityTier)}` : '';
-    const tooltip = `${item.name} (${w}×${h}${item.stackable ? ` · ${qty}/${maxStack}` : ''})${stars}\n${item.description}\nClic: elegir cantidad · Arrastrar: mover grupo entero`;
+    const actionHint =
+      qty > 1
+        ? 'Clic: elegir cantidad · Arrastrar: mover grupo entero'
+        : 'Clic o arrastrar: mover al otro lado';
+    const tooltip = `${item.name} (${w}×${h}${item.stackable ? ` · ${qty}/${maxStack}` : ''})${stars}\n${item.description}\n${actionHint}`;
 
     const classes = [
       'world-spatial-item',
@@ -660,14 +639,28 @@ export class ChestStorageModal {
         const item = side === 'bag' ? eq.bagItems[index] : chest?.items[index];
         if (!item) return;
 
+        const available = getItemQty(item);
+        if (available <= 1) {
+          this.selectedTransfer = null;
+          if (side === 'bag') {
+            this.opts.onDepositBagItem(index, 1);
+          } else {
+            const landedPocket = this.opts.onWithdrawChestItem(index, 1);
+            if (landedPocket) {
+              this.activePocket = landedPocket;
+              this.render();
+            }
+          }
+          return;
+        }
+
         if (this.selectedTransfer?.side === side && this.selectedTransfer?.index === index) {
           this.selectedTransfer = null;
         } else {
-          const available = getItemQty(item);
           this.selectedTransfer = {
             side,
             index,
-            qty: available > 1 ? Math.ceil(available / 2) : 1,
+            qty: Math.ceil(available / 2),
           };
         }
         this.render();

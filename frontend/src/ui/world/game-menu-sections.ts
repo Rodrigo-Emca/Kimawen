@@ -236,15 +236,13 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
       </div>
 
       <div class="gmenu-hub-book-cover" role="navigation" aria-label="Portada de la Guía del Viajero">
-        <div class="gmenu-book-rays" aria-hidden="true"></div>
-        <div class="gmenu-hub-ring-connector" aria-hidden="true"></div>
-        <div class="gmenu-book-spine" aria-hidden="true"></div>
-        <div class="gmenu-book-clasp is-top" aria-hidden="true"></div>
-        <div class="gmenu-book-clasp is-bottom" aria-hidden="true"></div>
-        <div class="gmenu-cover-corner is-tl" aria-hidden="true"></div>
-        <div class="gmenu-cover-corner is-tr" aria-hidden="true"></div>
-        <div class="gmenu-cover-corner is-bl" aria-hidden="true"></div>
-        <div class="gmenu-cover-corner is-br" aria-hidden="true"></div>
+        <img
+          class="gmenu-cover-art-bg"
+          src="./assets/ui/libro/book-cover-bg.jpg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+        />
 
         <!-- Placa superior de Viajero / Nivel -->
         <div class="gmenu-hub-crest-top">
@@ -265,22 +263,15 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
           </div>
         </div>
 
-        <!-- Medallón central de pergamino y bronce con el farol KIMAWEN -->
+        <!-- Medallón central ilustrado en bronce antiguo y pergamino con el farol KIMAWEN -->
         <div class="gmenu-hub-center-seal" aria-hidden="true">
-          <div class="gmenu-hub-seal-ring">
-            <svg viewBox="0 0 64 64" width="64" height="64">
-              <path d="M26 10 Q32 4 38 10" fill="none" stroke="#6E4420" stroke-width="3" stroke-linecap="round" />
-              <rect x="23" y="10" width="18" height="5" rx="2" fill="#B8843F" stroke="#3A2314" stroke-width="2" />
-              <path d="M21 16 L43 16 L46 46 L18 46 Z" fill="#FBE5A4" stroke="#3A2314" stroke-width="2.2" />
-              <ellipse cx="32" cy="31" rx="7" ry="11" fill="#FFF7D6" />
-              <path d="M32 23 C35 28 36 33 32 37 C28 33 29 28 32 23 Z" fill="#E89A3C" />
-              <line x1="25" y1="16" x2="23" y2="46" stroke="#7A5134" stroke-width="1.8" />
-              <line x1="39" y1="16" x2="41" y2="46" stroke="#7A5134" stroke-width="1.8" />
-              <rect x="17" y="46" width="30" height="6" rx="2" fill="#9E6C32" stroke="#3A2314" stroke-width="2.2" />
-              <rect x="22" y="52" width="20" height="4" rx="1.5" fill="#5C3B24" stroke="#3A2314" stroke-width="1.8" />
-            </svg>
-            <span class="gmenu-hub-seal-word">KIMAWEN</span>
-          </div>
+          <img
+            class="gmenu-hub-medallion-img"
+            src="./assets/ui/libro/book-lantern-medallion.png"
+            alt=""
+            draggable="false"
+          />
+          <span class="gmenu-hub-seal-word">KIMAWEN</span>
         </div>
 
         <!-- 9 nodos radiales en rombo -->
@@ -684,6 +675,13 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
     </div>
 
     <div class="world-book-spatial-wrap">
+      <img
+        class="world-book-satchel-watermark"
+        src="${escapeMenuHtml(pocketSpec.spriteUrl)}"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
       <div
         class="world-spatial-grid is-book-bag"
         style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
