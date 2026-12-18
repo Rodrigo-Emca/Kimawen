@@ -114,14 +114,14 @@
   color: var(--ui-ink-dark);
 }
 
-/* ── PORTADA ILUSTRADA EN CUERO REPUJADO (`01-portada.jpeg`) ─────────────── */
+/* ── PORTADA VERTICAL TRADICIONAL EN CUERO REPUJADO (3:4) ────────────────── */
 .gmenu-hub-book-cover {
   position: relative;
-  width: min(1120px, 92vw, calc((100dvh - 138px) * 1.777));
-  aspect-ratio: 16 / 9;
-  height: auto;
-  max-height: calc(100dvh - 136px);
-  border-radius: 16px;
+  height: clamp(500px, calc(100dvh - 134px), 760px);
+  aspect-ratio: 3 / 4;
+  width: auto;
+  max-width: 54vw;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -139,44 +139,48 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 2.5px solid var(--ui-wood-dark);
   box-shadow:
-    0 28px 66px rgba(24, 14, 8, 0.78),
-    0 0 0 1px rgba(229, 181, 103, 0.28);
+    0 28px 68px rgba(18, 10, 6, 0.82),
+    0 0 0 1px rgba(229, 181, 103, 0.26);
   pointer-events: none;
   user-select: none;
   z-index: 0;
 }
 
-/* Placa superior con título dorado y retrato circular */
+/* Placa superior con título dorado y retrato circular (centrada sobre la tapa útil) */
 .gmenu-hub-crest-top {
-  top: 4.5%;
-  gap: 4px;
+  top: 6%;
+  left: 53%;
+  transform: translateX(-50%);
+  gap: 5px;
   z-index: 6;
+  width: 82%;
 }
 
 .gmenu-hub-crest-kicker {
-  padding: 0 14px;
+  padding: 0 10px;
   background: transparent;
   border: none;
   font-family: var(--font-display);
-  font-size: clamp(0.95rem, 1.55vh, 1.32rem);
+  font-size: clamp(0.86rem, 1.45vh, 1.2rem);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   color: #f3ce84;
-  text-shadow: 0 2px 6px rgba(34, 18, 10, 0.95);
+  text-shadow: 0 2px 6px rgba(26, 14, 8, 0.96);
+  white-space: nowrap;
 }
 
 .gmenu-hub-level-hex {
-  width: clamp(64px, 8.2vh, 84px);
-  height: clamp(64px, 8.2vh, 84px);
+  width: clamp(66px, 8.8vh, 88px);
+  height: clamp(66px, 8.8vh, 88px);
   border-radius: 50%;
   background: radial-gradient(circle at 50% 42%, #faf0d8 0%, var(--ui-parchment-shade) 100%);
   border: 3px solid var(--ui-accent-gold);
   box-shadow:
     inset 0 0 0 2px var(--ui-wood-dark),
-    0 8px 20px rgba(26, 15, 9, 0.65);
+    0 8px 20px rgba(24, 14, 8, 0.68);
 }
 
 .gmenu-hub-level-portrait {
@@ -191,8 +195,8 @@
 
 .gmenu-hub-traveler-caption strong {
   color: var(--ui-ink-light);
-  font-size: clamp(0.94rem, 1.25vh, 1.12rem);
-  text-shadow: 0 2px 5px rgba(26, 15, 9, 0.95);
+  font-size: clamp(0.94rem, 1.28vh, 1.14rem);
+  text-shadow: 0 2px 5px rgba(24, 14, 8, 0.96);
 }
 
 .gmenu-hub-traveler-caption span {
@@ -200,61 +204,61 @@
   font-family: var(--font-ui);
   font-size: clamp(0.68rem, 0.85vh, 0.8rem);
   font-weight: 600;
-  text-shadow: 0 1px 4px rgba(26, 15, 9, 0.9);
+  text-shadow: 0 1px 4px rgba(24, 14, 8, 0.92);
 }
 
-/* Medallón central ilustrado (bronce antiguo + pergamino + farol) */
+/* Medallón central ilustrado (bronce antiguo + pergamino + lámpara con orbe celeste) */
 .gmenu-hub-center-seal {
   position: relative;
   z-index: 4;
-  width: clamp(164px, 24vh, 224px);
-  height: clamp(164px, 24vh, 224px);
+  width: 47.5%;
+  aspect-ratio: 1;
+  height: auto;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translateY(3%);
+  transform: translateX(6%);
 }
 
 .gmenu-hub-medallion-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 12px 24px rgba(24, 14, 8, 0.65));
+  filter: drop-shadow(0 12px 24px rgba(20, 12, 6, 0.68));
   pointer-events: none;
   user-select: none;
 }
 
-.gmenu-hub-seal-word {
-  position: absolute;
-  bottom: 17.5%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--font-display);
-  font-size: clamp(0.84rem, 1.25vh, 1.14rem);
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--ui-ink-dark);
-  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.65);
-  white-space: nowrap;
-}
+/* 8 Rombos en arco armonioso flanqueando la tapa vertical + Desafíos en la base */
+.gmenu-slot-left-1 { top: 19%; right: calc(100% - 24px); }
+.gmenu-slot-left-2 { top: 37%; right: calc(100% + 10px); }
+.gmenu-slot-left-3 { top: 55.5%; right: calc(100% + 10px); }
+.gmenu-slot-left-4 { top: 73.5%; right: calc(100% - 24px); }
 
-/* 8 Rombos alrededor del anillo dorado grabado + Desafíos abajo */
-.gmenu-slot-left-1 { top: 20%; right: calc(50% + 14.2%); }
-.gmenu-slot-left-2 { top: 37.5%; right: calc(50% + 18.4%); }
-.gmenu-slot-left-3 { top: 55.5%; right: calc(50% + 18.4%); }
-.gmenu-slot-left-4 { top: 72.5%; right: calc(50% + 14.2%); }
-
-.gmenu-slot-right-1 { top: 20%; left: calc(50% + 14.2%); }
-.gmenu-slot-right-2 { top: 37.5%; left: calc(50% + 18.4%); }
-.gmenu-slot-right-3 { top: 55.5%; left: calc(50% + 18.4%); }
-.gmenu-slot-right-4 { top: 72.5%; left: calc(50% + 14.2%); }
+.gmenu-slot-right-1 { top: 19%; left: calc(100% - 20px); }
+.gmenu-slot-right-2 { top: 37%; left: calc(100% + 14px); }
+.gmenu-slot-right-3 { top: 55.5%; left: calc(100% + 14px); }
+.gmenu-slot-right-4 { top: 73.5%; left: calc(100% - 20px); }
 
 .gmenu-slot-bottom {
-  bottom: 4.5%;
+  bottom: 5.5%;
+  left: 53%;
+  transform: translateX(-50%);
   gap: 8px;
+}
+
+.gmenu-slot-bottom:hover,
+.gmenu-slot-bottom:focus-visible {
+  transform: translateX(-50%) scale(1.05);
+}
+
+@media (max-width: 1120px) {
+  .gmenu-hub-book-cover {
+    max-width: 46vw;
+  }
 }
 
 .gmenu-diamond-frame {

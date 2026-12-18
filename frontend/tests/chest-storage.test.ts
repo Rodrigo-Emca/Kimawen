@@ -85,6 +85,7 @@ describe('Sistema de almacenamiento espacial (Cofre 12×8 + Mochila 4 bolsillos)
       './assets/ui/decor/page-botanical-corner.png',
       './assets/ui/decor/gold-filigree-corner.png',
       './assets/ui/libro/book-cover-bg.jpg',
+      './assets/ui/libro/book-cover-horizontal-bg.jpg',
       './assets/ui/libro/book-lantern-medallion.png',
       './assets/ui/libro/book-open-spread-bg.jpg',
     ];

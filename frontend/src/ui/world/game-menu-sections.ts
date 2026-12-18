@@ -263,7 +263,7 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
           </div>
         </div>
 
-        <!-- Medallón central ilustrado en bronce antiguo y pergamino con el farol KIMAWEN -->
+        <!-- Medallón central ilustrado en bronce antiguo y pergamino con la lámpara de orbe -->
         <div class="gmenu-hub-center-seal" aria-hidden="true">
           <img
             class="gmenu-hub-medallion-img"
@@ -271,7 +271,6 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
             alt=""
             draggable="false"
           />
-          <span class="gmenu-hub-seal-word">KIMAWEN</span>
         </div>
 
         <!-- 9 nodos radiales en rombo -->
