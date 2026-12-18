@@ -238,40 +238,43 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
       <div class="gmenu-hub-book-cover" role="navigation" aria-label="Portada de la Guía del Viajero">
         <img
           class="gmenu-cover-art-bg"
-          src="./assets/ui/libro/book-cover-bg.jpg"
+          src="./assets/ui/libro/book-cover-vertical.png"
           alt=""
           aria-hidden="true"
           draggable="false"
         />
 
-        <!-- Placa superior de Viajero / Nivel -->
+        <!-- Cabecera superior limpia: título debajo de la filigrana + nombre y nivel -->
         <div class="gmenu-hub-crest-top">
           <span class="gmenu-hub-crest-kicker">✦ GUÍA DEL VIAJERO ✦</span>
-          <div class="gmenu-hub-level-hex" title="${escapeMenuHtml(`${ctx.profile.name} · ${ctx.profile.latinSpeciesName}`)}">
-            <img
-              class="gmenu-hub-level-portrait"
-              src="${escapeMenuHtml(ctx.profile.portraitUrl)}"
-              alt="${escapeMenuHtml(ctx.profile.latinSpeciesName)}"
-              width="58"
-              height="58"
-              draggable="false"
-            />
-          </div>
           <div class="gmenu-hub-traveler-caption">
             <strong>${escapeMenuHtml(ctx.profile.name)}</strong>
-            <span>Nv. 1 · ${escapeMenuHtml(ctx.profile.latinSpeciesName)}</span>
+            <span>Nv. 1</span>
           </div>
         </div>
 
-        <!-- Medallón central ilustrado en bronce antiguo y pergamino con la lámpara de orbe -->
-        <div class="gmenu-hub-center-seal" aria-hidden="true">
+        <!-- Medallón central en bronce y pergamino con el personaje animado en vivo -->
+        <button
+          type="button"
+          class="gmenu-hub-center-seal"
+          data-gmenu-hub-avatar-trigger
+          title="${escapeMenuHtml(`${ctx.profile.name} · Haz clic para saludar`)}"
+          aria-label="${escapeMenuHtml(`Personaje ${ctx.profile.name}`)}"
+        >
           <img
             class="gmenu-hub-medallion-img"
-            src="./assets/ui/libro/book-lantern-medallion.png"
+            src="./assets/ui/libro/book-medallion-frame.png"
             alt=""
+            aria-hidden="true"
             draggable="false"
           />
-        </div>
+          <canvas
+            class="gmenu-hub-char-canvas"
+            width="220"
+            height="220"
+            data-gmenu-hub-avatar
+          ></canvas>
+        </button>
 
         <!-- 9 nodos radiales en rombo -->
         <div class="gmenu-hub-nodes-layer">

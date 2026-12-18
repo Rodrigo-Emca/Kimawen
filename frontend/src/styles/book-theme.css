@@ -139,24 +139,23 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 12px;
-  border: 2.5px solid var(--ui-wood-dark);
-  box-shadow:
-    0 28px 68px rgba(18, 10, 6, 0.82),
-    0 0 0 1px rgba(229, 181, 103, 0.26);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 24px 40px rgba(18, 10, 6, 0.82));
   pointer-events: none;
   user-select: none;
   z-index: 0;
 }
 
-/* Placa superior con título dorado y retrato circular (centrada sobre la tapa útil) */
+/* Cabecera superior: título debajo de la filigrana + nombre y nivel */
 .gmenu-hub-crest-top {
-  top: 6%;
+  top: 13.5%;
   left: 53%;
   transform: translateX(-50%);
-  gap: 5px;
+  gap: clamp(8px, 1.3vh, 14px);
   z-index: 6;
-  width: 82%;
+  width: 76%;
 }
 
 .gmenu-hub-crest-kicker {
@@ -164,63 +163,63 @@
   background: transparent;
   border: none;
   font-family: var(--font-display);
-  font-size: clamp(0.86rem, 1.45vh, 1.2rem);
+  font-size: clamp(0.9rem, 1.55vh, 1.26rem);
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.14em;
   color: #f3ce84;
   text-shadow: 0 2px 6px rgba(26, 14, 8, 0.96);
   white-space: nowrap;
 }
 
-.gmenu-hub-level-hex {
-  width: clamp(66px, 8.8vh, 88px);
-  height: clamp(66px, 8.8vh, 88px);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #faf0d8 0%, var(--ui-parchment-shade) 100%);
-  border: 3px solid var(--ui-accent-gold);
-  box-shadow:
-    inset 0 0 0 2px var(--ui-wood-dark),
-    0 8px 20px rgba(24, 14, 8, 0.68);
-}
-
-.gmenu-hub-level-portrait {
-  width: 78%;
-  height: 78%;
-  object-fit: contain;
-}
-
 .gmenu-hub-traveler-caption {
   margin-top: 2px;
+  gap: 2px;
 }
 
 .gmenu-hub-traveler-caption strong {
   color: var(--ui-ink-light);
-  font-size: clamp(0.94rem, 1.28vh, 1.14rem);
+  font-size: clamp(1.06rem, 1.55vh, 1.32rem);
   text-shadow: 0 2px 5px rgba(24, 14, 8, 0.96);
 }
 
 .gmenu-hub-traveler-caption span {
   color: #e6cfa9;
   font-family: var(--font-ui);
-  font-size: clamp(0.68rem, 0.85vh, 0.8rem);
-  font-weight: 600;
+  font-size: clamp(0.76rem, 0.96vh, 0.88rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-shadow: 0 1px 4px rgba(24, 14, 8, 0.92);
 }
 
-/* Medallón central ilustrado (bronce antiguo + pergamino + lámpara con orbe celeste) */
+/* Medallón central ilustrado (bronce antiguo + pergamino + personaje animado) */
 .gmenu-hub-center-seal {
-  position: relative;
-  z-index: 4;
+  position: absolute;
+  top: 50%;
+  left: 53%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
   width: 47.5%;
   aspect-ratio: 1;
   height: auto;
+  padding: 0;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translateX(6%);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.gmenu-hub-center-seal:hover {
+  transform: translate(-50%, -50%) scale(1.025);
+}
+
+.gmenu-hub-center-seal:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 14px rgba(243, 206, 132, 0.55));
 }
 
 .gmenu-hub-medallion-img {
@@ -230,6 +229,18 @@
   filter: drop-shadow(0 12px 24px rgba(20, 12, 6, 0.68));
   pointer-events: none;
   user-select: none;
+}
+
+.gmenu-hub-char-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 64%;
+  height: 64%;
+  border-radius: 50%;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 /* 8 Rombos en arco armonioso flanqueando la tapa vertical + Desafíos en la base */
@@ -244,7 +255,7 @@
 .gmenu-slot-right-4 { top: 73.5%; left: calc(100% - 20px); }
 
 .gmenu-slot-bottom {
-  bottom: 5.5%;
+  bottom: 12.2%;
   left: 53%;
   transform: translateX(-50%);
   gap: 8px;
@@ -253,6 +264,16 @@
 .gmenu-slot-bottom:hover,
 .gmenu-slot-bottom:focus-visible {
   transform: translateX(-50%) scale(1.05);
+}
+
+.gmenu-hub-label-wrap.is-bottom,
+.gmenu-hub-label-wrap.is-bottom .gmenu-hub-label-texts {
+  align-items: center;
+  text-align: center;
+}
+
+.gmenu-hub-label-wrap.is-bottom .gmenu-hub-label-title {
+  justify-content: center;
 }
 
 @media (max-width: 1120px) {
