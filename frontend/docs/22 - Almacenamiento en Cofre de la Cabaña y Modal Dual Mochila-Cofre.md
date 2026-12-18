@@ -28,11 +28,17 @@ Se implementó el sistema de almacenamiento persistente en el hogar del jugador 
 
 3. **Interfaz dual Mochila ↔ Cofre (`src/ui/world/chest-storage-modal.ts`, `player-profile-drawer.ts`, `game-menu-sections.ts`):**
    - **Arrastrar (Drag & Drop):** mueve el grupo entero (al otro inventario o reubica/fusiona dentro de la misma cuadrícula).
-   - **Clic simple:** despliega el **selector numérico de cantidad** (barra deslizante, botones `−`/`+`/`Todo` y confirmación) para traspasar exactamente las unidades elegidas.
+   - **Clic simple inteligente:** si el ítem tiene **1 sola unidad**, lo transfiere de inmediato al otro inventario sin abrir el contador; si tiene **2 o más unidades**, despliega el **selector numérico de cantidad** (barra deslizante, botones `−`/`+`/`Todo` y confirmación).
    - **Integración unificada:** la mochila organizada en 4 bolsillos con las 5 vistas del bolso gastado funciona igual en el modal del cofre, en **Mi Perfil → Mochila** y en la **Guía del Viajero → Inventario (`I`)**.
    - **Regla de acceso frontal (`findFrontApproachForObject` + `walkToObjectFrontAndRun`):** exige pararse frente al cierre del cofre (reutilizable para futuros cofres de tesoro `1×1` y cofres comprables en el pueblo `T-045`).
 
+4. **Normalización «Madera y Pergamino» y rediseño ilustrado de Inventario y Libro (`T-046` a `T-049`):**
+   - Guía oficial movida y formalizada en `frontend/docs/guia-de-estilo-ui.md`, regla permanente agregada a `GEMINI.md` y tokens normalizados en `src/styles/tokens.css`.
+   - Capas ilustradas dedicadas en `public/assets/ui/`: enredaderas botánicas PNG transparentes (`decor/`), interior de cofre abierto (`cofre/chest-interior-bg.jpg`), portada vertical tradicional en cuero repujado sin borde residual (`libro/book-cover-vertical.png`, con respaldo horizontal en `book-cover-horizontal-bg.jpg`), marco de medallón en bronce y pergamino (`libro/book-medallion-frame.png`) y libro abierto en pergamino (`libro/book-open-spread-bg.jpg`).
+   - Portada del Libro renovada con el **personaje animado en vivo** (`CharacterSpritePreview`) dentro del medallón central, cabecera despejada (`✦ GUÍA DEL VIAJERO ✦`, nombre y `Nv. 1`), rombo `DESAFÍOS` centrado sobre las filigranas y las 9 páginas internas con pestañas laterales derechas en cuero.
+
 ## Verificación
 
-- `npm --prefix frontend test`: **191 / 191 tests aprobados** (`27 / 27` archivos, incluyendo `tests/chest-storage.test.ts` y verificación en disco de los 5 PNG del bolso).
+- `npm --prefix frontend test`: **191 / 191 tests aprobados** (`27 / 27` archivos, incluyendo `tests/chest-storage.test.ts` y verificación en disco de todos los sprites y capas UI).
 - `npm --prefix frontend run build`: compilación limpia sin errores (`0` chunks dev en `dist/`).
+- `npm --prefix backend test` y `npm --prefix backend run check`: en verde, versión sincronizada en **`v0.5.0`**.
