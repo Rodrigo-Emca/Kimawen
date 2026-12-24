@@ -6,6 +6,14 @@ import {
   type AssetDefinition,
 } from '../../assets/library';
 import {
+  AUDIO_CATALOG,
+  EMPTY_AUDIO_MANIFEST,
+  type AmbientTrackId,
+  type AudioManifest,
+  type BgmTrackId,
+  type SfxId,
+} from '../../core/audio';
+import {
   RARITY_TIER_META,
   applyGameplayConfigUpdates,
   cloneGameplayConfig,
@@ -20,16 +28,26 @@ import {
   type GameplayItemCategory,
   type GameplayItemDefinition,
   type GameplayToolKind,
+  type ObjectAudioActionKey,
   type ObjectDropEntry,
   type ObjectInteractivityConfig,
   type ObjectInteractivityMode,
+  type ObjectSoundSlotValue,
   type RarityTier,
   type RequiredToolKind,
 } from '../../core/gameplay';
+import { getAudioSettingsStore } from '../../core/services/audio-settings';
+import { getAudioEngine } from '../../platform/audio';
+import {
+  renderAudioStudioTab,
+  renderObjectSoundsCard,
+  type DevAudioFilterChannel,
+} from './dev-audio-panel';
+import { DevAudioRepository, type DevAudioDiskFile } from './dev-audio-repository';
 import { DevInteractionSimulator } from './dev-interaction-simulator';
 import { DevInteractionsRepository } from './dev-interactions-repository';
 
-export type DevInteractionsTab = 'objects' | 'items' | 'seeds';
+export type DevInteractionsTab = 'objects' | 'items' | 'seeds' | 'audio';
 
 export interface DevInteractionsViewOptions {
   root: HTMLElement;
@@ -94,6 +112,8 @@ function slugifyId(prefix: string, name: string, existingIds: ReadonlySet<string
 export class DevInteractionsView {
   private readonly root: HTMLElement;
   private readonly repo = new DevInteractionsRepository();
+  private readonly audioRepo = new DevAudioRepository();
+  private readonly audioSettingsStore = getAudioSettingsStore();
   private readonly onBackToLauncher: () => void;
   private readonly onExitToTitle: () => void;
   private readonly onTestInWorld?: () => void;
@@ -101,6 +121,15 @@ export class DevInteractionsView {
   private readonly propAssets: readonly AssetDefinition[] = getPropAssets();
   private savedSnapshot: GameplayConfigDocument;
   private draft: GameplayConfigDocument;
+
+  private audioManifest: AudioManifest = EMPTY_AUDIO_MANIFEST;
+  private audioDiskFiles: readonly DevAudioDiskFile[] = [];
+  private audioManifestDirty = false;
+  private audioManifestSaving = false;
+  private audioFilterChannel: DevAudioFilterChannel = 'all';
+  private audioSearch = '';
+  private previewBgmId: BgmTrackId | null = null;
+  private previewAmbientId: AmbientTrackId | null = null;
 
   private activeTab: DevInteractionsTab = 'objects';
   private objectCategoryFilter: AssetCategoryId | 'all' = 'all';
@@ -135,17 +164,58 @@ export class DevInteractionsView {
     this.render();
     window.addEventListener('keydown', this.handleKeyDown);
     void this.loadFromDisk();
+    void this.loadAudioStudioFromDisk();
   }
 
   public dispose(): void {
     this.disposed = true;
     this.simulator?.dispose();
     this.simulator = null;
+    if (this.previewBgmId || this.previewAmbientId) {
+      getAudioEngine().stopSceneAudio(0.2);
+      this.previewBgmId = null;
+      this.previewAmbientId = null;
+    }
     window.removeEventListener('keydown', this.handleKeyDown);
     if (this.toastTimer !== undefined) {
       window.clearTimeout(this.toastTimer);
     }
     this.root.innerHTML = '';
+  }
+
+  private async loadAudioStudioFromDisk(notify = false): Promise<void> {
+    const disk = await this.audioRepo.loadState();
+    if (this.disposed) return;
+    this.audioManifest = disk.manifest;
+    this.audioDiskFiles = disk.files;
+    this.audioManifestDirty = false;
+    this.render();
+    if (notify) {
+      this.showToast(
+        `📁 Escaneado public/audio/: ${disk.files.length} ${disk.files.length === 1 ? 'archivo encontrado' : 'archivos encontrados'}`
+      );
+    }
+  }
+
+  private async handleSaveAudioManifest(): Promise<boolean> {
+    this.audioManifestSaving = true;
+    this.render();
+    const res = await this.audioRepo.saveManifest(this.audioManifest);
+    if (this.disposed) return false;
+    this.audioManifestSaving = false;
+
+    if (!res.ok) {
+      this.showToast(`⚠ ${res.error}`, 'error');
+      this.render();
+      return false;
+    }
+
+    this.audioManifest = res.manifest;
+    this.audioDiskFiles = res.files;
+    this.audioManifestDirty = false;
+    this.render();
+    this.showToast('✓ Guardado en public/audio/manifest.json (recargado en vivo)');
+    return true;
   }
 
   private async loadFromDisk(): Promise<void> {
@@ -227,30 +297,42 @@ export class DevInteractionsView {
   }
 
   private async handleSave(): Promise<boolean> {
-    const validation = validateGameplayConfig(this.draft);
-    if (!validation.valid) {
-      this.showToast(`⚠ ${validation.errors[0]}`, 'error');
-      return false;
-    }
+    let ok = true;
 
-    this.saving = true;
-    this.render();
-    const res = await this.repo.saveConfig(this.draft);
-    if (this.disposed) return false;
-    this.saving = false;
+    if (this.dirty || !this.audioManifestDirty) {
+      const validation = validateGameplayConfig(this.draft);
+      if (!validation.valid) {
+        this.showToast(`⚠ ${validation.errors[0]}`, 'error');
+        return false;
+      }
 
-    if (!res.ok) {
-      this.showToast(`⚠ ${res.error}`, 'error');
+      this.saving = true;
       this.render();
-      return false;
+      const res = await this.repo.saveConfig(this.draft);
+      if (this.disposed) return false;
+      this.saving = false;
+
+      if (!res.ok) {
+        this.showToast(`⚠ ${res.error}`, 'error');
+        this.render();
+        return false;
+      }
+
+      this.savedSnapshot = cloneGameplayConfig(res.config);
+      this.draft = cloneGameplayConfig(res.config);
+      this.dirty = false;
     }
 
-    this.savedSnapshot = cloneGameplayConfig(res.config);
-    this.draft = cloneGameplayConfig(res.config);
-    this.dirty = false;
-    this.render();
-    this.showToast('✓ Guardado en src/core/gameplay/gameplay-data.json');
-    return true;
+    if (this.audioManifestDirty) {
+      const audioOk = await this.handleSaveAudioManifest();
+      ok = ok && audioOk;
+    }
+
+    if (ok && !this.disposed) {
+      this.render();
+      this.showToast('✓ Cambios guardados en disco');
+    }
+    return ok;
   }
 
   private handleReset(): void {
@@ -263,7 +345,7 @@ export class DevInteractionsView {
   }
 
   private async handleTestInWorld(): Promise<void> {
-    if (this.dirty) {
+    if (this.dirty || this.audioManifestDirty) {
       const ok = await this.handleSave();
       if (!ok) return;
     } else {
@@ -359,6 +441,11 @@ export class DevInteractionsView {
   }
 
   private render(): void {
+    const prevDetailScroll = this.root.querySelector<HTMLElement>('.dev-int-detail')?.scrollTop ?? 0;
+    const prevListScroll = this.root.querySelector<HTMLElement>('.dev-int-list')?.scrollTop ?? 0;
+    const prevAudioSidebarScroll =
+      this.root.querySelector<HTMLElement>('.dev-audio-sidebar')?.scrollTop ?? 0;
+
     this.simulator?.dispose();
     this.simulator = null;
     const validation = validateGameplayConfig(this.draft);
@@ -367,13 +454,26 @@ export class DevInteractionsView {
     ).length;
     const toolsAndResCount = this.draft.items.filter((i) => i.category !== 'seed').length;
     const seedsCount = this.draft.items.filter((i) => i.category === 'seed').length;
+    const audioCuesCount = Object.keys(AUDIO_CATALOG).length;
 
     const mainContent =
       this.activeTab === 'objects'
         ? this.renderObjectsTab()
         : this.activeTab === 'items'
           ? this.renderItemsTab()
-          : this.renderSeedsTab();
+          : this.activeTab === 'seeds'
+            ? this.renderSeedsTab()
+            : renderAudioStudioTab({
+                manifest: this.audioManifest,
+                manifestDirty: this.audioManifestDirty,
+                manifestSaving: this.audioManifestSaving,
+                diskFiles: this.audioDiskFiles,
+                channelFilter: this.audioFilterChannel,
+                searchQuery: this.audioSearch,
+                activeBgm: this.previewBgmId,
+                activeAmbient: this.previewAmbientId,
+                audioSettings: this.audioSettingsStore.getSettings(),
+              });
 
     this.root.innerHTML = `
       <div class="dev-int-screen">
@@ -383,14 +483,14 @@ export class DevInteractionsView {
               ← Centro Dev
             </button>
             <div class="dev-int-heading">
-              <span class="dev-int-badge">🪓 Interactividad y Cultivos · gameplay-data.json</span>
-              <h1>Editor de Interactividad</h1>
+              <span class="dev-int-badge">🪓 Interactividad, Cultivos y Audio · gameplay-data.json · audio/manifest.json</span>
+              <h1>Editor de Interactividad y Audio</h1>
             </div>
           </div>
 
           <div class="dev-int-top-actions">
             ${
-              this.dirty
+              this.dirty || this.audioManifestDirty
                 ? '<span class="dev-int-dirty-pill">● Cambios sin guardar</span>'
                 : '<span class="dev-int-clean-pill">✓ Sincronizado</span>'
             }
@@ -426,6 +526,9 @@ export class DevInteractionsView {
           <button type="button" role="tab" class="dev-int-tab ${this.activeTab === 'seeds' ? 'is-active' : ''}" data-di-tab="seeds">
             🌱 Semillas y Cultivos <span class="dev-int-tab-count">${seedsCount}</span>
           </button>
+          <button type="button" role="tab" class="dev-int-tab ${this.activeTab === 'audio' ? 'is-active' : ''}" data-di-tab="audio">
+            🎵 Música y Sonidos <span class="dev-int-tab-count">${audioCuesCount}</span>
+          </button>
         </nav>
 
         ${
@@ -445,6 +548,15 @@ export class DevInteractionsView {
     `;
 
     this.bindEvents();
+
+    const nextDetail = this.root.querySelector<HTMLElement>('.dev-int-detail');
+    if (nextDetail && prevDetailScroll > 0) nextDetail.scrollTop = prevDetailScroll;
+    const nextList = this.root.querySelector<HTMLElement>('.dev-int-list');
+    if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+    const nextAudioSidebar = this.root.querySelector<HTMLElement>('.dev-audio-sidebar');
+    if (nextAudioSidebar && prevAudioSidebarScroll > 0) {
+      nextAudioSidebar.scrollTop = prevAudioSidebarScroll;
+    }
 
     if (this.activeTab === 'objects') {
       const simHost = this.root.querySelector<HTMLElement>('[data-di-simulator-host]');
@@ -791,6 +903,8 @@ export class DevInteractionsView {
       `
           : ''
       }
+
+      ${renderObjectSoundsCard(asset.id, cfg)}
 
       <div class="dev-int-card">
         <label class="dev-int-field">
@@ -1324,6 +1438,166 @@ export class DevInteractionsView {
       });
     });
 
+    this.root.querySelectorAll<HTMLSelectElement>('[data-di-obj-sound]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const slotKey = el.dataset.diObjSound as ObjectAudioActionKey | undefined;
+        if (!slotKey) return;
+        const cur = this.getMutableObjectConfig(this.selectedAssetId);
+        const nextSounds: Record<string, ObjectSoundSlotValue | undefined> = {
+          ...(cur.sounds ?? {}),
+        };
+        const rawVal = el.value.trim();
+        if (!rawVal) {
+          delete nextSounds[slotKey];
+        } else {
+          nextSounds[slotKey] = rawVal as ObjectSoundSlotValue;
+        }
+        const hasAnySound = Object.keys(nextSounds).length > 0;
+        this.setObjectConfig(this.selectedAssetId, {
+          ...cur,
+          sounds: hasAnySound ? nextSounds : undefined,
+        });
+        if (rawVal && rawVal !== 'none') {
+          getAudioEngine().playSfx(rawVal as SfxId);
+        }
+        this.render();
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-preview-sfx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sfxId = btn.dataset.diPreviewSfx as SfxId | undefined;
+        if (sfxId) {
+          getAudioEngine().playSfx(sfxId);
+        }
+      });
+    });
+
+    // ── Pestaña Música y Sonidos ──
+    const audioSearch = this.root.querySelector<HTMLInputElement>('[data-di-audio-search]');
+    audioSearch?.addEventListener('input', () => {
+      this.audioSearch = audioSearch.value;
+      const pos = audioSearch.selectionStart ?? audioSearch.value.length;
+      this.render();
+      const ref = this.root.querySelector<HTMLInputElement>('[data-di-audio-search]');
+      ref?.focus();
+      ref?.setSelectionRange(pos, pos);
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-audio-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.diAudioFilter as DevAudioFilterChannel | undefined;
+        if (next) {
+          this.audioFilterChannel = next;
+          this.render();
+        }
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-studio-play-sfx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sfxId = btn.dataset.diStudioPlaySfx as SfxId | undefined;
+        if (sfxId) getAudioEngine().playSfx(sfxId);
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-studio-toggle-loop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.diStudioToggleLoop;
+        if (!raw) return;
+        const [channel, cueId] = raw.split(':');
+        const engine = getAudioEngine();
+        if (channel === 'music') {
+          const track = cueId as BgmTrackId;
+          if (this.previewBgmId === track) {
+            this.previewBgmId = null;
+            engine.setBgm(null, 0.35);
+          } else {
+            this.previewBgmId = track;
+            engine.setBgm(track, 0.45);
+          }
+          this.syncAudioLoopButtonsUi();
+        } else if (channel === 'ambient') {
+          const track = cueId as AmbientTrackId;
+          if (this.previewAmbientId === track) {
+            this.previewAmbientId = null;
+            engine.setAmbient(null, 0.45);
+          } else {
+            this.previewAmbientId = track;
+            engine.setAmbient(track, 0.55);
+          }
+          this.syncAudioLoopButtonsUi();
+        }
+      });
+    });
+
+    this.root.querySelector('[data-di-audio-stop-all]')?.addEventListener('click', () => {
+      this.previewBgmId = null;
+      this.previewAmbientId = null;
+      getAudioEngine().stopSceneAudio(0.25);
+      this.syncAudioLoopButtonsUi();
+    });
+
+    this.root.querySelector('[data-di-audio-rescan]')?.addEventListener('click', () => {
+      void this.loadAudioStudioFromDisk(true);
+    });
+
+    this.root.querySelector('[data-di-save-manifest]')?.addEventListener('click', () => {
+      void this.handleSaveAudioManifest();
+    });
+
+    this.root.querySelectorAll<HTMLInputElement>('[data-di-mix]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const ch = input.dataset.diMix;
+        const pct = Number(input.value);
+        const val = pct / 100;
+        if (ch === 'music') this.audioSettingsStore.setMusicVolume(val);
+        else if (ch === 'ambient') this.audioSettingsStore.setAmbientVolume(val);
+        else if (ch === 'sfx') this.audioSettingsStore.setSfxVolume(val);
+        const readout = this.root.querySelector<HTMLElement>(`[data-di-mix-val="${ch}"]`);
+        if (readout) readout.textContent = `${Math.round(pct)}%`;
+      });
+      input.addEventListener('change', () => {
+        if (input.dataset.diMix === 'sfx') {
+          getAudioEngine().playSfx('sfx_ui_click');
+        }
+      });
+    });
+
+    this.root.querySelectorAll<HTMLSelectElement>('[data-di-manifest-track]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const cueId = select.dataset.diManifestTrack;
+        if (!cueId) return;
+        const nextTracks: Record<string, string> = { ...this.audioManifest.tracks };
+        const chosen = select.value.trim();
+        if (!chosen) {
+          delete nextTracks[cueId];
+        } else {
+          nextTracks[cueId] = chosen;
+        }
+        this.audioManifest = {
+          ...this.audioManifest,
+          tracks: nextTracks,
+        };
+        this.audioManifestDirty = true;
+        this.render();
+      });
+    });
+
+    this.root.querySelector<HTMLTextAreaElement>('[data-di-manifest-credits]')?.addEventListener('change', (e) => {
+      const textarea = e.currentTarget as HTMLTextAreaElement;
+      const credits = textarea.value
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      this.audioManifest = {
+        ...this.audioManifest,
+        credits,
+      };
+      this.audioManifestDirty = true;
+      this.render();
+    });
+
     // ── Herramientas e ítems ──
     this.root.querySelector('[data-di-add-tool]')?.addEventListener('click', () => this.handleAddTool());
     this.root.querySelector('[data-di-add-resource]')?.addEventListener('click', () => this.handleAddResourceItem());
@@ -1450,10 +1724,29 @@ export class DevInteractionsView {
     });
   }
 
+  private syncAudioLoopButtonsUi(): void {
+    this.root.querySelectorAll<HTMLButtonElement>('[data-di-studio-toggle-loop]').forEach((btn) => {
+      const raw = btn.dataset.diStudioToggleLoop;
+      if (!raw) return;
+      const [channel, cueId] = raw.split(':');
+      const isPlaying =
+        (channel === 'music' && this.previewBgmId === cueId) ||
+        (channel === 'ambient' && this.previewAmbientId === cueId);
+      btn.classList.toggle('is-playing', isPlaying);
+      btn.textContent = isPlaying ? '■ Detener' : '▶ Escuchar';
+      const row = btn.closest<HTMLElement>('.dev-audio-cue-row');
+      row?.classList.toggle('is-playing', isPlaying);
+    });
+  }
+
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      void this.handleSave();
+      if (this.activeTab === 'audio' && this.audioManifestDirty) {
+        void this.handleSaveAudioManifest();
+      } else {
+        void this.handleSave();
+      }
     }
   };
 }

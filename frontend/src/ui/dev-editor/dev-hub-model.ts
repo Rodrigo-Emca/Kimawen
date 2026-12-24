@@ -122,12 +122,12 @@ export function buildDevHubModuleCards(metrics: DevHubMetrics): readonly DevHubM
     {
       id: 'interactions',
       icon: '🪓',
-      title: 'Interactividad y Cultivos',
-      sourceLabel: 'gameplay-data.json',
+      title: 'Interactividad, Cultivos y Audio',
+      sourceLabel: 'gameplay-data.json · audio/manifest.json',
       metricBadge: interactionsBadge,
       description:
-        'Define la vida (PS) de árboles y rocas, ataque/velocidad de herramientas, drops y tiempos de riego, brote y fruto de cada semilla.',
-      primaryActionLabel: 'Abrir Interactividad',
+        'Define la vida (PS) de árboles y rocas, herramientas, drops, cultivos, sonidos por objeto y prueba/asigna la música (BGM) y SFX del juego.',
+      primaryActionLabel: 'Abrir Interactividad y Audio',
       accentTone: 'emerald',
     },
   ];

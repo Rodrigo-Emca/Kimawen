@@ -82,6 +82,49 @@ export class KimawenAudioEngine {
   }
 
   /**
+   * Recarga `public/audio/manifest.json` y limpia caché de buffers (usado por el Editor Dev
+   * para escuchar al instante pistas `.ogg`/`.mp3` recién asignadas).
+   */
+  public async reloadManifest(overrideManifest?: AudioManifest): Promise<AudioManifest> {
+    this.bufferCache.clear();
+    this.bufferLoading.clear();
+    if (overrideManifest) {
+      this.manifest = overrideManifest;
+      this.manifestLoaded = true;
+      this.manifestPromise = Promise.resolve(overrideManifest);
+    } else {
+      this.manifestLoaded = false;
+      this.manifestPromise = null;
+      await this.ensureManifestLoaded();
+    }
+
+    // Si hay BGM o ambiente sonando, reiniciamos para tomar inmediatamente el archivo actualizado
+    if (this.activeBgm) {
+      const currentBgm = this.activeBgm.id;
+      this.activeBgm.controller.stop(0.25);
+      this.activeBgm = null;
+      this.desiredBgm = currentBgm;
+      void this.syncBgm(0.35);
+    }
+    if (this.activeAmbient) {
+      const currentAmb = this.activeAmbient.id;
+      this.activeAmbient.controller.stop(0.25);
+      this.activeAmbient = null;
+      this.desiredAmbient = currentAmb;
+      void this.syncAmbient(0.35);
+    }
+    return this.manifest;
+  }
+
+  public getActiveBgmId(): BgmTrackId | null {
+    return this.activeBgm?.id ?? this.desiredBgm;
+  }
+
+  public getActiveAmbientId(): AmbientTrackId | null {
+    return this.activeAmbient?.id ?? this.desiredAmbient;
+  }
+
+  /**
    * Reproduce un efecto de sonido puntual (SFX) con cooldown anti-spam y variación sutil de tono.
    */
   public playSfx(id: SfxId, options?: { volumeScale?: number }): void {

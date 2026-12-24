@@ -8,6 +8,10 @@ import {
   resolveHarvestHitSfxId,
   resolveManifestTrackUrl,
 } from '../src/core/audio';
+import {
+  createDefaultObjectInteractivityConfig,
+  resolveObjectActionSfx,
+} from '../src/core/gameplay';
 
 describe('audio-catalog', () => {
   it('incluye todas las pistas BGM, ambientes y SFX prioritarios con ganancia válida', () => {
@@ -65,5 +69,24 @@ describe('audio-catalog', () => {
       './audio/bgm/bgm_menu_atardecer.mp3'
     );
     expect(resolveManifestTrackUrl(parsed, 'bgm_valle_dia')).toBeNull();
+  });
+
+  it('resuelve sonidos personalizados por objeto respetando fallback y silencio explícito (none)', () => {
+    const base = createDefaultObjectInteractivityConfig('tree-oak-warm');
+
+    // Sin override -> usa fallback
+    expect(resolveObjectActionSfx(base, 'onHitSfx', 'sfx_tala_golpe')).toBe('sfx_tala_golpe');
+    expect(resolveObjectActionSfx(base, 'onInspectSfx', null)).toBeNull();
+
+    // Con override personalizado -> usa el SFX configurado
+    const custom = {
+      ...base,
+      sounds: {
+        onHitSfx: 'sfx_minar_golpe' as const,
+        onDestroySfx: 'none' as const,
+      },
+    };
+    expect(resolveObjectActionSfx(custom, 'onHitSfx', 'sfx_tala_golpe')).toBe('sfx_minar_golpe');
+    expect(resolveObjectActionSfx(custom, 'onDestroySfx', 'sfx_tala_caida')).toBeNull();
   });
 });

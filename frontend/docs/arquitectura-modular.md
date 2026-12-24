@@ -129,7 +129,9 @@ src/
 │   │   ├── player-world-map.view.ts # Mapa del Mundo in-game estilo Genshin (niebla, ???, toggle solo-dev)
 │   │   └── world.view.ts            # Orquestador HUD limpio (🗺 + ⛶ + ☰), pausa, cámara, mapas y joystick táctil
 │   ├── dev-editor/                  # Interfaz del Modo Desarrollador (SOLO DEV · excluido de Producción)
-│   │   ├── dev-launcher.ts          # Lanzador Dev: selector de mapas + acceso a Personajes y Stats
+│   │   ├── dev-launcher.ts          # Lanzador Dev: selector de mapas + acceso a Personajes, Stats e Interactividad/Audio
+│   │   ├── dev-audio-panel.ts       # Tarjeta «Sonidos del Objeto» y pestaña «Música y Sonidos» (SOLO DEV)
+│   │   ├── dev-audio-repository.ts  # Escaneo public/audio/ y guardado solo-dev de manifest.json (/__dev/audio)
 │   │   ├── dev-characters.view.ts   # Inspector/Editor web de personajes, 8 stats y Matriz 9×9 colapsable
 │   │   ├── dev-characters-repository.ts # Persistencia solo-dev hacia catalog-data.json (/__dev/characters)
 │   │   ├── dev-species-matrix.ts    # Modelo 9×9 simétrico de las 9 especies base y 36 híbridos latinos

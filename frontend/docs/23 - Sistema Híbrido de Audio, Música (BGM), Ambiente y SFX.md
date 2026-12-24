@@ -54,12 +54,20 @@ Se diseñó un **Motor Híbrido de Audio (File-First + Síntesis Cálida Web Aud
   - [settings-modal.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/title-menu/settings-modal.ts), [title-settings-modal.css](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/styles/title-settings-modal.css) y [game-menu-sections.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/world/game-menu-sections.ts): 3 deslizadores en vivo (`Música`, `Ambiente`, `Efectos (SFX)`) con sonido de muestra al soltar `Efectos (SFX)`.
   - [manifest.json](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/public/audio/manifest.json) y [README.md](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/public/audio/README.md) listos para enchufar pistas reales `.ogg`/`.mp3`.
 
+### D. Integración en el Editor del Desarrollador (`#dev-interactions`, solo DEV)
+- **Sonidos por objeto** ([types.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/core/gameplay/types.ts), [catalog.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/core/gameplay/catalog.ts), [dev-audio-panel.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/dev-editor/dev-audio-panel.ts)):
+  - Nueva propiedad opcional `sounds?: ObjectAudioConfig` en `gameplay-data.json` (`onHitSfx`, `onDestroySfx`, `onOpenSfx`, `onCloseSfx`, `onPlantSfx`, `onWaterSfx`, `onHarvestSfx`, `onInspectSfx`, soportando automático, cualquier SFX del catálogo o `'none'` silencio explícito).
+  - Tarjeta **`🔊 Sonidos del Objeto`** embebida en cada objeto dentro de `#dev-interactions → 🌲 Objetos del Mapa`, con botón **`▶ Probar`** y reproducción sincronizada en el Simulador InPlay ([dev-interaction-simulator.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/dev-editor/dev-interaction-simulator.ts)) y en el juego real ([world.view.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/world/world.view.ts)).
+- **Estudio de Música y Sonidos (`#dev-interactions → 🎵 Música y Sonidos`)**:
+  - Nueva 4ª pestaña en [dev-interactions.view.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/dev-editor/dev-interactions.view.ts) con mezclador en vivo (3 canales), reproducción/prueba de las 6 pistas BGM, 3 ambientes y 26 SFX, escaneo de archivos reales `.ogg`/`.mp3` en `frontend/public/audio/`, asignación directa en `manifest.json` (con recarga en vivo vía `reloadManifest()`) y editor de créditos.
+  - Plugin solo-dev [vite-dev-audio-plugin.mjs](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/scripts/vite-dev-audio-plugin.mjs) (`GET/PUT /__dev/audio`) y repositorio [dev-audio-repository.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/src/ui/dev-editor/dev-audio-repository.ts), 100 % excluidos del bundle de Producción.
+
 ---
 
 ## 3. Test
 
 Comandos ejecutados y verificados en esta rama:
 
-- `npm --prefix frontend test` → **28 suites / 195 pruebas aprobadas (`0` fallos)**, incluyendo las nuevas pruebas en [audio-catalog.test.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/tests/audio-catalog.test.ts) y la actualización de [audio-settings.test.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/tests/audio-settings.test.ts).
-- `npm --prefix frontend run build` (`tsc --noEmit && vite build --base=./`) → **0 errores de TypeScript**, build limpio en `4.01 s`, **`dist_dev_chunks=0`**.
+- `npm --prefix frontend test` → **28 suites / 196 pruebas aprobadas (`0` fallos)**, incluyendo las pruebas de [audio-catalog.test.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/tests/audio-catalog.test.ts) (`resolveObjectActionSfx`, superficies, manifest) y [audio-settings.test.ts](file:///C:/Users/Users/Desktop/Repositorios/Kimawen/frontend/tests/audio-settings.test.ts).
+- `npm --prefix frontend run build` (`tsc --noEmit && vite build --base=./`) → **0 errores de TypeScript**, build limpio y **`dist_dev_chunks=0`**.
 - `npm --prefix backend test` → **23 pruebas aprobadas (`0` fallos)**.

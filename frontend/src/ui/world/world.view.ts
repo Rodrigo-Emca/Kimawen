@@ -28,6 +28,7 @@ import {
   recoverOrphanRegrowingStumps,
   resolveChestStorageId,
   resolveHarvestTool,
+  resolveObjectActionSfx,
   restoreChestsFromSave,
   restoreFarmPlotsFromSave,
   restoreRegrowingObjectsFromSave,
@@ -152,6 +153,7 @@ export class WorldView {
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
   private chestStorages = new Map<string, ChestStorageState>();
   private activeChestId: string | null = null;
+  private activeChestAssetId: string | null = null;
   private readonly objectHealthMap = new Map<string, ObjectRuntimeHealth>();
   private farmPlots = new Map<string, FarmPlotRuntimeState>();
   private regrowingNodes = new Map<string, RegrowingObjectRuntimeState>();
@@ -299,8 +301,14 @@ export class WorldView {
       onDepositAllResources: () => this.handleDepositAllResourcesToActiveChest(),
       onSortChest: () => this.handleSortActiveChest(),
       onClose: () => {
+        const closingAssetId = this.activeChestAssetId;
         this.activeChestId = null;
-        getAudioEngine().playSfx('sfx_cofre_cerrar');
+        this.activeChestAssetId = null;
+        const closeCfg = closingAssetId
+          ? getObjectInteractivityConfig(closingAssetId)
+          : null;
+        const closeSfx = resolveObjectActionSfx(closeCfg, 'onCloseSfx', 'sfx_cofre_cerrar');
+        if (closeSfx) getAudioEngine().playSfx(closeSfx);
         if (
           !this.disposed &&
           !this.gameMenu.isOpen() &&
@@ -1194,6 +1202,9 @@ export class WorldView {
     }
 
     if (action.kind === 'inspect') {
+      const inspectCfg = getObjectInteractivityConfig(menu.object.assetId);
+      const inspectSfx = resolveObjectActionSfx(inspectCfg, 'onInspectSfx', null);
+      if (inspectSfx) getAudioEngine().playSfx(inspectSfx);
       this.showToast(action.placeholderMessage ?? `Observas «${menu.title}».`);
       return;
     }
@@ -1220,13 +1231,16 @@ export class WorldView {
       );
     }
     this.activeChestId = storageId;
+    this.activeChestAssetId = assetId;
     this.hideInteractionMenu();
     this.profileDrawer.close();
     if (this.gameMenu.isOpen()) {
       this.gameMenu.close();
     }
     this.viewport.setPaused(true);
-    getAudioEngine().playSfx('sfx_cofre_abrir');
+    const openCfg = getObjectInteractivityConfig(assetId);
+    const openSfx = resolveObjectActionSfx(openCfg, 'onOpenSfx', 'sfx_cofre_abrir');
+    if (openSfx) getAudioEngine().playSfx(openSfx);
     this.chestModal.open();
   }
 
@@ -1427,7 +1441,12 @@ export class WorldView {
 
     const outcome = applyHarvestHit(this.objectHealthMap, uid, config, resolved.attackDamage);
     this.viewport.triggerObjectHitFeedback(uid, center.x, center.z);
-    getAudioEngine().playSfx(resolveHarvestHitSfxId(object.assetId, config.requiredToolKind));
+    const hitSfx = resolveObjectActionSfx(
+      config,
+      'onHitSfx',
+      resolveHarvestHitSfxId(object.assetId, config.requiredToolKind)
+    );
+    if (hitSfx) getAudioEngine().playSfx(hitSfx);
 
     if (!outcome.destroyed) {
       const intervalMs = Math.max(180, Math.round(1000 / Math.max(0.1, resolved.hitsPerSecond)));
@@ -1440,7 +1459,8 @@ export class WorldView {
     }
 
     // Objeto talado / recolectado completamente
-    getAudioEngine().playSfx('sfx_tala_caida');
+    const destroySfx = resolveObjectActionSfx(config, 'onDestroySfx', 'sfx_tala_caida');
+    if (destroySfx) getAudioEngine().playSfx(destroySfx);
     this.stopActiveHarvestLoop();
     this.removedObjectIds.add(uid);
     this.placedReplacementObjects = this.placedReplacementObjects.filter((o) => o.id !== uid);
@@ -1525,7 +1545,12 @@ export class WorldView {
     this.farmPlots.set(plotKey, createPlantedFarmPlot(object.x, object.y, seedItemId, nowMs));
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
-    getAudioEngine().playSfx('sfx_sembrar');
+    const plantSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onPlantSfx',
+      'sfx_sembrar'
+    );
+    if (plantSfx) getAudioEngine().playSfx(plantSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     this.spawnFloatingFeedback(center.x, 0.85, center.z, `🌱 ${seedDef.name}`, 'farm');
@@ -1543,7 +1568,12 @@ export class WorldView {
     this.farmPlots.set(plotKey, watered);
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
-    getAudioEngine().playSfx('sfx_regar');
+    const waterSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onWaterSfx',
+      'sfx_regar'
+    );
+    if (waterSfx) getAudioEngine().playSfx(waterSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     this.viewport.triggerObjectHitFeedback(object.uid, center.x, center.z);
@@ -1578,7 +1608,12 @@ export class WorldView {
     }
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
-    getAudioEngine().playSfx('sfx_cosechar');
+    const harvestSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onHarvestSfx',
+      'sfx_cosechar'
+    );
+    if (harvestSfx) getAudioEngine().playSfx(harvestSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     const lootText = `+${added.added} ${result.itemIcon} ${result.itemName}`;
