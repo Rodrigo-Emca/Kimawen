@@ -616,7 +616,7 @@ export class WorldView {
         <div class="hidden" data-world-game-menu-host></div>
 
         <div class="world-controls-hint" aria-hidden="true">
-          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>Q</kbd>/<kbd>E</kbd> girar · <kbd>M</kbd> mapa · <kbd>Tab</kbd>/<kbd>Esc</kbd> guía
+          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>M</kbd> mapa · <kbd>Tab</kbd>/<kbd>Esc</kbd> guía
         </div>
 
         <div class="world-floating-joystick hidden" data-world-floating-joystick aria-hidden="true">

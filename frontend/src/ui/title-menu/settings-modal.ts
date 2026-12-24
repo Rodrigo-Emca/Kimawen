@@ -20,6 +20,12 @@ export interface TitleSettingsModalOptions {
    * nunca se renderiza ni importa ningún módulo dev (`T-036`).
    */
   onOpenDevMode?: () => void;
+  /** Solo DEV: indica si «Iniciar aventura» muestra el Test del Viajero y creación de personaje. */
+  getDevOnboardingEnabled?: () => boolean;
+  /** Solo DEV: activa o desactiva el Test del Viajero y creación de personaje al iniciar aventura. */
+  onToggleDevOnboarding?: (enabled: boolean) => void;
+  /** Solo DEV: nombre del personaje de prueba usado cuando se salta la etapa de creación. */
+  devQuickStartName?: string;
   onNotify?: (message: string) => void;
 }
 
@@ -30,6 +36,9 @@ export interface TitleSettingsModalOptions {
  */
 export class TitleSettingsModal {
   private readonly onOpenDevMode?: () => void;
+  private readonly getDevOnboardingEnabled?: () => boolean;
+  private readonly onToggleDevOnboarding?: (enabled: boolean) => void;
+  private readonly devQuickStartName: string;
   private readonly onNotify?: (message: string) => void;
   private readonly audioStore = new AudioSettingsStore();
   private readonly cameraStore = new CameraSettingsStore();
@@ -41,6 +50,9 @@ export class TitleSettingsModal {
 
   constructor(options: TitleSettingsModalOptions = {}) {
     this.onOpenDevMode = options.onOpenDevMode;
+    this.getDevOnboardingEnabled = options.getDevOnboardingEnabled;
+    this.onToggleDevOnboarding = options.onToggleDevOnboarding;
+    this.devQuickStartName = options.devQuickStartName ?? 'Kaelo';
     this.onNotify = options.onNotify;
   }
 
@@ -64,6 +76,11 @@ export class TitleSettingsModal {
     const fsSupported = isFullscreenSupported();
     const fsActive = isFullscreenActive();
 
+    const devOnboardingEnabled =
+      import.meta.env.DEV && this.getDevOnboardingEnabled
+        ? this.getDevOnboardingEnabled()
+        : true;
+
     const devSectionHtml =
       import.meta.env.DEV && this.onOpenDevMode
         ? `
@@ -72,8 +89,16 @@ export class TitleSettingsModal {
             <h3>🛠 Modo Desarrollador</h3>
             <span class="kimawen-settings-dev-badge">Solo local DEV</span>
           </div>
+          <label class="kimawen-settings-toggle">
+            <input
+              type="checkbox"
+              data-settings-dev-onboarding
+              ${devOnboardingEnabled ? 'checked' : ''}
+            />
+            <span>Activar Test del Viajero y creación de personaje</span>
+          </label>
           <p class="kimawen-settings-note">
-            Centro de herramientas para Escenarios 3D, Atlas del Mundo, Personajes y Test del Viajero. Excluido de Producción.
+            Desactivado: «Iniciar aventura» entra directo al mapa jugable con el personaje de prueba <code>${this.devQuickStartName}</code>.
           </p>
           <button
             type="button"
@@ -157,21 +182,6 @@ export class TitleSettingsModal {
                 Restaurar
               </button>
             </div>
-
-            <label class="kimawen-settings-slider-row">
-              <div class="kimawen-settings-slider-top">
-                <span>Velocidad de rotación (Q/E y rueda)</span>
-                <strong data-settings-cam-value="rotation">${camera.rotationSpeed.toFixed(1)}×</strong>
-              </div>
-              <input
-                type="range"
-                min="${MIN_CAMERA_SPEED}"
-                max="${MAX_CAMERA_SPEED}"
-                step="0.1"
-                value="${camera.rotationSpeed.toFixed(1)}"
-                data-settings-cam="rotation"
-              />
-            </label>
 
             <label class="kimawen-settings-slider-row">
               <div class="kimawen-settings-slider-top">
@@ -271,7 +281,7 @@ export class TitleSettingsModal {
         this.onNotify?.('Audio restaurado a los valores iniciales');
       } else if (action === 'reset-camera') {
         const defaults = this.cameraStore.resetDefaults();
-        this.syncCameraInputs(backdrop, defaults.rotationSpeed, defaults.panSpeed, defaults.zoomSpeed);
+        this.syncCameraInputs(backdrop, defaults.panSpeed, defaults.zoomSpeed);
         this.onNotify?.('Velocidades de cámara restauradas');
       } else if (action === 'open-dev-mode' && this.onOpenDevMode) {
         const openDev = this.onOpenDevMode;
@@ -296,23 +306,31 @@ export class TitleSettingsModal {
       }
 
       const camKey = target.dataset.settingsCam;
-      if (camKey === 'rotation' || camKey === 'pan' || camKey === 'zoom') {
-        const rotEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="rotation"]');
+      if (camKey === 'pan' || camKey === 'zoom') {
         const panEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="pan"]');
         const zoomEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="zoom"]');
         const updated = this.cameraStore.update({
-          rotationSpeed: Number(rotEl?.value ?? 1),
           panSpeed: Number(panEl?.value ?? 1),
           zoomSpeed: Number(zoomEl?.value ?? 1),
         });
-        this.syncCameraInputs(backdrop, updated.rotationSpeed, updated.panSpeed, updated.zoomSpeed);
+        this.syncCameraInputs(backdrop, updated.panSpeed, updated.zoomSpeed);
       }
     });
 
     backdrop.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement | null;
-      if (target?.hasAttribute('data-settings-nameplate')) {
+      if (!target) return;
+      if (target.hasAttribute('data-settings-nameplate')) {
         this.worldUiStore.setShowPlayerNameplate(target.checked);
+        return;
+      }
+      if (import.meta.env.DEV && target.hasAttribute('data-settings-dev-onboarding')) {
+        this.onToggleDevOnboarding?.(target.checked);
+        this.onNotify?.(
+          target.checked
+            ? '🛠 Test y creación de personaje activados'
+            : `🛠 Inicio rápido DEV activo: «Iniciar aventura» entra directo como ${this.devQuickStartName}`
+        );
       }
     });
 
@@ -362,7 +380,6 @@ export class TitleSettingsModal {
 
   private syncCameraInputs(
     root: HTMLElement,
-    rotationSpeed: number,
     panSpeed: number,
     zoomSpeed: number
   ): void {
@@ -372,7 +389,6 @@ export class TitleSettingsModal {
       if (input) input.value = val.toFixed(1);
       if (readout) readout.textContent = `${val.toFixed(1)}×`;
     };
-    setPair('rotation', rotationSpeed);
     setPair('pan', panSpeed);
     setPair('zoom', zoomSpeed);
   }

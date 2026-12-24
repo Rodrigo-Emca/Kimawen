@@ -134,7 +134,12 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
     const span = getRotatedFootprint(asset.footprint, obj.rotation);
 
     // Árboles billboard grandes (2×2+): colisionador centrado en el tronco (permite rodear la copa)
-    if (asset.renderStyle === 'billboard' && span.width >= 2 && span.height >= 2) {
+    if (
+      asset.category === 'arboles' &&
+      asset.renderStyle === 'billboard' &&
+      span.width >= 2 &&
+      span.height >= 2
+    ) {
       const cx = obj.x + span.width / 2;
       const cz = obj.y + span.height / 2;
       const halfTrunk = 0.42;

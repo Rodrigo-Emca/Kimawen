@@ -8,7 +8,7 @@ import {
   type TileCoord,
   type TileSplitCorner,
 } from '../../core/map-editor';
-import { footprintCenterToWorld, ISO_PITCH_RAD } from './camera-math';
+import { FIXED_ISOMETRIC_YAW_RAD, footprintCenterToWorld, ISO_PITCH_RAD } from './camera-math';
 import type { PixelMaterialPalette } from './pixel-textures';
 import { buildStructureModel, disposeObject3DGeometries } from './structure-models';
 import { isWaterTerrainId, WATER_SURFACE_Y } from './terrain-mesh';
@@ -19,6 +19,40 @@ const FORESHORTEN_COMPENSATION = 1 / Math.cos(ISO_PITCH_RAD);
 const CARRY_BASE_LIFT_Y = 0.85;
 const CARRY_BOB_AMPLITUDE = 0.085;
 const CARRY_BOB_SPEED = 4.2;
+const OCCLUSION_TARGET_OPACITY = 0.4;
+const OCCLUSION_LERP_RATE = 10;
+
+interface OccluderEntry {
+  mesh: THREE.Mesh;
+  baseMaterial: THREE.MeshLambertMaterial;
+  fadeMaterial: THREE.MeshLambertMaterial | null;
+  worldX: number;
+  worldY: number;
+  worldZ: number;
+  width: number;
+  height: number;
+  opacity: number;
+}
+
+interface FixedIsoSpriteSpec {
+  width: number;
+  height: number;
+  forwardBias: number;
+  flipX: boolean;
+  canOcclude: boolean;
+  sitsOnWater: boolean;
+  showGroundShadow: boolean;
+  shadowScaleX: number;
+  shadowScaleZ: number;
+}
+
+function isOrientedFenceAsset(assetId: string): boolean {
+  return assetId === 'struct-fence-wood' || assetId === 'struct-fence-broken';
+}
+
+function isEdgeOnToFixedCamera(rotation: ObjectRotation): boolean {
+  return rotation % 180 === 45;
+}
 
 export type GhostPreviewMode = 'place' | 'carry';
 export type ObjectHoverTone = 'select' | 'danger';
@@ -39,12 +73,12 @@ export interface CarriedPreviewEntry {
 }
 
 /**
- * Renderizado híbrido HD-2D de objetos (`PlacedObject`):
- * - `structure`: modelos 3D con texturas Soft Pixel Art firmemente anclados al suelo
- *   que respetan su rotación real (0°/90°/180°/270°) y proyectan sombras al girar con Q/E.
- * - `billboard`: sprites Soft Pixel Art orgánicos (árboles, arbustos, juncos, cultivos)
- *   anclados en base-centro que acompañan suavemente la rotación horizontal de cámara.
- * - `tile`: elementos planos sobre tierra o sobre el espejo de agua (ej. nenúfares).
+ * Renderizado HD-2D de objetos (`PlacedObject`) en cámara isométrica diagonal fija (45°):
+ * - `structure`: plataformas transitables multicapa sobre agua (muelles y puentes) con
+ *   cubierta inferior + pilotes/barandas en profundidad real respecto al personaje.
+ * - `billboard`: sprites 2D Soft Pixel Art con iluminación dinámica de Three.js, sombras
+ *   proyectadas y transparencia automática por oclusión (~0.4) cuando el personaje pasa detrás.
+ * - `tile`: elementos planos sobre el suelo (parcelas de Tierra Arada).
  */
 export class PropsRenderLayer {
   public readonly group = new THREE.Group();
@@ -80,11 +114,13 @@ export class PropsRenderLayer {
       asset: AssetDefinition;
       isBillboard: boolean;
       isFlat: boolean;
+      isOrientedPlane: boolean;
     }
   >();
   private hoveredUid: string | null = null;
   private hoveredTone: ObjectHoverTone = 'select';
   private hoverOutlineBillboard: THREE.Mesh | null = null;
+  private hoverOutlineIsOriented = false;
   private readonly carriedGroupRoot = new THREE.Group();
   private readonly carriedGroundGroup = new THREE.Group();
   private readonly carriedFloatGroup = new THREE.Group();
@@ -114,9 +150,14 @@ export class PropsRenderLayer {
   private ghostMode: GhostPreviewMode = 'place';
   private ghostBaseSpan: TileFootprint = { width: 1, height: 1 };
 
-  private readonly materialByAsset = new Map<string, THREE.MeshBasicMaterial>();
+  private readonly materialByAsset = new Map<string, THREE.MeshLambertMaterial>();
+  private readonly depthMaterialByAsset = new Map<string, THREE.MeshDepthMaterial>();
   private readonly facingMeshes: THREE.Mesh[] = [];
-  private currentCameraYaw = Math.PI / 4;
+  private readonly occluders: OccluderEntry[] = [];
+  private readonly tmpProjVec = new THREE.Vector3();
+  private readonly tmpProjTop = new THREE.Vector3();
+  private readonly tmpProjRight = new THREE.Vector3();
+  private currentCameraYaw = FIXED_ISOMETRIC_YAW_RAD;
 
   constructor(textureCache: EditorTextureCache, pixelPalette: PixelMaterialPalette) {
     this.textureCache = textureCache;
@@ -124,6 +165,14 @@ export class PropsRenderLayer {
 
     this.uprightGeometry = new THREE.PlaneGeometry(1, 1);
     this.uprightGeometry.translate(0, 0.5, 0);
+    // Inclinamos suavemente las normales hacia arriba (técnica HD-2D) para que los sprites
+    // reciban la iluminación solar/hemisférica dinámica al mismo brillo cálido que el suelo.
+    const normalAttr = this.uprightGeometry.getAttribute('normal');
+    const tiltedNormal = new THREE.Vector3(0, 0.72, 0.69).normalize();
+    for (let i = 0; i < normalAttr.count; i += 1) {
+      normalAttr.setXYZ(i, tiltedNormal.x, tiltedNormal.y, tiltedNormal.z);
+    }
+    normalAttr.needsUpdate = true;
 
     this.flatGeometry = new THREE.PlaneGeometry(1, 1);
     this.flatGeometry.rotateX(-Math.PI / 2);
@@ -320,10 +369,14 @@ export class PropsRenderLayer {
 
   public rebuild(map: MapDocument): void {
     this.clearHoverOutline();
+    this.clearOccluders();
     this.renderedByUid.clear();
     this.clearStructures();
     this.objectsGroup.clear();
     this.facingMeshes.length = 0;
+
+    const sinYaw = Math.sin(this.currentCameraYaw);
+    const cosYaw = Math.cos(this.currentCameraYaw);
 
     for (const placed of map.objects) {
       const asset = getAssetById(placed.assetId);
@@ -333,28 +386,17 @@ export class PropsRenderLayer {
       const center = footprintCenterToWorld(placed.x, placed.y, span.width, span.height);
       const rotRad = -(placed.rotation * Math.PI) / 180;
 
-      // 1. Estructuras, plantas bajas y props rígidos: geometría 3D real anclada al piso
-      if (asset.renderStyle === 'structure') {
+      // 1. Estructuras multicapa transitables sobre agua (muelles/puentes) o cerca diagonal de canto (45°/225°)
+      const needs3DStructure =
+        asset.renderStyle === 'structure' ||
+        (isOrientedFenceAsset(asset.id) && isEdgeOnToFixedCamera(placed.rotation));
+      if (needs3DStructure) {
         const model = buildStructureModel(asset.id, this.pixelPalette);
         if (model) {
-          const terrainId = getTerrainAt(map, placed.x, placed.y);
-          const sitsOnWater = asset.id === 'plant-reeds' || asset.id === 'plant-lilypad';
-          const groundY = sitsOnWater && isWaterTerrainId(terrainId) ? WATER_SURFACE_Y : 0;
-          model.position.set(center.x, groundY, center.z);
+          model.position.set(center.x, 0, center.z);
+          model.rotation.y = rotRad;
 
-          // Variación orgánica sutil de giro para plantas y arbustos cuando no tienen ángulo forzado
-          const isOrganicPlant = asset.category === 'plantas' || asset.id === 'farm-sprouts';
-          const organicTwist =
-            isOrganicPlant && placed.rotation === 0
-              ? ((Math.sin(placed.x * 12.9898 + placed.y * 78.233) * 43758.5453) % 1) * Math.PI * 2
-              : 0;
-          model.rotation.y = rotRad + organicTwist;
-
-          // Si una cerca se coloca en diagonal (45°/135°/225°/315°), extiende su largo √2 para unir esquinas
-          if (
-            (asset.id === 'struct-fence-wood' || asset.id === 'struct-fence-broken') &&
-            placed.rotation % 90 === 45
-          ) {
+          if (isOrientedFenceAsset(asset.id) && placed.rotation % 90 === 45) {
             model.scale.set(Math.SQRT2, 1, 1);
           }
           model.userData.placedUid = placed.uid;
@@ -364,14 +406,16 @@ export class PropsRenderLayer {
             asset,
             isBillboard: false,
             isFlat: false,
+            isOrientedPlane: false,
           });
           continue;
         }
       }
 
       const material = this.getOrCreateSpriteMaterial(asset);
+      const depthMaterial = this.getOrCreateSpriteDepthMaterial(asset);
 
-      // 2. Props planos (ej. parcelas de Tierra Arada o nenúfares sobre agua)
+      // 2. Props planos sobre suelo (ej. parcelas de Tierra Arada)
       if (asset.renderStyle === 'tile') {
         const terrainId = getTerrainAt(map, placed.x, placed.y);
         const isFarmPlot = Boolean(asset.canHostCrops);
@@ -385,6 +429,7 @@ export class PropsRenderLayer {
         flatMesh.position.set(center.x, surfaceY, center.z);
         flatMesh.scale.set(span.width * tileScale, 1, span.height * tileScale);
         flatMesh.rotation.y = rotRad;
+        flatMesh.receiveShadow = true;
         flatMesh.userData.placedUid = placed.uid;
         this.objectsGroup.add(flatMesh);
         this.renderedByUid.set(placed.uid, {
@@ -392,26 +437,68 @@ export class PropsRenderLayer {
           asset,
           isBillboard: false,
           isFlat: true,
+          isOrientedPlane: false,
         });
         continue;
       }
 
-      // 3. Árboles y vegetación orgánica: billboards Soft Pixel Art
-      const visualSize = this.computeBillboardSize(asset, span);
+      // 3. Cercas en plano 2D Soft Pixel Art orientado a lo largo de la línea de cerca (0°/90°/135°/180°/270°/315°)
+      if (isOrientedFenceAsset(asset.id)) {
+        const fenceWidth = placed.rotation % 90 === 45 ? Math.SQRT2 : 1.06;
+        const fenceHeight = 1.04;
+        const fenceMesh = new THREE.Mesh(this.uprightGeometry, material);
+        fenceMesh.position.set(center.x, 0.012, center.z);
+        fenceMesh.scale.set(fenceWidth, fenceHeight, 1);
+        fenceMesh.rotation.y = rotRad;
+        fenceMesh.castShadow = true;
+        fenceMesh.receiveShadow = false;
+        fenceMesh.customDepthMaterial = depthMaterial;
+        fenceMesh.userData.placedUid = placed.uid;
+        fenceMesh.userData.isBillboardPick = true;
+        fenceMesh.userData.isGenerousPick = true;
+
+        this.objectsGroup.add(fenceMesh);
+        this.renderedByUid.set(placed.uid, {
+          node: fenceMesh,
+          asset,
+          isBillboard: true,
+          isFlat: false,
+          isOrientedPlane: true,
+        });
+        continue;
+      }
+
+      // 4. Sprites 2D Soft Pixel Art en ángulo isométrico diagonal fijo (árboles, arbustos, cabañas, cofres, rocas, etc.)
+      const spec = this.computeFixedIsoSpriteSpec(asset, span, placed.rotation);
       const terrainId = getTerrainAt(map, placed.x, placed.y);
-      const baseY = isWaterTerrainId(terrainId) ? WATER_SURFACE_Y : 0;
+      const baseY =
+        spec.sitsOnWater && isWaterTerrainId(terrainId)
+          ? WATER_SURFACE_Y
+          : isWaterTerrainId(terrainId)
+            ? WATER_SURFACE_Y
+            : 0;
 
-      const shadowMesh = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
-      shadowMesh.position.set(center.x, baseY + 0.012, center.z);
-      shadowMesh.scale.set(span.width * 0.84, 1, span.height * 0.72);
-      this.objectsGroup.add(shadowMesh);
+      if (spec.showGroundShadow) {
+        const shadowMesh = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
+        shadowMesh.position.set(center.x, baseY + 0.012, center.z);
+        shadowMesh.scale.set(spec.shadowScaleX, 1, spec.shadowScaleZ);
+        this.objectsGroup.add(shadowMesh);
+      }
 
+      const spriteX = center.x + sinYaw * spec.forwardBias;
+      const spriteZ = center.z + cosYaw * spec.forwardBias;
       const spriteMesh = new THREE.Mesh(this.uprightGeometry, material);
-      spriteMesh.position.set(center.x, baseY + 0.014, center.z);
-      spriteMesh.scale.set(visualSize.width, visualSize.height, 1);
+      spriteMesh.position.set(spriteX, baseY + 0.014, spriteZ);
+      spriteMesh.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
       spriteMesh.rotation.y = this.currentCameraYaw;
+      spriteMesh.castShadow = !spec.sitsOnWater;
+      spriteMesh.receiveShadow = false;
+      spriteMesh.customDepthMaterial = depthMaterial;
       spriteMesh.userData.placedUid = placed.uid;
       spriteMesh.userData.isBillboardPick = true;
+      if (asset.category !== 'arboles') {
+        spriteMesh.userData.isGenerousPick = true;
+      }
 
       this.objectsGroup.add(spriteMesh);
       this.facingMeshes.push(spriteMesh);
@@ -420,7 +507,22 @@ export class PropsRenderLayer {
         asset,
         isBillboard: true,
         isFlat: false,
+        isOrientedPlane: false,
       });
+
+      if (spec.canOcclude) {
+        this.occluders.push({
+          mesh: spriteMesh,
+          baseMaterial: material,
+          fadeMaterial: null,
+          worldX: spriteX,
+          worldY: baseY + 0.014,
+          worldZ: spriteZ,
+          width: spec.width,
+          height: spec.height,
+          opacity: 1,
+        });
+      }
     }
   }
 
@@ -446,7 +548,7 @@ export class PropsRenderLayer {
         this.carryTetherLine.scale.set(1, liftY / CARRY_BASE_LIFT_Y, 1);
       }
     }
-    if (this.hoverOutlineBillboard) {
+    if (this.hoverOutlineBillboard && !this.hoverOutlineIsOriented) {
       this.hoverOutlineBillboard.rotation.y = yawRad;
     }
     if (this.carriedGroupRoot.visible) {
@@ -457,6 +559,95 @@ export class PropsRenderLayer {
       const liftY = CARRY_BASE_LIFT_Y + bob;
       this.carriedFloatGroup.position.y = liftY;
       this.carriedTetherLine.scale.set(1, liftY / CARRY_BASE_LIFT_Y, 1);
+    }
+  }
+
+  /**
+   * Baja suavemente la opacidad a ~0.4 cuando el personaje queda oculto por detrás
+   * de una estructura alta (cabaña) o un árbol frondoso, manteniendo legibilidad total.
+   */
+  public updatePlayerOcclusion(
+    playerX: number,
+    playerY: number,
+    playerZ: number,
+    camera: THREE.Camera,
+    dtSec: number
+  ): void {
+    if (this.occluders.length === 0) return;
+    const safeDt = Math.max(0.001, Math.min(dtSec, 0.1));
+    const lerpAlpha = 1 - Math.exp(-OCCLUSION_LERP_RATE * safeDt);
+
+    const sinYaw = Math.sin(this.currentCameraYaw);
+    const cosYaw = Math.cos(this.currentCameraYaw);
+    const playerDepth = playerX * sinYaw + playerZ * cosYaw;
+
+    this.tmpProjVec.set(playerX, playerY + 0.72, playerZ).project(camera);
+    const playerNdcX = this.tmpProjVec.x;
+    const playerNdcY = this.tmpProjVec.y;
+
+    for (let i = 0; i < this.occluders.length; i += 1) {
+      const occ = this.occluders[i];
+      const objDepth = occ.worldX * sinYaw + occ.worldZ * cosYaw;
+      let isOccluding = false;
+
+      if (
+        objDepth > playerDepth + 0.12 &&
+        Math.abs(occ.worldX - playerX) < occ.width * 1.4 + 2.5 &&
+        Math.abs(occ.worldZ - playerZ) < occ.width * 1.4 + 2.5
+      ) {
+        this.tmpProjVec.set(occ.worldX, occ.worldY, occ.worldZ).project(camera);
+        this.tmpProjTop.set(occ.worldX, occ.worldY + occ.height, occ.worldZ).project(camera);
+        this.tmpProjRight
+          .set(
+            occ.worldX + cosYaw * (occ.width * 0.5),
+            occ.worldY + occ.height * 0.5,
+            occ.worldZ - sinYaw * (occ.width * 0.5)
+          )
+          .project(camera);
+
+        const baseNdcX = this.tmpProjVec.x;
+        const baseNdcY = this.tmpProjVec.y;
+        const topNdcY = this.tmpProjTop.y;
+        const halfNdcW = Math.abs(this.tmpProjRight.x - baseNdcX) * 0.84;
+
+        if (
+          Math.abs(playerNdcX - baseNdcX) <= halfNdcW &&
+          playerNdcY >= baseNdcY - 0.03 &&
+          playerNdcY <= topNdcY
+        ) {
+          isOccluding = true;
+        }
+      }
+
+      const targetOpacity = isOccluding ? OCCLUSION_TARGET_OPACITY : 1;
+      if (Math.abs(occ.opacity - targetOpacity) < 0.004 && targetOpacity === 1) {
+        if (occ.mesh.material !== occ.baseMaterial) {
+          occ.mesh.material = occ.baseMaterial;
+          occ.mesh.renderOrder = 0;
+        }
+        occ.opacity = 1;
+        continue;
+      }
+
+      occ.opacity += (targetOpacity - occ.opacity) * lerpAlpha;
+      if (occ.opacity >= 0.992 && !isOccluding) {
+        occ.opacity = 1;
+        occ.mesh.material = occ.baseMaterial;
+        occ.mesh.renderOrder = 0;
+      } else {
+        if (!occ.fadeMaterial) {
+          const cloned = occ.baseMaterial.clone();
+          cloned.transparent = true;
+          cloned.depthWrite = false;
+          cloned.alphaTest = 0.15;
+          occ.fadeMaterial = cloned;
+        }
+        occ.fadeMaterial.opacity = occ.opacity;
+        if (occ.mesh.material !== occ.fadeMaterial) {
+          occ.mesh.material = occ.fadeMaterial;
+          occ.mesh.renderOrder = 4;
+        }
+      }
     }
   }
 
@@ -472,11 +663,13 @@ export class PropsRenderLayer {
       let node: THREE.Object3D | null = hit.object;
       let foundUid: string | null = null;
       let isBillboard = false;
+      let isGenerousPick = false;
 
       while (node && node !== this.group) {
         if (typeof node.userData.placedUid === 'string') {
           foundUid = node.userData.placedUid;
           isBillboard = Boolean(node.userData.isBillboardPick);
+          isGenerousPick = Boolean(node.userData.isGenerousPick);
           break;
         }
         node = node.parent;
@@ -484,13 +677,15 @@ export class PropsRenderLayer {
 
       if (!foundUid) continue;
 
-      // En billboards 2D (árboles), ignoramos las esquinas transparentes del quad
+      // En sprites 2D, ignoramos las esquinas transparentes del quad
       // para evitar robar clics al terreno vacío adyacente.
       if (isBillboard && hit.uv) {
         const u = hit.uv.x;
         const v = hit.uv.y;
-        const dx = (u - 0.5) / 0.34;
-        const dy = (v - 0.48) / 0.44;
+        const rx = isGenerousPick ? 0.45 : 0.34;
+        const ry = isGenerousPick ? 0.47 : 0.44;
+        const dx = (u - 0.5) / rx;
+        const dy = (v - 0.48) / ry;
         if (dx * dx + dy * dy > 1.05) {
           continue;
         }
@@ -584,10 +779,11 @@ export class PropsRenderLayer {
       const outlineMesh = new THREE.Mesh(this.uprightGeometry, outlineMat);
       outlineMesh.position.copy(record.node.position);
       outlineMesh.scale.copy(record.node.scale);
-      outlineMesh.rotation.y = this.currentCameraYaw;
+      outlineMesh.rotation.y = record.isOrientedPlane ? record.node.rotation.y : this.currentCameraYaw;
       outlineMesh.userData.ownedHoverMaterial = true;
       this.hoverOutlineGroup.add(outlineMesh);
       this.hoverOutlineBillboard = outlineMesh;
+      this.hoverOutlineIsOriented = record.isOrientedPlane;
       return;
     }
 
@@ -651,6 +847,7 @@ export class PropsRenderLayer {
     });
     this.hoverOutlineGroup.clear();
     this.hoverOutlineBillboard = null;
+    this.hoverOutlineIsOriented = false;
     this.hoveredUid = null;
   }
 
@@ -784,13 +981,20 @@ export class PropsRenderLayer {
             side: THREE.DoubleSide,
           });
           const sprite = new THREE.Mesh(this.uprightGeometry, spriteMat);
-          const visualSize = this.computeBillboardSize(entry.asset, span);
-          sprite.position.set(localCenter.x, 0, localCenter.z);
-          sprite.scale.set(visualSize.width, visualSize.height, 1);
-          sprite.rotation.y = this.currentCameraYaw;
+          if (isOrientedFenceAsset(entry.asset.id)) {
+            const fenceWidth = entry.rotation % 90 === 45 ? Math.SQRT2 : 1.06;
+            sprite.position.set(localCenter.x, 0, localCenter.z);
+            sprite.scale.set(fenceWidth, 1.04, 1);
+            sprite.rotation.y = rotRad;
+          } else {
+            const spec = this.computeFixedIsoSpriteSpec(entry.asset, span, entry.rotation);
+            sprite.position.set(localCenter.x, 0, localCenter.z);
+            sprite.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
+            sprite.rotation.y = this.currentCameraYaw;
+            this.carriedFacingMeshes.push(sprite);
+          }
           sprite.userData.ownedCarryMaterial = true;
           sprite.userData.isCarrySprite = true;
-          this.carriedFacingMeshes.push(sprite);
           floatNode = sprite;
         }
 
@@ -959,8 +1163,8 @@ export class PropsRenderLayer {
           side: THREE.DoubleSide,
         });
         const sprite = new THREE.Mesh(this.uprightGeometry, spriteMat);
-        const visualSize = this.computeBillboardSize(asset, span);
-        sprite.scale.set(visualSize.width, visualSize.height, 1);
+        const spec = this.computeFixedIsoSpriteSpec(asset, span, rotation);
+        sprite.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
         this.ghostNode = sprite;
         this.ghostIsBillboard = true;
         this.ghostIsFlat = false;
@@ -984,7 +1188,15 @@ export class PropsRenderLayer {
       }
 
       if (this.ghostIsBillboard) {
-        this.ghostNode.rotation.set(0, this.currentCameraYaw, 0);
+        if (isOrientedFenceAsset(asset.id)) {
+          const fenceWidth = rotation % 90 === 45 ? Math.SQRT2 : 1.06;
+          this.ghostNode.scale.set(fenceWidth, 1.04, 1);
+          this.ghostNode.rotation.set(0, -(rotation * Math.PI) / 180, 0);
+        } else {
+          const spec = this.computeFixedIsoSpriteSpec(asset, span, rotation);
+          this.ghostNode.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
+          this.ghostNode.rotation.set(0, this.currentCameraYaw, 0);
+        }
         if (this.ghostNode instanceof THREE.Mesh && this.ghostNode.material instanceof THREE.MeshBasicMaterial) {
           this.ghostNode.material.opacity = isCarry ? 0.96 : 0.68;
           this.ghostNode.material.color.setHex(
@@ -1028,6 +1240,7 @@ export class PropsRenderLayer {
 
   public dispose(): void {
     this.clearHoverOutline();
+    this.clearOccluders();
     this.renderedByUid.clear();
     this.disposeGhostNode();
     this.clearCarriedMeshes();
@@ -1057,6 +1270,11 @@ export class PropsRenderLayer {
       mat.dispose();
     }
     this.materialByAsset.clear();
+
+    for (const depthMat of this.depthMaterialByAsset.values()) {
+      depthMat.dispose();
+    }
+    this.depthMaterialByAsset.clear();
 
     for (const node of Object.values(this.triCursorMeshes)) {
       node.traverse((child) => {
@@ -1123,6 +1341,13 @@ export class PropsRenderLayer {
     return group;
   }
 
+  private clearOccluders(): void {
+    for (let i = 0; i < this.occluders.length; i += 1) {
+      this.occluders[i].fadeMaterial?.dispose();
+    }
+    this.occluders.length = 0;
+  }
+
   private clearStructures(): void {
     for (const child of this.structuresGroup.children) {
       disposeObject3DGeometries(child);
@@ -1140,12 +1365,182 @@ export class PropsRenderLayer {
     return { width: size, height: size };
   }
 
-  private getOrCreateSpriteMaterial(asset: AssetDefinition): THREE.MeshBasicMaterial {
+  private computeFixedIsoSpriteSpec(
+    asset: AssetDefinition,
+    span: TileFootprint,
+    rotation: ObjectRotation
+  ): FixedIsoSpriteSpec {
+    switch (asset.id) {
+      case 'struct-cabin-ruined':
+      case 'struct-cabin-ruined-alt':
+        return {
+          width: 5.15,
+          height: 5.15,
+          forwardBias: 0.62,
+          flipX: false,
+          canOcclude: true,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: span.width * 0.92,
+          shadowScaleZ: span.height * 0.88,
+        };
+      case 'struct-chest-wood-mossy':
+        return {
+          width: 2.08,
+          height: 2.08,
+          forwardBias: 0.22,
+          flipX: rotation === 0 || rotation === 90,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: span.width * 0.8,
+          shadowScaleZ: span.height * 0.72,
+        };
+      case 'res-log-mossy':
+        return {
+          width: 2.05,
+          height: 2.05,
+          forwardBias: 0.18,
+          flipX: rotation === 90 || rotation === 270,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: span.width * 0.8,
+          shadowScaleZ: span.height * 0.68,
+        };
+      case 'res-crate-wood':
+        return {
+          width: 1.24,
+          height: 1.24,
+          forwardBias: 0.14,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.82,
+          shadowScaleZ: 0.76,
+        };
+      case 'res-rock-mossy':
+        return {
+          width: 1.32,
+          height: 1.32,
+          forwardBias: 0.12,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.9,
+          shadowScaleZ: 0.78,
+        };
+      case 'res-stump':
+        return {
+          width: 1.16,
+          height: 1.16,
+          forwardBias: 0.1,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.82,
+          shadowScaleZ: 0.72,
+        };
+      case 'plant-bush-lush':
+      case 'plant-bush-flowers':
+      case 'plant-bush-berries':
+        return {
+          width: 1.42,
+          height: 1.42,
+          forwardBias: 0.12,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.92,
+          shadowScaleZ: 0.8,
+        };
+      case 'plant-reeds':
+        return {
+          width: 1.48,
+          height: 1.48,
+          forwardBias: 0.08,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: true,
+          showGroundShadow: false,
+          shadowScaleX: 0.75,
+          shadowScaleZ: 0.65,
+        };
+      case 'plant-lilypad':
+        return {
+          width: 1.14,
+          height: 1.14,
+          forwardBias: 0,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: true,
+          showGroundShadow: false,
+          shadowScaleX: 0.8,
+          shadowScaleZ: 0.8,
+        };
+      case 'plant-wildflowers':
+        return {
+          width: 1.14,
+          height: 1.14,
+          forwardBias: 0.06,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: false,
+          shadowScaleX: 0.7,
+          shadowScaleZ: 0.6,
+        };
+      case 'farm-sprouts':
+        return {
+          width: 1.06,
+          height: 1.06,
+          forwardBias: 0.04,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: false,
+          shadowScaleX: 0.72,
+          shadowScaleZ: 0.64,
+        };
+      case 'struct-plot-stake':
+        return {
+          width: 0.96,
+          height: 0.96,
+          forwardBias: 0.06,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.48,
+          shadowScaleZ: 0.44,
+        };
+      default: {
+        const size = this.computeBillboardSize(asset, span);
+        return {
+          width: size.width,
+          height: size.height,
+          forwardBias: 0,
+          flipX: false,
+          canOcclude: (asset.heightTiles ?? 0) >= 1.5,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: span.width * 0.84,
+          shadowScaleZ: span.height * 0.72,
+        };
+      }
+    }
+  }
+
+  private getOrCreateSpriteMaterial(asset: AssetDefinition): THREE.MeshLambertMaterial {
     const cached = this.materialByAsset.get(asset.id);
     if (cached) return cached;
 
     const texture = asset.spriteUrl ? this.textureCache.getTexture(asset.spriteUrl) : undefined;
-    const material = new THREE.MeshBasicMaterial({
+    const material = new THREE.MeshLambertMaterial({
       map: texture ?? null,
       color: texture ? 0xffffff : new THREE.Color(asset.colorHint),
       alphaTest: 0.35,
@@ -1154,5 +1549,21 @@ export class PropsRenderLayer {
 
     this.materialByAsset.set(asset.id, material);
     return material;
+  }
+
+  private getOrCreateSpriteDepthMaterial(asset: AssetDefinition): THREE.MeshDepthMaterial {
+    const cached = this.depthMaterialByAsset.get(asset.id);
+    if (cached) return cached;
+
+    const texture = asset.spriteUrl ? this.textureCache.getTexture(asset.spriteUrl) : undefined;
+    const depthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: texture ?? null,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+    });
+
+    this.depthMaterialByAsset.set(asset.id, depthMat);
+    return depthMat;
   }
 }

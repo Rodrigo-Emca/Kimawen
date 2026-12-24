@@ -189,7 +189,7 @@ export class GameMenuView {
     if (!this.opened || this.mode !== 'ajustes') return;
     const angleEl = this.host.querySelector<HTMLElement>('[data-gmenu-cam-angle]');
     const zoomEl = this.host.querySelector<HTMLElement>('[data-gmenu-cam-zoom]');
-    if (angleEl) angleEl.textContent = `${angleDeg}°`;
+    if (angleEl) angleEl.textContent = `Iso ${angleDeg}°`;
     if (zoomEl) zoomEl.textContent = `${zoomPercent}%`;
   }
 
@@ -543,12 +543,6 @@ export class GameMenuView {
           this.navigateToMode(cycleGameMenuSection(this.mode, 1), 1);
         }
         break;
-      case 'rot-left':
-        this.options.onRotateCamera(-45);
-        break;
-      case 'rot-right':
-        this.options.onRotateCamera(45);
-        break;
       case 'zoom-in':
         this.options.onZoomCamera('in');
         break;
@@ -591,9 +585,8 @@ export class GameMenuView {
     }
 
     const camKey = target.dataset.gmenuCam;
-    if (camKey === 'rotation' || camKey === 'pan' || camKey === 'zoom') {
+    if (camKey === 'pan' || camKey === 'zoom') {
       const num = Number(target.value);
-      if (camKey === 'rotation') this.options.onUpdateCameraSettings({ rotationSpeed: num });
       if (camKey === 'pan') this.options.onUpdateCameraSettings({ panSpeed: num });
       if (camKey === 'zoom') this.options.onUpdateCameraSettings({ zoomSpeed: num });
       const label = this.host.querySelector<HTMLElement>(`[data-gmenu-cam-val="${camKey}"]`);

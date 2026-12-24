@@ -32,3 +32,4 @@
 * [12 - Fixes Post-Release, Menú Principal Inteligente, Notas de Versión y Salida del Libro.md](./12%20-%20Fixes%20Post-Release%2C%20Men%C3%BA%20Principal%20Inteligente%2C%20Notas%20de%20Versi%C3%B3n%20y%20Salida%20del%20Libro.md)
 * [13 - Rebranding Completo de Kymos a Kimawen.md](./13%20-%20Rebranding%20Completo%20de%20Kymos%20a%20Kimawen.md)
 * [14 - Mapamundi Editable, Integración en Modo Desarrollador y Versionado de Mapas.md](./14%20-%20Mapamundi%20Editable%2C%20Integraci%C3%B3n%20en%20Modo%20Desarrollador%20y%20Versionado%20de%20Mapas.md)
+* [24 - Migración a Cámara Isométrica Diagonal Fija y Sprites 2D Pixel Art.md](./24%20-%20Migraci%C3%B3n%20a%20C%C3%A1mara%20Isom%C3%A9trica%20Diagonal%20Fija%20y%20Sprites%202D%20Pixel%20Art.md)

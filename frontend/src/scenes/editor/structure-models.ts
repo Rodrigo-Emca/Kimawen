@@ -121,16 +121,17 @@ function buildTradeDock(palette: PixelMaterialPalette): THREE.Group {
 function buildWoodBridge(palette: PixelMaterialPalette): THREE.Group {
   const group = new THREE.Group();
 
-  // Tablones suavemente arqueados sobre el arroyo (footprint 2×1)
+  // Tablones suavemente arqueados sobre el arroyo (footprint 2×1) — altura calibrada debajo de DECK_ELEVATION (0.24)
+  // para que el personaje camine encima sin recortarse mientras pasa entre la baranda trasera y la delantera.
   const plankCount = 7;
   for (let i = 0; i < plankCount; i += 1) {
     const t = i / (plankCount - 1); // 0..1
     const x = -0.96 + t * 1.92;
     const arch = Math.sin(t * Math.PI);
-    const y = 0.06 + arch * 0.19;
-    const slope = Math.cos(t * Math.PI) * 0.24;
+    const y = 0.06 + arch * 0.13;
+    const slope = Math.cos(t * Math.PI) * 0.18;
     const mat = i % 2 === 0 ? palette.woodWarm : palette.woodPlanks;
-    addBox(group, 0.28, 0.09, 0.94, mat, x, y, 0, 0, 0, slope);
+    addBox(group, 0.28, 0.08, 0.94, mat, x, y, 0, 0, 0, slope);
   }
 
   // Barandas y postes en ambos lados del puente

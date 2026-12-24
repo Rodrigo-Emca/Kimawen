@@ -36,6 +36,11 @@ import {
   type MaintenanceStatusEvaluation,
 } from './core/services/release-status';
 import {
+  DEV_QUICK_START_CHARACTER_NAME,
+  DevSettingsStore,
+  createDevQuickStartProfile,
+} from './core/services/dev-settings';
+import {
   computeTitleMenuButtonsState,
   type TitleMenuPlayButtonModel,
 } from './core/services/title-menu-state';
@@ -122,6 +127,9 @@ function bootstrap(): void {
   let isLoadingWorld = false;
   let disposeDevViewsRef: () => void = () => {};
   let openDevLauncherRef: (() => void) | undefined;
+  let getDevOnboardingEnabledRef: (() => boolean) | undefined;
+  let onToggleDevOnboardingRef: ((enabled: boolean) => void) | undefined;
+  let startDevQuickAdventureRef: (() => void) | undefined;
   let titleSettingsModal: TitleSettingsModal | null = null;
 
   const getDevSimulatedMaintenance = (): ScheduledMaintenanceWindow | null => {
@@ -845,6 +853,19 @@ function bootstrap(): void {
     }
   };
 
+  const startNewAdventureFlow = (): void => {
+    if (
+      import.meta.env.DEV &&
+      getDevOnboardingEnabledRef &&
+      !getDevOnboardingEnabledRef() &&
+      startDevQuickAdventureRef
+    ) {
+      startDevQuickAdventureRef();
+      return;
+    }
+    void showCharacterCreatorView();
+  };
+
   titleMenuHandle = initTitleMenu({
     isActive: () =>
       activeView === 'title' &&
@@ -868,13 +889,13 @@ function bootstrap(): void {
             onConfirmDelete: () => {
               void saveManager.deleteSave(authService.getState(), saved).finally(() => {
                 syncTitleSavedProfileUi();
-                void showCharacterCreatorView();
+                startNewAdventureFlow();
               });
             },
           });
           return true;
         }
-        void showCharacterCreatorView();
+        startNewAdventureFlow();
         return true;
       }
       if (action === 'continuar') {
@@ -899,6 +920,9 @@ function bootstrap(): void {
         if (!titleSettingsModal) {
           titleSettingsModal = new TitleSettingsModal({
             onOpenDevMode: openDevLauncherRef,
+            getDevOnboardingEnabled: getDevOnboardingEnabledRef,
+            onToggleDevOnboarding: onToggleDevOnboardingRef,
+            devQuickStartName: import.meta.env.DEV ? DEV_QUICK_START_CHARACTER_NAME : undefined,
             onNotify: (msg) => titleMenuHandle?.showToast(msg),
           });
         }
@@ -912,6 +936,26 @@ function bootstrap(): void {
   // El Modo Desarrollador / Editor de Mapas es EXCLUSIVO de desarrollo (import.meta.env.DEV).
   // En compilaciones de Producción, Vite elimina completamente esta rama y sus chunks del bundle.
   if (import.meta.env.DEV) {
+    // Si alguien entra a una ruta vieja de subcarpeta con hash #dev* (ej. /concepts/library.html#dev-interactions),
+    // redirigimos a la raíz `/` para que todas las rutas relativas `./assets/...` resuelvan correctamente.
+    if (
+      window.location.pathname !== '/' &&
+      window.location.pathname !== '/index.html' &&
+      window.location.hash.startsWith('#dev')
+    ) {
+      window.location.replace(`/${window.location.search}${window.location.hash}`);
+      return;
+    }
+
+    const devSettingsStore = new DevSettingsStore();
+    getDevOnboardingEnabledRef = () => devSettingsStore.getSettings().enableOnboardingFlow;
+    onToggleDevOnboardingRef = (enabled) => {
+      devSettingsStore.setEnableOnboardingFlow(enabled);
+    };
+    startDevQuickAdventureRef = () => {
+      const quickProfile = createDevQuickStartProfile();
+      void showWorldView(quickProfile);
+    };
     let devLauncherView: DevLauncherView | null = null;
     let devEditorView: DevEditorView | null = null;
     let devCharactersView: DevCharactersView | null = null;

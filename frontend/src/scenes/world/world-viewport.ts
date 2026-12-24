@@ -1053,14 +1053,11 @@ export class WorldViewport {
       code === 'ArrowDown' ||
       code === 'ArrowLeft' ||
       code === 'ArrowRight' ||
-      code === 'KeyQ' ||
-      code === 'KeyE' ||
       code === 'ShiftLeft' ||
       code === 'ShiftRight'
     ) {
       event.preventDefault();
       this.keysPressed.add(code);
-      this.syncCameraRotationKeys();
       return;
     }
 
@@ -1072,17 +1069,8 @@ export class WorldViewport {
   };
 
   private readonly handleKeyUp = (event: KeyboardEvent): void => {
-    if (this.keysPressed.delete(event.code)) {
-      this.syncCameraRotationKeys();
-    }
+    this.keysPressed.delete(event.code);
   };
-
-  private syncCameraRotationKeys(): void {
-    this.followCamera.setRotationKeys(
-      this.keysPressed.has('KeyQ'),
-      this.keysPressed.has('KeyE')
-    );
-  }
 
   private readManualMovementInput(): { forward: number; right: number; sprint: boolean } {
     let forward = 0;
@@ -1325,12 +1313,14 @@ export class WorldViewport {
         this.destinationOuterRing.scale.setScalar(pulse);
       }
 
-      const yawChanged = this.followCamera.update(dtSec);
-      if (yawChanged) {
-        const yawRad = this.followCamera.getYawRad();
-        this.propsLayer.updateCameraYaw(yawRad);
-        this.playerMesh.updateCameraYaw(yawRad, this.playerState);
-      }
+      this.followCamera.update(dtSec);
+      this.propsLayer.updatePlayerOcclusion(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z,
+        this.followCamera.camera,
+        dtSec
+      );
       this.syncSunShadowFocus();
 
       // Reloj unificado de entidades con estado temporal: sincroniza antes de renderizar (incluso en pausa)

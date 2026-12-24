@@ -459,9 +459,6 @@ export class DevEditorView {
               ↻ 0°
             </button>
             <div class="dev-dock-group" role="group" aria-label="Cámara">
-              <button type="button" class="dev-hud-btn" data-dev-action="rotate-left" title="Rotar cámara izquierda (Q)">⟲ Q</button>
-              <button type="button" class="dev-hud-btn" data-dev-action="rotate-right" title="Rotar cámara derecha (E)">E ⟳</button>
-              <span class="dev-toolbar-sep" aria-hidden="true"></span>
               <button type="button" class="dev-hud-btn" data-dev-action="zoom-out" title="Alejar zoom (-)" aria-label="Alejar zoom">−</button>
               <button type="button" class="dev-hud-btn" data-dev-action="zoom-in" title="Acercar zoom (+)" aria-label="Acercar zoom">+</button>
               <button type="button" class="dev-hud-btn" data-dev-action="reset-camera" title="Centrar cámara (C)" aria-label="Centrar cámara">⌖</button>
@@ -483,7 +480,7 @@ export class DevEditorView {
               Seleccionar
             </div>
             <div class="dev-hud-pill dev-hud-pill-muted" data-dev-camera-stat>
-              Ángulo 45° · Zoom 100%
+              Iso 45° · Zoom 100%
             </div>
           </div>
 
@@ -491,8 +488,7 @@ export class DevEditorView {
             <span>
               <strong>Clic der.</strong> paneo ·
               <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover ·
-              <kbd>Q</kbd>/<kbd>E</kbd> cámara ·
-              <kbd>R</kbd> girar 45° ·
+              <kbd>R</kbd> girar objeto 45° ·
               <kbd>Esc</kbd> cancelar ·
               <kbd>Ctrl+Z</kbd>/<kbd>Y</kbd>
             </span>
@@ -568,10 +564,6 @@ export class DevEditorView {
           this.performUndo();
         } else if (action === 'redo') {
           this.performRedo();
-        } else if (action === 'rotate-left') {
-          this.viewport.rotateCamera(-45);
-        } else if (action === 'rotate-right') {
-          this.viewport.rotateCamera(45);
         } else if (action === 'zoom-in') {
           this.viewport.zoomCamera(0.84);
         } else if (action === 'zoom-out') {
@@ -1068,7 +1060,7 @@ export class DevEditorView {
   }
 
   private updateCameraReadout(snapshot: CameraSnapshot): void {
-    this.cameraStatEl.textContent = `Ángulo ${snapshot.yawDeg}° · Zoom ${snapshot.zoomPercent}%`;
+    this.cameraStatEl.textContent = `Iso ${snapshot.yawDeg}° · Zoom ${snapshot.zoomPercent}%`;
   }
 
   private syncGridButton(visible: boolean): void {
