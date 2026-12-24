@@ -1,0 +1,18 @@
+export {
+  AUDIO_CATALOG,
+  EMPTY_AUDIO_MANIFEST,
+  getAudioCueDefinition,
+  parseAudioManifest,
+  pickFootstepSfxId,
+  resolveFootstepSurface,
+  resolveHarvestHitSfxId,
+  resolveManifestTrackUrl,
+  type AmbientTrackId,
+  type AudioChannel,
+  type AudioCueDefinition,
+  type AudioCueId,
+  type AudioManifest,
+  type BgmTrackId,
+  type FootstepSurface,
+  type SfxId,
+} from './audio-catalog';

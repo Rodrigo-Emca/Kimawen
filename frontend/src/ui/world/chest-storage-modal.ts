@@ -1,4 +1,5 @@
 import '../../styles/storage-modal.css';
+import { getAudioEngine } from '../../platform/audio';
 import {
   getBagItemsByPocket,
   getItemQty,
@@ -608,6 +609,7 @@ export class ChestStorageModal {
         if (this.selectedTransfer?.side === 'bag') {
           this.selectedTransfer = null;
         }
+        getAudioEngine().playSfx('sfx_mochila_abrir');
         this.render();
       });
     });
@@ -617,6 +619,7 @@ export class ChestStorageModal {
         const next = btn.dataset.chestFilter as ChestFilterId | undefined;
         if (!next) return;
         this.activeFilter = next;
+        getAudioEngine().playSfx('sfx_ui_click');
         this.render();
       });
     });
@@ -656,12 +659,14 @@ export class ChestStorageModal {
 
         if (this.selectedTransfer?.side === side && this.selectedTransfer?.index === index) {
           this.selectedTransfer = null;
+          getAudioEngine().playSfx('sfx_ui_click');
         } else {
           this.selectedTransfer = {
             side,
             index,
             qty: Math.ceil(available / 2),
           };
+          getAudioEngine().playSfx('sfx_item_tomar');
         }
         this.render();
       });
@@ -669,6 +674,7 @@ export class ChestStorageModal {
       el.addEventListener('dragstart', (event) => {
         this.dragSource = { side, index };
         el.classList.add('is-dragging');
+        getAudioEngine().playSfx('sfx_item_tomar');
         event.dataTransfer?.setData('text/plain', `${side}:${index}`);
       });
 

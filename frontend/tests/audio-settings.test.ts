@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AudioSettingsStore,
   clampVolume,
@@ -28,19 +28,32 @@ describe('clampVolume', () => {
 });
 
 describe('AudioSettingsStore', () => {
-  it('usa valores por defecto, persiste cambios de SFX y música y permite restablecer', () => {
+  it('usa valores por defecto de 3 canales, persiste cambios y notifica suscriptores', () => {
     const storage = new MemoryStorage();
     const store = new AudioSettingsStore(storage);
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
 
     expect(store.getSettings()).toEqual(DEFAULT_AUDIO_SETTINGS);
 
     store.setSfxVolume(0.9);
     store.setMusicVolume(0.15);
-    expect(store.getSettings()).toEqual({ sfxVolume: 0.9, musicVolume: 0.15 });
+    store.setAmbientVolume(0.55);
+    expect(store.getSettings()).toEqual({
+      sfxVolume: 0.9,
+      musicVolume: 0.15,
+      ambientVolume: 0.55,
+    });
+    expect(listener).toHaveBeenCalledTimes(3);
 
     const reloaded = new AudioSettingsStore(storage);
-    expect(reloaded.getSettings()).toEqual({ sfxVolume: 0.9, musicVolume: 0.15 });
+    expect(reloaded.getSettings()).toEqual({
+      sfxVolume: 0.9,
+      musicVolume: 0.15,
+      ambientVolume: 0.55,
+    });
 
+    unsubscribe();
     reloaded.resetDefaults();
     expect(reloaded.getSettings()).toEqual(DEFAULT_AUDIO_SETTINGS);
   });
@@ -52,20 +65,22 @@ describe('AudioSettingsStore', () => {
 
     storage.setItem(
       'kimawen_audio_settings',
-      JSON.stringify({ sfxVolume: 2.5, musicVolume: -1 })
+      JSON.stringify({ sfxVolume: 2.5, musicVolume: -1, ambientVolume: 3 })
     );
     expect(new AudioSettingsStore(storage).getSettings()).toEqual({
       sfxVolume: 1,
       musicVolume: 0,
+      ambientVolume: 1,
     });
   });
 
-  it('conserva compatibilidad de lectura con clave legacy kymos_audio_settings', () => {
+  it('conserva compatibilidad con saves legacy de 2 canales y clave kymos_audio_settings', () => {
     const storage = new MemoryStorage();
     storage.setItem('kymos_audio_settings', JSON.stringify({ sfxVolume: 0.5, musicVolume: 0.25 }));
     expect(new AudioSettingsStore(storage).getSettings()).toEqual({
       sfxVolume: 0.5,
       musicVolume: 0.25,
+      ambientVolume: DEFAULT_AUDIO_SETTINGS.ambientVolume,
     });
   });
 });

@@ -39,6 +39,7 @@ import {
   computeTitleMenuButtonsState,
   type TitleMenuPlayButtonModel,
 } from './core/services/title-menu-state';
+import { getAudioEngine } from './platform/audio';
 import { KimawenTitleScene } from './scenes/title';
 import type { CharacterOnboardingController } from './ui/character-creator/character-onboarding.controller';
 import { mountGlobalFullscreenButton } from './ui/common/global-fullscreen-button';
@@ -88,6 +89,7 @@ function bootstrap(): void {
   const saveManager = getSaveManager();
   const releaseSeenStore = new ReleaseNotesSeenStore();
   const authService = getAuthService();
+  const audioEngine = getAudioEngine();
   const newAdventureConfirmModal = new NewAdventureConfirmModal();
   const saveConflictModal = new SaveConflictModal();
   const releaseNotesModal = new ReleaseNotesModal();
@@ -162,6 +164,7 @@ function bootstrap(): void {
   };
 
   const openReleaseNotesModal = (): void => {
+    audioEngine.playSfx('sfx_notif_suave');
     releaseNotesModal.open({
       notes: releaseManifest.notes,
       maintenance: maintenanceEvaluation,
@@ -622,6 +625,8 @@ function bootstrap(): void {
       syncReleaseNotificationUi();
       syncTitleSavedProfileUi();
       titleScene?.start();
+      audioEngine.setBgm('bgm_menu_atardecer');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       if (
         window.location.hash === '#dev' ||
@@ -673,6 +678,8 @@ function bootstrap(): void {
       loadingOverlay.append(titleSpan, subSpan);
       worldRoot.replaceChildren(loadingOverlay);
       activeView = 'world';
+      audioEngine.setBgm('bgm_valle_dia');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       try {
         await import('./styles/world-hud.css');
@@ -777,6 +784,8 @@ function bootstrap(): void {
       devEditorRoot?.classList.add('hidden');
       characterCreatorRoot.classList.remove('hidden');
       activeView = 'character-creator';
+      audioEngine.setBgm('bgm_test_viajero');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       try {
         await import('./styles/character-creator.css');
@@ -957,6 +966,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -988,6 +998,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1038,6 +1049,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1084,6 +1096,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1124,6 +1137,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1176,6 +1190,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1246,6 +1261,8 @@ function bootstrap(): void {
       void showDevLauncherView('overview');
     } else {
       titleScene?.start();
+      audioEngine.setBgm('bgm_menu_atardecer');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
     }
     return;
   }
@@ -1263,6 +1280,8 @@ function bootstrap(): void {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   titleScene?.start();
+  audioEngine.setBgm('bgm_menu_atardecer');
+  audioEngine.setAmbient('amb_viento_y_pajaros');
 }
 
 bootstrap();

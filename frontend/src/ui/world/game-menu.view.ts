@@ -18,6 +18,7 @@ import {
   type GameMenuTransitionKind,
   type PublishedMapEntry,
 } from '../../core/world';
+import { getAudioEngine } from '../../platform/audio';
 import { renderMapBookFrame } from './game-menu-book';
 import { CharacterSpritePreview } from '../character-creator/sprite-preview';
 import {
@@ -133,7 +134,10 @@ export class GameMenuView {
       this.host.classList.remove('hidden');
       this.mountShell();
       window.addEventListener('keydown', this.handleKeyDown);
+      getAudioEngine().playSfx('sfx_libro_abrir');
       this.options.onVisibilityChange(true);
+    } else if (prevMode !== target) {
+      getAudioEngine().playSfx('sfx_libro_pagina');
     }
 
     this.renderCurrentMode();
@@ -152,6 +156,9 @@ export class GameMenuView {
     this.mapHostEl = null;
     this.worldMap?.dispose();
     this.worldMap = null;
+    if (!this.disposed) {
+      getAudioEngine().playSfx('sfx_libro_cerrar');
+    }
     this.options.onVisibilityChange(false);
   }
 
@@ -334,6 +341,7 @@ export class GameMenuView {
     if (next === this.mode) return;
     this.pendingTransition = resolveMenuTransition(this.mode, next, explicitDirection);
     this.mode = next;
+    getAudioEngine().playSfx('sfx_libro_pagina');
     this.renderCurrentMode();
   }
 
@@ -581,10 +589,16 @@ export class GameMenuView {
     if (!target) return;
 
     const audioKey = target.dataset.gmenuAudio;
-    if (audioKey === 'music' || audioKey === 'sfx') {
+    if (audioKey === 'music' || audioKey === 'ambient' || audioKey === 'sfx') {
       const pct = Number(target.value);
       const val = pct / 100;
-      this.options.onUpdateAudio(audioKey === 'music' ? { musicVolume: val } : { sfxVolume: val });
+      this.options.onUpdateAudio(
+        audioKey === 'music'
+          ? { musicVolume: val }
+          : audioKey === 'ambient'
+            ? { ambientVolume: val }
+            : { sfxVolume: val }
+      );
       const label = this.host.querySelector<HTMLElement>(`[data-gmenu-audio-val="${audioKey}"]`);
       if (label) label.textContent = `${Math.round(pct)}%`;
       return;
@@ -608,6 +622,11 @@ export class GameMenuView {
     if (target instanceof HTMLSelectElement && target.hasAttribute('data-gmenu-map-select')) {
       this.close();
       this.options.onSwitchMap(target.value);
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.gmenuAudio === 'sfx') {
+      getAudioEngine().playSfx('sfx_ui_click');
       return;
     }
 

@@ -8,7 +8,10 @@ const LEGACY_AUDIO_SETTINGS_STORAGE_KEY = 'kymos_audio_settings';
 export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   sfxVolume: 0.7,
   musicVolume: 0.35,
+  ambientVolume: 0.4,
 };
+
+export type AudioSettingsListener = (settings: Readonly<AudioSettings>) => void;
 
 /**
  * Limita un volumen normalizado al rango [0, 1] con precisión de dos decimales.
@@ -24,6 +27,7 @@ export function clampVolume(value: number): number {
 export class AudioSettingsStore {
   private readonly storage: StorageLike | null;
   private settings: AudioSettings;
+  private readonly listeners = new Set<AudioSettingsListener>();
 
   constructor(storage: StorageLike | null = getBrowserStorage()) {
     this.storage = storage;
@@ -34,22 +38,55 @@ export class AudioSettingsStore {
     return { ...this.settings };
   }
 
+  public subscribe(listener: AudioSettingsListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   public setSfxVolume(volume: number): Readonly<AudioSettings> {
-    this.settings = { ...this.settings, sfxVolume: clampVolume(volume) };
-    this.save();
-    return this.getSettings();
+    return this.update({ sfxVolume: volume });
   }
 
   public setMusicVolume(volume: number): Readonly<AudioSettings> {
-    this.settings = { ...this.settings, musicVolume: clampVolume(volume) };
+    return this.update({ musicVolume: volume });
+  }
+
+  public setAmbientVolume(volume: number): Readonly<AudioSettings> {
+    return this.update({ ambientVolume: volume });
+  }
+
+  public update(patch: Partial<AudioSettings>): Readonly<AudioSettings> {
+    this.settings = {
+      sfxVolume:
+        patch.sfxVolume !== undefined ? clampVolume(patch.sfxVolume) : this.settings.sfxVolume,
+      musicVolume:
+        patch.musicVolume !== undefined
+          ? clampVolume(patch.musicVolume)
+          : this.settings.musicVolume,
+      ambientVolume:
+        patch.ambientVolume !== undefined
+          ? clampVolume(patch.ambientVolume)
+          : this.settings.ambientVolume,
+    };
     this.save();
+    this.emit();
     return this.getSettings();
   }
 
   public resetDefaults(): Readonly<AudioSettings> {
     this.settings = { ...DEFAULT_AUDIO_SETTINGS };
     this.save();
+    this.emit();
     return this.getSettings();
+  }
+
+  private emit(): void {
+    const snapshot = this.getSettings();
+    for (const listener of this.listeners) {
+      listener(snapshot);
+    }
   }
 
   private load(): AudioSettings {
@@ -79,7 +116,12 @@ export class AudioSettingsStore {
           ? clampVolume(candidate.musicVolume)
           : DEFAULT_AUDIO_SETTINGS.musicVolume;
 
-      return { sfxVolume, musicVolume };
+      const ambientVolume =
+        typeof candidate.ambientVolume === 'number' && Number.isFinite(candidate.ambientVolume)
+          ? clampVolume(candidate.ambientVolume)
+          : DEFAULT_AUDIO_SETTINGS.ambientVolume;
+
+      return { sfxVolume, musicVolume, ambientVolume };
     } catch {
       return { ...DEFAULT_AUDIO_SETTINGS };
     }
@@ -93,6 +135,19 @@ export class AudioSettingsStore {
       // Ignora si el almacenamiento no está disponible
     }
   }
+}
+
+let sharedAudioSettingsStore: AudioSettingsStore | null = null;
+
+/**
+ * Instancia compartida para sincronizar en vivo `Ajustes > Audio` (pantalla inicial y libro)
+ * con el motor de audio del navegador.
+ */
+export function getAudioSettingsStore(): AudioSettingsStore {
+  if (!sharedAudioSettingsStore) {
+    sharedAudioSettingsStore = new AudioSettingsStore();
+  }
+  return sharedAudioSettingsStore;
 }
 
 function getBrowserStorage(): StorageLike | null {

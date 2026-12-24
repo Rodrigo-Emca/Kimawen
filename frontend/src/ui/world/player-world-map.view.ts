@@ -1,5 +1,6 @@
 import '../../styles/player-world-map.css';
 import { getBackendApiBaseUrl } from '../../core/api-config';
+import { getAudioEngine } from '../../platform/audio';
 import {
   addPlayerMarker,
   computeRegionsBounds,
@@ -1049,6 +1050,7 @@ export class PlayerWorldMapModal {
             this.pendingDraft = null;
             this.placingMarker = false;
             this.selection = { type: 'marker', id: res.marker.id };
+            getAudioEngine().playSfx('sfx_mapa_marcador');
             this.syncDiscoveryPersistence();
             this.refreshInteractiveUi();
           }
@@ -1058,6 +1060,7 @@ export class PlayerWorldMapModal {
             title,
           });
           this.filters.markerCategories[activeCategory] = true;
+          getAudioEngine().playSfx('sfx_mapa_marcador');
           this.syncDiscoveryPersistence();
           this.refreshInteractiveUi();
         }

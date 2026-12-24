@@ -32,3 +32,4 @@
 * [12 - Fixes Post-Release, Menú Principal Inteligente, Notas de Versión y Salida del Libro.md](./12%20-%20Fixes%20Post-Release%2C%20Men%C3%BA%20Principal%20Inteligente%2C%20Notas%20de%20Versi%C3%B3n%20y%20Salida%20del%20Libro.md)
 * [13 - Rebranding Completo de Kymos a Kimawen.md](./13%20-%20Rebranding%20Completo%20de%20Kymos%20a%20Kimawen.md)
 * [14 - Mapamundi Editable, Integración en Modo Desarrollador y Versionado de Mapas.md](./14%20-%20Mapamundi%20Editable%2C%20Integraci%C3%B3n%20en%20Modo%20Desarrollador%20y%20Versionado%20de%20Mapas.md)
+* [23 - Sistema Híbrido de Audio, Música (BGM), Ambiente y SFX.md](./23%20-%20Sistema%20H%C3%ADbrido%20de%20Audio%2C%20M%C3%BAsica%20(BGM)%2C%20Ambiente%20y%20SFX.md)

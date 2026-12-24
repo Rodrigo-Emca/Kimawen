@@ -1220,6 +1220,10 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.musicVolume * 100)}" data-gmenu-audio="music" />
       </label>
       <label class="gmenu-slider-row">
+        <div><span>Ambiente</span><strong data-gmenu-audio-val="ambient">${Math.round(ctx.audioSettings.ambientVolume * 100)}%</strong></div>
+        <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.ambientVolume * 100)}" data-gmenu-audio="ambient" />
+      </label>
+      <label class="gmenu-slider-row">
         <div><span>Efectos (SFX)</span><strong data-gmenu-audio-val="sfx">${Math.round(ctx.audioSettings.sfxVolume * 100)}%</strong></div>
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.sfxVolume * 100)}" data-gmenu-audio="sfx" />
       </label>

@@ -55,6 +55,7 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 | T-047 | Rediseño UI Almacenamiento Dual · Marcos de madera con brotes botánicos, cabeceras Mochila/Cofre igualadas en altura, fondos ilustrados integrados y slots biselados en pergamino | Alta | `#022` | Completada (17/12/2026) |
 | T-048 | Rediseño UI Portada del Libro («Guía del Viajero») · Tapa de cuero cosido, esquineros dorados, filigrana, anillo conector de 8 rombos y medallón central del farol | Alta | `#022` | Completada (17/12/2026) |
 | T-049 | Rediseño UI Páginas Internas del Libro Abierto · Hojas de pergamino cálido (`#EFE2C6`), separadores laterales de cuero a la derecha, Paper-Doll botánico y barras segmentadas | Alta | `#022` | Completada (17/12/2026) |
+| T-050 | Sistema Híbrido de Audio · Motor Web Audio (BGM, Ambiente y SFX), ajustes de 3 canales en vivo y manifiesto plug-and-play `.ogg`/`.mp3` | Alta | `#023` | Completada (24/12/2026) |
 
 ---
 
@@ -464,3 +465,12 @@ Tablero vivo de tareas planificadas, en curso y completadas de **Kymos-Frontend*
 - **Estado:** Pendiente
 - **Descripción:** Permitir que, tras contar con el cofre inicial junto a la cabaña, el jugador pueda comprar cofres adicionales en el pueblo; el cofre adquirido se entrega como ítem físico transportable en la mochila o en una carreta para colocarlo libremente en cualquier lugar válido de su parcela/mapa, heredando automáticamente la regla de acceso frontal (`findFrontApproachForObject`), cuadrícula espacial independiente y persistencia en `inventory.chests` + `homestead.placedObjects`.
 - **Criterio de cierre:** Compra de cofre en tienda del pueblo, transporte como ítem, colocación interactiva en el mapa y almacenamiento persistente independiente por cada cofre colocado.
+
+---
+
+### T-050 - Sistema Híbrido de Audio · Música (BGM), Ambiente y SFX + Ajustes de 3 Canales
+- **Prioridad:** Alta
+- **Rama:** `023-feature-sistema-audio-musica-y-sfx`
+- **Estado:** Completada el 24/12/2026 (`195/195` tests + build limpio sin chunks dev)
+- **Descripción:** Implementar catálogo puro de audio (`src/core/audio/`), ajustes reactivos de 3 canales (`Música`, `Ambiente`, `Efectos (SFX)`), motor híbrido Web Audio API (`src/platform/audio/`) con síntesis cálida orgánica y soporte plug-and-play para archivos reales `.ogg`/`.mp3` vía `public/audio/manifest.json` (con créditos automáticos), conectado a pantalla inicial, Test del Viajero, valle, pasos por superficie, salto/aterrizaje, tala/minería, granja, Guía del Viajero, Atlas, cofre y mochila.
+- **Criterio de cierre:** Audio audible en tiempo real con controles de 3 canales sincronizados, tests unitarios (`audio-catalog.test.ts` y `audio-settings.test.ts`) y build limpio sin chunks dev.
