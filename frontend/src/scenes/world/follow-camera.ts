@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { MapShape } from '../../core/map-editor';
 import {
   DEFAULT_CAMERA_SETTINGS,
   type WorldCameraSettings,
@@ -45,6 +46,7 @@ export interface FollowCameraOptions {
   domElement: HTMLElement;
   mapWidth: number;
   mapHeight: number;
+  mapShape?: MapShape;
   settings?: Readonly<WorldCameraSettings>;
   onCameraChange?: (snapshot: WorldCameraSnapshot) => void;
 }
@@ -68,6 +70,7 @@ export class WorldFollowCamera {
 
   private mapWidth: number;
   private mapHeight: number;
+  private mapShape: MapShape;
   private aspect = 16 / 9;
 
   private playerTargetX = 0;
@@ -94,6 +97,7 @@ export class WorldFollowCamera {
     this.domElement = options.domElement;
     this.mapWidth = options.mapWidth;
     this.mapHeight = options.mapHeight;
+    this.mapShape = options.mapShape ?? 'rect';
     this.settings = { ...(options.settings ?? DEFAULT_CAMERA_SETTINGS) };
     this.onCameraChange = options.onCameraChange;
 
@@ -102,9 +106,10 @@ export class WorldFollowCamera {
     this.applyCameraTransform(true);
   }
 
-  public setMapBounds(width: number, height: number): void {
+  public setMapBounds(width: number, height: number, shape: MapShape = 'rect'): void {
     this.mapWidth = width;
     this.mapHeight = height;
+    this.mapShape = shape;
   }
 
   public setAspect(width: number, height: number): void {
@@ -114,7 +119,7 @@ export class WorldFollowCamera {
   }
 
   public snapTo(x: number, z: number): void {
-    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight);
+    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight, this.mapShape);
     this.playerTargetX = clamped.x;
     this.playerTargetZ = clamped.z;
     this.peekOffsetX = 0;
@@ -125,7 +130,7 @@ export class WorldFollowCamera {
   }
 
   public setFollowTarget(x: number, z: number): void {
-    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight);
+    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight, this.mapShape);
     this.playerTargetX = clamped.x;
     this.playerTargetZ = clamped.z;
   }
@@ -232,7 +237,8 @@ export class WorldFollowCamera {
       this.playerTargetX + this.peekOffsetX,
       this.playerTargetZ + this.peekOffsetZ,
       this.mapWidth,
-      this.mapHeight
+      this.mapHeight,
+      this.mapShape
     );
 
     const followAlpha = 1 - Math.exp(-FOLLOW_LERP_RATE * safeDt);

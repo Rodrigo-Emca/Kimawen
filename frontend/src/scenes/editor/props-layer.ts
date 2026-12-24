@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getAssetById, type AssetDefinition, type TileFootprint } from '../../assets/library';
 import {
+  getElevationYAt,
   getRotatedFootprint,
   getTerrainAt,
   type MapDocument,
@@ -21,6 +22,26 @@ const CARRY_BOB_AMPLITUDE = 0.085;
 const CARRY_BOB_SPEED = 4.2;
 const OCCLUSION_TARGET_OPACITY = 0.4;
 const OCCLUSION_LERP_RATE = 10;
+const CAMPFIRE_FRAME_SEQUENCE: readonly number[] = [0, 1, 2, 3, 1, 2, 0, 3];
+const CAMPFIRE_BASE_FRAME_SEC = 0.145; // ~7 FPS (entre 6 y 8 FPS según README-uso-fogata.md)
+const CAMPFIRE_SHEET_URL = './assets/library/estructuras/prop-campfire-sheet.png';
+
+interface AnimatedCampfireEntry {
+  texture: THREE.Texture;
+  light: THREE.PointLight;
+  haloMat: THREE.MeshBasicMaterial;
+  haloMesh: THREE.Mesh;
+  baseIntensity: number;
+  phaseOffset: number;
+  seqIndex: number;
+  frameTimer: number;
+}
+
+interface LanternLightEntry {
+  light: THREE.PointLight;
+  haloMat: THREE.MeshBasicMaterial;
+  phaseOffset: number;
+}
 
 interface OccluderEntry {
   mesh: THREE.Mesh;
@@ -154,10 +175,15 @@ export class PropsRenderLayer {
   private readonly depthMaterialByAsset = new Map<string, THREE.MeshDepthMaterial>();
   private readonly facingMeshes: THREE.Mesh[] = [];
   private readonly occluders: OccluderEntry[] = [];
+  private readonly animatedCampfires: AnimatedCampfireEntry[] = [];
+  private readonly lanternLights: LanternLightEntry[] = [];
+  private readonly ambientLightsGroup = new THREE.Group();
+  private readonly warmHaloTexture: THREE.CanvasTexture;
   private readonly tmpProjVec = new THREE.Vector3();
   private readonly tmpProjTop = new THREE.Vector3();
   private readonly tmpProjRight = new THREE.Vector3();
   private currentCameraYaw = FIXED_ISOMETRIC_YAW_RAD;
+  private activeMapRef: MapDocument | null = null;
 
   constructor(textureCache: EditorTextureCache, pixelPalette: PixelMaterialPalette) {
     this.textureCache = textureCache;
@@ -355,12 +381,15 @@ export class PropsRenderLayer {
 
     this.group.add(this.structuresGroup);
     this.group.add(this.objectsGroup);
+    this.group.add(this.ambientLightsGroup);
     this.group.add(this.selectionGroup);
     this.group.add(this.hoverOutlineGroup);
     this.group.add(this.cursorGroup);
     this.group.add(this.triCursorGroup);
     this.group.add(this.ghostGroup);
     this.group.add(this.carriedGroupRoot);
+
+    this.warmHaloTexture = this.createWarmGroundHaloTexture();
   }
 
   public getRenderedObjectNode(uid: string): THREE.Object3D | null {
@@ -368,8 +397,10 @@ export class PropsRenderLayer {
   }
 
   public rebuild(map: MapDocument): void {
+    this.activeMapRef = map;
     this.clearHoverOutline();
     this.clearOccluders();
+    this.clearAmbientProps();
     this.renderedByUid.clear();
     this.clearStructures();
     this.objectsGroup.clear();
@@ -385,6 +416,7 @@ export class PropsRenderLayer {
       const span = getRotatedFootprint(placed.footprint, placed.rotation);
       const center = footprintCenterToWorld(placed.x, placed.y, span.width, span.height);
       const rotRad = -(placed.rotation * Math.PI) / 180;
+      const tileElevY = getElevationYAt(map, Math.floor(center.x), Math.floor(center.z));
 
       // 1. Estructuras multicapa transitables sobre agua (muelles/puentes) o cerca diagonal de canto (45°/225°)
       const needs3DStructure =
@@ -393,7 +425,7 @@ export class PropsRenderLayer {
       if (needs3DStructure) {
         const model = buildStructureModel(asset.id, this.pixelPalette);
         if (model) {
-          model.position.set(center.x, 0, center.z);
+          model.position.set(center.x, tileElevY, center.z);
           model.rotation.y = rotRad;
 
           if (isOrientedFenceAsset(asset.id) && placed.rotation % 90 === 45) {
@@ -419,11 +451,13 @@ export class PropsRenderLayer {
       if (asset.renderStyle === 'tile') {
         const terrainId = getTerrainAt(map, placed.x, placed.y);
         const isFarmPlot = Boolean(asset.canHostCrops);
-        const surfaceY = isWaterTerrainId(terrainId)
-          ? WATER_SURFACE_Y + 0.015
-          : isFarmPlot
-            ? 0.018
-            : 0.022;
+        const surfaceY =
+          tileElevY +
+          (isWaterTerrainId(terrainId)
+            ? WATER_SURFACE_Y + 0.015
+            : isFarmPlot
+              ? 0.018
+              : 0.022);
         const tileScale = isFarmPlot ? 0.98 : 0.94;
         const flatMesh = new THREE.Mesh(this.flatGeometry, material);
         flatMesh.position.set(center.x, surfaceY, center.z);
@@ -447,7 +481,7 @@ export class PropsRenderLayer {
         const fenceWidth = placed.rotation % 90 === 45 ? Math.SQRT2 : 1.06;
         const fenceHeight = 1.04;
         const fenceMesh = new THREE.Mesh(this.uprightGeometry, material);
-        fenceMesh.position.set(center.x, 0.012, center.z);
+        fenceMesh.position.set(center.x, tileElevY + 0.012, center.z);
         fenceMesh.scale.set(fenceWidth, fenceHeight, 1);
         fenceMesh.rotation.y = rotRad;
         fenceMesh.castShadow = true;
@@ -472,11 +506,12 @@ export class PropsRenderLayer {
       const spec = this.computeFixedIsoSpriteSpec(asset, span, placed.rotation);
       const terrainId = getTerrainAt(map, placed.x, placed.y);
       const baseY =
-        spec.sitsOnWater && isWaterTerrainId(terrainId)
+        tileElevY +
+        (spec.sitsOnWater && isWaterTerrainId(terrainId)
           ? WATER_SURFACE_Y
           : isWaterTerrainId(terrainId)
             ? WATER_SURFACE_Y
-            : 0;
+            : 0);
 
       if (spec.showGroundShadow) {
         const shadowMesh = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
@@ -487,6 +522,73 @@ export class PropsRenderLayer {
 
       const spriteX = center.x + sinYaw * spec.forwardBias;
       const spriteZ = center.z + cosYaw * spec.forwardBias;
+
+      // Fogata animada (4 frames 4×1 con PointLight parpadeante y halo cálido en el suelo)
+      if (asset.id === 'prop-campfire') {
+        const sheetBase = this.textureCache.getTexture(CAMPFIRE_SHEET_URL);
+        const sheetTex = sheetBase.clone();
+        sheetTex.colorSpace = THREE.SRGBColorSpace;
+        sheetTex.magFilter = THREE.NearestFilter;
+        sheetTex.minFilter = THREE.NearestFilter;
+        sheetTex.generateMipmaps = false;
+        sheetTex.repeat.set(0.25, 1);
+        sheetTex.offset.set(0, 0);
+        sheetTex.needsUpdate = true;
+
+        const fireMat = new THREE.MeshBasicMaterial({
+          map: sheetTex,
+          color: 0xffffff,
+          transparent: true,
+          alphaTest: 0.4,
+          side: THREE.DoubleSide,
+        });
+        const fireMesh = new THREE.Mesh(this.uprightGeometry, fireMat);
+        fireMesh.position.set(spriteX, baseY + 0.016, spriteZ);
+        fireMesh.scale.set(spec.width, spec.height, 1);
+        fireMesh.rotation.y = this.currentCameraYaw;
+        fireMesh.userData.placedUid = placed.uid;
+        fireMesh.userData.isBillboardPick = true;
+        fireMesh.userData.isGenerousPick = true;
+        fireMesh.userData.ownedAmbientMaterial = true;
+
+        const haloMat = new THREE.MeshBasicMaterial({
+          map: this.warmHaloTexture,
+          color: 0xffa94d,
+          transparent: true,
+          opacity: 0.2,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const haloMesh = new THREE.Mesh(this.flatGeometry, haloMat);
+        haloMesh.position.set(center.x, baseY + 0.024, center.z);
+        haloMesh.scale.set(3.4, 1, 3.4);
+
+        const fireLight = new THREE.PointLight(0xff9f43, 2.2, 8.5, 1.5);
+        fireLight.position.set(center.x, baseY + 0.55, center.z);
+
+        this.ambientLightsGroup.add(haloMesh, fireLight);
+        this.objectsGroup.add(fireMesh);
+        this.facingMeshes.push(fireMesh);
+        this.renderedByUid.set(placed.uid, {
+          node: fireMesh,
+          asset,
+          isBillboard: true,
+          isFlat: false,
+          isOrientedPlane: false,
+        });
+        this.animatedCampfires.push({
+          texture: sheetTex,
+          light: fireLight,
+          haloMat,
+          haloMesh,
+          baseIntensity: 2.2,
+          phaseOffset: (placed.x * 1.7 + placed.y * 2.3) % 6.28,
+          seqIndex: 0,
+          frameTimer: 0,
+        });
+        continue;
+      }
+
       const spriteMesh = new THREE.Mesh(this.uprightGeometry, material);
       spriteMesh.position.set(spriteX, baseY + 0.014, spriteZ);
       spriteMesh.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
@@ -509,6 +611,31 @@ export class PropsRenderLayer {
         isFlat: false,
         isOrientedPlane: false,
       });
+
+      if (asset.id === 'prop-lantern-post' || asset.id === 'struct-tree-refuge-repaired') {
+        const isTree = asset.id === 'struct-tree-refuge-repaired';
+        const lightY = isTree ? baseY + 1.8 : baseY + 1.45;
+        const light = new THREE.PointLight(0xffbe66, isTree ? 1.5 : 1.7, isTree ? 9.5 : 6.8, 1.5);
+        light.position.set(center.x + (isTree ? 1.2 : 0), lightY, center.z + (isTree ? 1.2 : 0));
+
+        const haloMat = new THREE.MeshBasicMaterial({
+          map: this.warmHaloTexture,
+          color: 0xffc870,
+          transparent: true,
+          opacity: isTree ? 0.14 : 0.18,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const halo = new THREE.Mesh(this.flatGeometry, haloMat);
+        halo.position.set(center.x, baseY + 0.022, center.z);
+        halo.scale.set(isTree ? 5.2 : 2.8, 1, isTree ? 5.2 : 2.8);
+        this.ambientLightsGroup.add(halo, light);
+        this.lanternLights.push({
+          light,
+          haloMat,
+          phaseOffset: (placed.x * 1.1 + placed.y * 0.9) % 6.28,
+        });
+      }
 
       if (spec.canOcclude) {
         this.occluders.push({
@@ -559,6 +686,39 @@ export class PropsRenderLayer {
       const liftY = CARRY_BASE_LIFT_Y + bob;
       this.carriedFloatGroup.position.y = liftY;
       this.carriedTetherLine.scale.set(1, liftY / CARRY_BASE_LIFT_Y, 1);
+    }
+  }
+
+  /**
+   * Anima las fogatas (spritesheet 4 frames ~7 FPS + PointLight con parpadeo + halo cálido)
+   * y el pulso suave de faroles en cada fotograma.
+   */
+  public updateAmbientProps(elapsedSec: number, dtSec: number): void {
+    const safeDt = Math.max(0, Math.min(dtSec, 0.1));
+    for (let i = 0; i < this.animatedCampfires.length; i += 1) {
+      const cf = this.animatedCampfires[i];
+      cf.frameTimer += safeDt;
+      const jitter = Math.sin(elapsedSec * 3.1 + cf.phaseOffset) * 0.015;
+      if (cf.frameTimer >= CAMPFIRE_BASE_FRAME_SEC + jitter) {
+        cf.frameTimer = 0;
+        cf.seqIndex = (cf.seqIndex + 1) % CAMPFIRE_FRAME_SEQUENCE.length;
+        const col = CAMPFIRE_FRAME_SEQUENCE[cf.seqIndex];
+        cf.texture.offset.x = col * 0.25;
+      }
+
+      const t = elapsedSec + cf.phaseOffset;
+      const flicker = Math.sin(t * 7.3) * 0.14 + Math.sin(t * 13.1) * 0.09;
+      cf.light.intensity = Math.max(1.3, cf.baseIntensity + flicker * 1.4);
+      cf.haloMat.opacity = Math.max(0.11, 0.19 + flicker * 0.16);
+      const pulseScale = 3.4 + flicker * 0.28;
+      cf.haloMesh.scale.set(pulseScale, 1, pulseScale);
+    }
+
+    for (let i = 0; i < this.lanternLights.length; i += 1) {
+      const lan = this.lanternLights[i];
+      const wave = Math.sin((elapsedSec + lan.phaseOffset) * 3.4) * 0.08;
+      lan.light.intensity = 1.65 + wave;
+      lan.haloMat.opacity = 0.16 + wave * 0.12;
     }
   }
 
@@ -1049,7 +1209,8 @@ export class PropsRenderLayer {
     }
 
     const center = footprintCenterToWorld(tile.x, tile.y, footprint.width, footprint.height);
-    this.cursorGroup.position.set(center.x, 0, center.z);
+    const elevY = this.activeMapRef ? getElevationYAt(this.activeMapRef, tile.x, tile.y) : 0;
+    this.cursorGroup.position.set(center.x, elevY, center.z);
     this.cursorGroup.scale.set(footprint.width, 1, footprint.height);
 
     const fillHex = valid ? 0xffd88a : 0xe06856;
@@ -1077,7 +1238,8 @@ export class PropsRenderLayer {
     this.cursorFillMaterial.color.setHex(fillHex);
     this.cursorBorderMaterial.color.setHex(borderHex);
 
-    this.triCursorGroup.position.set(tile.x + 0.5, 0, tile.y + 0.5);
+    const elevY = this.activeMapRef ? getElevationYAt(this.activeMapRef, tile.x, tile.y) : 0;
+    this.triCursorGroup.position.set(tile.x + 0.5, elevY, tile.y + 0.5);
     for (const [key, node] of Object.entries(this.triCursorMeshes)) {
       node.visible = key === corner;
     }
@@ -1105,8 +1267,9 @@ export class PropsRenderLayer {
     this.ghostBaseSpan = span;
 
     // Resaltado del footprint en el suelo
+    const elevY = this.activeMapRef ? getElevationYAt(this.activeMapRef, tile.x, tile.y) : 0;
     this.triCursorGroup.visible = false;
-    this.cursorGroup.position.set(center.x, 0, center.z);
+    this.cursorGroup.position.set(center.x, elevY, center.z);
     this.cursorGroup.scale.set(span.width, 1, span.height);
     const validFill = mode === 'carry' ? 0xffd878 : 0x9ce37a;
     const validBorder = mode === 'carry' ? 0xfff3c4 : 0xd9ffbf;
@@ -1175,7 +1338,7 @@ export class PropsRenderLayer {
 
     if (this.ghostNode) {
       const isCarry = mode === 'carry';
-      this.ghostGroup.position.set(center.x, 0, center.z);
+      this.ghostGroup.position.set(center.x, elevY, center.z);
       this.ghostContentGroup.position.set(0, isCarry ? CARRY_BASE_LIFT_Y : 0.02, 0);
 
       // Sombra proyectada en el suelo y línea guía vertical estilo "garra mecánica"
@@ -1241,6 +1404,8 @@ export class PropsRenderLayer {
   public dispose(): void {
     this.clearHoverOutline();
     this.clearOccluders();
+    this.clearAmbientProps();
+    this.warmHaloTexture.dispose();
     this.renderedByUid.clear();
     this.disposeGhostNode();
     this.clearCarriedMeshes();
@@ -1341,6 +1506,55 @@ export class PropsRenderLayer {
     return group;
   }
 
+  private createWarmGroundHaloTexture(): THREE.CanvasTexture {
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(
+        size / 2,
+        size / 2,
+        2,
+        size / 2,
+        size / 2,
+        size / 2
+      );
+      grad.addColorStop(0, 'rgba(255, 224, 156, 1)');
+      grad.addColorStop(0.45, 'rgba(255, 169, 77, 0.55)');
+      grad.addColorStop(1, 'rgba(255, 159, 67, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  private clearAmbientProps(): void {
+    for (const cf of this.animatedCampfires) {
+      cf.texture.dispose();
+      cf.haloMat.dispose();
+    }
+    this.animatedCampfires.length = 0;
+
+    for (const lan of this.lanternLights) {
+      lan.haloMat.dispose();
+    }
+    this.lanternLights.length = 0;
+
+    this.objectsGroup.traverse((child) => {
+      if (child instanceof THREE.Mesh && child.userData.ownedAmbientMaterial) {
+        if (child.material instanceof THREE.Material) {
+          child.material.dispose();
+        }
+      }
+    });
+    this.ambientLightsGroup.clear();
+  }
+
   private clearOccluders(): void {
     for (let i = 0; i < this.occluders.length; i += 1) {
       this.occluders[i].fadeMaterial?.dispose();
@@ -1371,6 +1585,67 @@ export class PropsRenderLayer {
     rotation: ObjectRotation
   ): FixedIsoSpriteSpec {
     switch (asset.id) {
+      case 'struct-tree-refuge-abandoned':
+      case 'struct-tree-refuge-repaired':
+        return {
+          width: 10.6,
+          height: 13.2,
+          forwardBias: 0.72,
+          flipX: false,
+          canOcclude: true,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: span.width * 1.18,
+          shadowScaleZ: span.height * 1.05,
+        };
+      case 'prop-campfire':
+        return {
+          width: 1.48,
+          height: 1.48,
+          forwardBias: 0.1,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 1.15,
+          shadowScaleZ: 0.95,
+        };
+      case 'prop-lantern-post':
+        return {
+          width: 1.85,
+          height: 1.85,
+          forwardBias: 0.08,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.62,
+          shadowScaleZ: 0.56,
+        };
+      case 'res-stump-axe':
+        return {
+          width: 1.32,
+          height: 1.32,
+          forwardBias: 0.1,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.9,
+          shadowScaleZ: 0.78,
+        };
+      case 'res-meteor-pebbles':
+        return {
+          width: 1.18,
+          height: 1.18,
+          forwardBias: 0.08,
+          flipX: false,
+          canOcclude: false,
+          sitsOnWater: false,
+          showGroundShadow: true,
+          shadowScaleX: 0.86,
+          shadowScaleZ: 0.72,
+        };
       case 'struct-cabin-ruined':
       case 'struct-cabin-ruined-alt':
         return {

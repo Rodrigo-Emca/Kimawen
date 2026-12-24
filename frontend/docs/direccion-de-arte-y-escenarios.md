@@ -40,13 +40,13 @@
 
 ---
 
-## 3. Escenario 01 — Parcela Inicial del Jugador
+## 3. Escenario 01 — El Claro del Árbol-Refugio (`#025`)
 
-El concepto `01` sirve como **muestra visual de estilo y elementos**, pero el mapa jugable real de la parcela inicial será **considerablemente más amplio** (múltiples pantallas explorables con cámara móvil, escala sugerida inicial: **64×64 a 80×80 tiles**) para que el jugador pueda dedicar buen tiempo a **explorar, limpiar su propio terreno, plantar, recolectar y construir** antes de necesitar salir a otros escenarios.
+Escenario inicial jugable en **silueta hexagonal `80×80` tiles** con terreno orgánico (*Pixel-Quantized Terrain Splatting* sin bordes rectos en L) y relieve por niveles (`elevationCells` + rampas caminables), inspirado en `referencias/01-vision-e-ideas/Mapas/mapa-inicial-completo.jpg`:
 
-### Sub-zonas previstas dentro del terreno asignado
-1. **Núcleo de la Cabaña:** cabaña en mal estado al comenzar (reconstruible por etapas) + huerta básica inicial.
-2. **Pradera Amplia de Expansión:** zona generosa inicialmente cubierta de maleza, troncos caídos, arbustos y piedras que el jugador limpia progresivamente para instalar granjas mayores, talleres y almacenes.
-3. **Bosquecillo y Claro Silvestre:** árboles talables, plantas silvestres, hierbas, bayas y rocas para los primeros materiales sin abandonar la parcela.
-4. **Estanque y Arroyo de Pesca:** pequeño estanque con nenúfares, juncos y muelle reparable.
-5. **Acceso Comercial (Importación / Exportación):** camino de tierra hacia el valle exterior con espacio reservado para una futura **carreta de mercaderías** y/o un **muelle fluvial** de carga.
+### Sub-zonas dentro del mapa hexagonal inicial
+1. **Cráter de Caída (Noroeste · Spawn inicial):** depresión hundida (`nivel -1`) rodeada de pinos y piedras de cráter estelar, conectada mediante rampa natural al sendero sinuoso.
+2. **El Gran Árbol-Refugio (Centro):** árbol ancestral colosal (`5×4` tiles de base, `heightTiles: 11.5`, con oclusión suave a `0.4`) acompañado de **fogata animada con luz cálida**, **cofre con musgo (`12×8`)**, **huerta inicial (`4×4`)** y **tocón con hacha**.
+3. **Pradera Fértil (Oeste / Suroeste):** claro soleado con maleza, arbustos rediseñados, flores silvestres y estacas de expansión para granjas y talleres.
+4. **Riscos y Bosquecillo de Recursos (Norte / Oeste / Noreste):** mesetas rocosas elevadas (`+1 / +2`) y bosques talables enmarcando el hexágono.
+5. **Río Caudaloso, Puente Roto y Orilla Opuesta (Sureste):** río ancho infranqueable con muelle de pesca y **puente de madera roto**; detrás del río se divisan la **cabaña abandonada**, un **farol cálido** y el camino hacia el futuro Pueblo Principal.

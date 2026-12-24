@@ -1,14 +1,18 @@
 import { getAssetById } from '../../assets/library/catalog';
 import type { TileFootprint } from '../../assets/library/types';
-import { generateMapId, getTerrainAt, isInBounds } from './map-factory';
-import type {
-  BrushSize,
-  DiagonalTileOverlay,
-  MapDocument,
-  ObjectRotation,
-  PlacedObject,
-  PlaceObjectInput,
-  TileSplitCorner,
+import { isTileInsideMapShape } from './hex-bounds';
+import { generateMapId, getElevationAt, getTerrainAt, isInBounds } from './map-factory';
+import {
+  MAX_ELEVATION_LEVEL,
+  MIN_ELEVATION_LEVEL,
+  type BrushSize,
+  type DiagonalTileOverlay,
+  type MapDocument,
+  type ObjectRotation,
+  type PlacedObject,
+  type PlaceObjectInput,
+  type RampDirection,
+  type TileSplitCorner,
 } from './types';
 
 export function getOppositeCorner(corner: TileSplitCorner): TileSplitCorner {
@@ -61,7 +65,7 @@ export function paintTerrainTile(
   terrainId: string,
   nowIso?: string
 ): boolean {
-  if (!isInBounds(map, x, y) || !terrainId.trim()) return false;
+  if (!isTileInsideMapShape(map, x, y) || !terrainId.trim()) return false;
 
   const cellIndex = y * map.width + x;
   const targetPaletteIndex = ensurePaletteIndex(map, terrainId);
@@ -87,7 +91,7 @@ export function paintTerrainTriangle(
   nowIso?: string
 ): boolean {
   const cleanId = terrainId.trim();
-  if (!isInBounds(map, x, y) || !cleanId) return false;
+  if (!isTileInsideMapShape(map, x, y) || !cleanId) return false;
 
   const baseTerrain = getTerrainAt(map, x, y);
   const existing = getDiagonalTileAt(map, x, y);
@@ -182,7 +186,7 @@ export function floodFillTerrain(
   terrainId: string,
   nowIso?: string
 ): number {
-  if (!isInBounds(map, startX, startY) || !terrainId.trim()) return 0;
+  if (!isTileInsideMapShape(map, startX, startY) || !terrainId.trim()) return 0;
 
   const sourceTerrain = getTerrainAt(map, startX, startY);
   if (!sourceTerrain || sourceTerrain === terrainId) return 0;
@@ -201,13 +205,13 @@ export function floodFillTerrain(
     if (visited[idx] === 1) continue;
     visited[idx] = 1;
 
+    const cx = idx % map.width;
+    const cy = Math.floor(idx / map.width);
+    if (!isTileInsideMapShape(map, cx, cy)) continue;
     if (map.terrainCells[idx] !== sourceIndex) continue;
 
     map.terrainCells[idx] = targetIndex;
     changed += 1;
-
-    const cx = idx % map.width;
-    const cy = Math.floor(idx / map.width);
 
     if (cx > 0) queue.push(idx - 1);
     if (cx + 1 < map.width) queue.push(idx + 1);
@@ -217,6 +221,84 @@ export function floodFillTerrain(
 
   if (changed > 0) touchUpdatedAt(map, nowIso);
   return changed;
+}
+
+function ensureElevationCells(map: MapDocument): number[] {
+  const total = map.width * map.height;
+  if (!map.elevationCells || map.elevationCells.length !== total) {
+    map.elevationCells = new Array<number>(total).fill(0);
+  }
+  return map.elevationCells;
+}
+
+export function setElevationTile(
+  map: MapDocument,
+  x: number,
+  y: number,
+  level: number,
+  nowIso?: string
+): boolean {
+  if (!isTileInsideMapShape(map, x, y)) return false;
+  const clamped = Math.max(MIN_ELEVATION_LEVEL, Math.min(MAX_ELEVATION_LEVEL, Math.round(level)));
+  const cells = ensureElevationCells(map);
+  const idx = y * map.width + x;
+  if (cells[idx] === clamped) return false;
+  cells[idx] = clamped;
+  touchUpdatedAt(map, nowIso);
+  return true;
+}
+
+export function adjustElevationBrush(
+  map: MapDocument,
+  centerX: number,
+  centerY: number,
+  delta: number,
+  brushSize: BrushSize = 1,
+  nowIso?: string
+): number {
+  const radius = Math.floor(brushSize / 2);
+  let changed = 0;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const tx = centerX + dx;
+      const ty = centerY + dy;
+      if (!isTileInsideMapShape(map, tx, ty)) continue;
+      const current = getElevationAt(map, tx, ty);
+      if (setElevationTile(map, tx, ty, current + delta, nowIso)) {
+        changed += 1;
+      }
+    }
+  }
+  return changed;
+}
+
+export function setRampTile(
+  map: MapDocument,
+  x: number,
+  y: number,
+  upDir: RampDirection,
+  nowIso?: string
+): boolean {
+  if (!isTileInsideMapShape(map, x, y)) return false;
+  if (!map.ramps) map.ramps = [];
+  const existing = map.ramps.find((r) => r.x === x && r.y === y);
+  if (existing) {
+    if (existing.upDir === upDir) return false;
+    existing.upDir = upDir;
+  } else {
+    map.ramps.push({ x, y, upDir });
+  }
+  touchUpdatedAt(map, nowIso);
+  return true;
+}
+
+export function clearRampTile(map: MapDocument, x: number, y: number, nowIso?: string): boolean {
+  if (!map.ramps || map.ramps.length === 0) return false;
+  const idx = map.ramps.findIndex((r) => r.x === x && r.y === y);
+  if (idx === -1) return false;
+  map.ramps.splice(idx, 1);
+  touchUpdatedAt(map, nowIso);
+  return true;
 }
 
 export function getRotatedFootprint(
@@ -355,6 +437,16 @@ export function canPlaceObject(
     !isInBounds(map, x + span.width - 1, y + span.height - 1)
   ) {
     return false;
+  }
+
+  if (map.shape === 'hex') {
+    for (let dy = 0; dy < span.height; dy += 1) {
+      for (let dx = 0; dx < span.width; dx += 1) {
+        if (!isTileInsideMapShape(map, x + dx, y + dy)) {
+          return false;
+        }
+      }
+    }
   }
 
   for (const existing of map.objects) {

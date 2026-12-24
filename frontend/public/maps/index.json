@@ -1,15 +1,15 @@
 {
   "formatVersion": "kimawen-maps-index-v1",
-  "updatedAt": "2026-12-17T21:11:59.910Z",
+  "updatedAt": "2026-12-24T23:16:47.259Z",
   "maps": [
     {
-      "id": "map-mxb701a0-75leec",
-      "name": "Parcela Inicial del Valle",
+      "id": "kimawen-parcela-inicial",
+      "name": "El Claro del Árbol-Refugio",
       "width": 80,
       "height": 80,
-      "objectCount": 587,
-      "createdAt": "2026-12-06T01:58:34.104Z",
-      "updatedAt": "2026-12-17T21:11:59.900Z",
+      "objectCount": 416,
+      "createdAt": "2026-12-24T23:16:47.226Z",
+      "updatedAt": "2026-12-24T23:16:47.259Z",
       "filename": "parcela-inicial-del-valle.json"
     }
   ]

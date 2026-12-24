@@ -7,6 +7,7 @@ import {
   MAX_MAP_SIZE,
   MIN_MAP_SIZE,
   type MapDocument,
+  type MapShape,
 } from '../../core/map-editor';
 
 export interface NewMapModalOptions {
@@ -23,6 +24,7 @@ export class NewMapModal {
   private readonly onCreateMap: (map: MapDocument) => void;
 
   private selectedTerrainId: string;
+  private selectedShape: MapShape = 'hex';
   private isOpen = false;
 
   constructor(options: NewMapModalOptions) {
@@ -118,6 +120,26 @@ export class NewMapModal {
             </div>
 
             <div class="dev-field">
+              <span>Forma del escenario</span>
+              <div class="dev-preset-row">
+                <button
+                  type="button"
+                  class="dev-preset-btn ${this.selectedShape === 'hex' ? 'is-active' : ''}"
+                  data-map-shape="hex"
+                >
+                  ⬡ Hexagonal (Recomendado)
+                </button>
+                <button
+                  type="button"
+                  class="dev-preset-btn ${this.selectedShape === 'rect' ? 'is-active' : ''}"
+                  data-map-shape="rect"
+                >
+                  ▢ Rectangular
+                </button>
+              </div>
+            </div>
+
+            <div class="dev-field">
               <span>Terreno base</span>
               <div class="dev-terrain-grid">${terrainsHtml}</div>
             </div>
@@ -164,6 +186,16 @@ export class NewMapModal {
       });
     });
 
+    const shapeButtons = form.querySelectorAll<HTMLButtonElement>('[data-map-shape]');
+    shapeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.mapShape;
+        if (val !== 'hex' && val !== 'rect') return;
+        this.selectedShape = val;
+        shapeButtons.forEach((item) => item.classList.toggle('is-active', item === btn));
+      });
+    });
+
     const terrainButtons = form.querySelectorAll<HTMLButtonElement>('[data-base-terrain]');
     terrainButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -193,6 +225,7 @@ export class NewMapModal {
           name,
           width,
           height,
+          shape: this.selectedShape,
           baseTerrainId: this.selectedTerrainId,
         });
         this.close();

@@ -1,8 +1,11 @@
 export {
   DEFAULT_MAP_SIZE,
+  ELEVATION_STEP_Y,
   MAP_FORMAT_VERSION,
   MAP_SIZE_PRESETS,
+  MAX_ELEVATION_LEVEL,
   MAX_MAP_SIZE,
+  MIN_ELEVATION_LEVEL,
   MIN_MAP_SIZE,
 } from './types';
 export type {
@@ -10,23 +13,39 @@ export type {
   CreateMapOptions,
   DiagonalTileOverlay,
   MapDocument,
+  MapShape,
   ObjectRotation,
   PlacedObject,
   PlaceObjectInput,
+  RampDirection,
+  RampTile,
   TileCoord,
   TileSplitCorner,
 } from './types';
 export {
+  clampPointToMapShape,
+  computeHexBoundsMetrics,
+  getHexPolygonVerticesXZ,
+  isPointInsideHexBounds,
+  isTileInsideMapShape,
+} from './hex-bounds';
+export type { HexBoundsMetrics, PointXZ } from './hex-bounds';
+export {
   cloneMapDocument,
   createMapDocument,
   generateMapId,
+  getElevationAt,
+  getElevationYAt,
+  getRampAt,
   getTerrainAt,
   isInBounds,
   isValidMapDimension,
 } from './map-factory';
 export {
+  adjustElevationBrush,
   canPlaceObject,
   clearDiagonalTileAt,
+  clearRampTile,
   findConnectedObjectsOfSameType,
   findObjectAt,
   findObjectsAt,
@@ -41,6 +60,8 @@ export {
   placeObject,
   removeObjectAt,
   removeObjectByUid,
+  setElevationTile,
+  setRampTile,
 } from './map-operations';
 export { HistoryStack } from './history-stack';
 export { parseMapDocument, serializeMapDocument } from './map-serializer';

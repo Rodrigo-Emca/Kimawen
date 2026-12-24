@@ -1,5 +1,6 @@
 export {
   buildWorldCollisionMap,
+  canStepBetweenTiles,
   getSurfaceElevationAt,
   isTileWalkable,
   resolveCircleMovement,

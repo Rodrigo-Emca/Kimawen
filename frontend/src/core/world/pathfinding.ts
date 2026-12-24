@@ -1,13 +1,15 @@
 import { getAssetById } from '../../assets/library/catalog';
 import {
   findObjectsAt,
+  getElevationAt,
   getRotatedFootprint,
   getTerrainAt,
   isInBounds,
+  isTileInsideMapShape,
   type MapDocument,
   type PlacedObject,
 } from '../map-editor';
-import { isTileWalkable, type WorldCollisionMap } from './collision';
+import { canStepBetweenTiles, isTileWalkable, type WorldCollisionMap } from './collision';
 
 export interface Waypoint {
   x: number;
@@ -114,8 +116,8 @@ function octileHeuristic(ax: number, ay: number, bx: number, by: number): number
  * (ej. "Río", "Estanque", "Cerca", "Cabaña", "Árbol", "Roca").
  */
 export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number): string {
-  if (!isInBounds(map, tx, ty)) {
-    return 'Límite del mapa';
+  if (!isInBounds(map, tx, ty) || !isTileInsideMapShape(map, tx, ty)) {
+    return 'Límite del valle';
   }
 
   const objects = findObjectsAt(map, tx, ty);
@@ -123,7 +125,9 @@ export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number)
     const asset = getAssetById(objects[i].assetId);
     if (!asset || asset.walkable) continue;
     if (asset.category === 'arboles') return 'Árbol';
+    if (asset.id.startsWith('struct-tree-refuge')) return 'Árbol-Refugio';
     if (asset.id.startsWith('struct-cabin')) return 'Cabaña';
+    if (asset.id.startsWith('bridge-wood-broken')) return 'Puente roto';
     if (asset.id.startsWith('struct-fence')) return 'Cerca';
     if (asset.id.startsWith('res-rock')) return 'Roca';
     if (asset.id.startsWith('res-log')) return 'Tronco';
@@ -142,6 +146,10 @@ export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number)
   if (diag) {
     if (diag.terrainId === 'terrain-water-river') return 'Río';
     if (diag.terrainId === 'terrain-water-pond') return 'Estanque';
+  }
+
+  if (getElevationAt(map, tx, ty) !== 0) {
+    return 'Risco';
   }
 
   return 'Obstáculo';
@@ -166,12 +174,17 @@ function hasWalkableLineOfSight(
   const steps = Math.max(2, Math.ceil(dist * 3.5));
   const clearance = 0.24;
 
+  let prevTx = Math.floor(ax);
+  let prevTy = Math.floor(az);
+
   for (let i = 1; i < steps; i += 1) {
     const t = i / steps;
     const px = ax + (bx - ax) * t;
     const pz = az + (bz - az) * t;
+    const curTx = Math.floor(px);
+    const curTy = Math.floor(pz);
     if (
-      !isTileWalkable(collision, Math.floor(px), Math.floor(pz)) ||
+      !isTileWalkable(collision, curTx, curTy) ||
       !isTileWalkable(collision, Math.floor(px + clearance), Math.floor(pz)) ||
       !isTileWalkable(collision, Math.floor(px - clearance), Math.floor(pz)) ||
       !isTileWalkable(collision, Math.floor(px), Math.floor(pz + clearance)) ||
@@ -179,6 +192,11 @@ function hasWalkableLineOfSight(
     ) {
       return false;
     }
+    if ((curTx !== prevTx || curTy !== prevTy) && !canStepBetweenTiles(collision, prevTx, prevTy, curTx, curTy)) {
+      return false;
+    }
+    prevTx = curTx;
+    prevTy = curTy;
   }
   return true;
 }
@@ -319,7 +337,7 @@ export function findWorldPath(
       const nIdx = ny * width + nx;
       if (closed[nIdx]) continue;
 
-      if (!isTileWalkable(collision, nx, ny)) {
+      if (!isTileWalkable(collision, nx, ny) || !canStepBetweenTiles(collision, cx, cy, nx, ny)) {
         // Solo evaluamos vecinos cardinales bloqueados para diagnosticar la barrera real
         if (dx === 0 || dy === 0) {
           const distToGoal = Math.hypot(nx - goalTx, ny - goalTy);
@@ -331,9 +349,16 @@ export function findWorldPath(
         continue;
       }
 
-      // Evita cortar esquinas en movimientos diagonales
+      // Evita cortar esquinas en movimientos diagonales o trepar riscos por la esquina
       if (dx !== 0 && dy !== 0) {
-        if (!isTileWalkable(collision, cx + dx, cy) || !isTileWalkable(collision, cx, cy + dy)) {
+        if (
+          !isTileWalkable(collision, cx + dx, cy) ||
+          !isTileWalkable(collision, cx, cy + dy) ||
+          !canStepBetweenTiles(collision, cx, cy, cx + dx, cy) ||
+          !canStepBetweenTiles(collision, cx, cy, cx, cy + dy) ||
+          !canStepBetweenTiles(collision, cx + dx, cy, nx, ny) ||
+          !canStepBetweenTiles(collision, cx, cy + dy, nx, ny)
+        ) {
           continue;
         }
       }

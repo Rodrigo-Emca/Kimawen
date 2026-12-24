@@ -293,6 +293,7 @@ export class WorldViewport {
       domElement: this.renderer.domElement,
       mapWidth: this.map.width,
       mapHeight: this.map.height,
+      mapShape: this.map.shape,
       settings: options.cameraSettings,
       onCameraChange: options.onCameraChange,
     });
@@ -327,7 +328,7 @@ export class WorldViewport {
     this.playerState = createInitialPlayerState(map, this.collisionMap);
     this.jumpState = createInitialJumpState();
     this.idleEmoteState = createInitialIdleEmoteState();
-    this.followCamera.setMapBounds(map.width, map.height);
+    this.followCamera.setMapBounds(map.width, map.height, map.shape);
     this.rebuildSceneForCurrentMap();
   }
 
@@ -1314,6 +1315,7 @@ export class WorldViewport {
       }
 
       this.followCamera.update(dtSec);
+      this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
       this.propsLayer.updatePlayerOcclusion(
         this.playerState.x,
         this.playerState.y,

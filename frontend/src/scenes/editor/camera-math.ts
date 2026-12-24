@@ -1,4 +1,9 @@
-import type { TileCoord, TileSplitCorner } from '../../core/map-editor';
+import {
+  clampPointToMapShape,
+  type MapShape,
+  type TileCoord,
+  type TileSplitCorner,
+} from '../../core/map-editor';
 
 export interface TileCornerHit extends TileCoord {
   corner: TileSplitCorner;
@@ -79,12 +84,10 @@ export function clampTargetToMap(
   targetX: number,
   targetZ: number,
   mapWidth: number,
-  mapHeight: number
+  mapHeight: number,
+  shape: MapShape = 'rect'
 ): { x: number; z: number } {
-  return {
-    x: clamp(targetX, 0, mapWidth),
-    z: clamp(targetZ, 0, mapHeight),
-  };
+  return clampPointToMapShape(targetX, targetZ, mapWidth, mapHeight, shape);
 }
 
 export function clampZoomHalfHeight(halfHeight: number): number {

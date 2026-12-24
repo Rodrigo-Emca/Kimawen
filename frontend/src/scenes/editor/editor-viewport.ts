@@ -352,6 +352,7 @@ export class MapEditorViewport {
       this.syncSunShadowFocus();
     }
     this.propsLayer.updateCameraYaw(this.cameraController.getYawRad(), timestamp / 1000);
+    this.propsLayer.updateAmbientProps(timestamp / 1000, dt);
     this.renderer.render(this.scene, this.cameraController.camera);
 
     this.rafId = requestAnimationFrame(this.tick);

@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_CATALOG, getAssetById } from '../src/assets/library';
 import {
+  createMapDocument,
   createStarterValleyMap,
+  ELEVATION_STEP_Y,
+  getElevationAt,
+  getHexPolygonVerticesXZ,
+  isTileInsideMapShape,
   parseMapDocument,
   serializeMapDocument,
+  setElevationTile,
+  setRampTile,
 } from '../src/core/map-editor';
 import { CameraSettingsStore } from '../src/core/services/camera-settings';
-import { buildWorldCollisionMap, isTileWalkable } from '../src/core/world';
+import {
+  buildWorldCollisionMap,
+  canStepBetweenTiles,
+  findSafeSpawnPoint,
+  findWorldPath,
+  getSurfaceElevationAt,
+  isTileWalkable,
+} from '../src/core/world';
 import { hasStructureModel } from '../src/scenes/editor/structure-models';
 import { isWaterTerrainId } from '../src/scenes/editor/terrain-mesh';
 import {
@@ -95,51 +109,125 @@ describe('Cámara HD-2D isométrica diagonal fija (#024)', () => {
   });
 });
 
-describe('Mapa inicial de demostración 80×80 (Parcela Inicial del Valle)', () => {
-  it('genera un mapa 80×80 válido con cabaña, muelles, puente, huerta, diagonales y bosque serializable', () => {
+describe('Mapa inicial hexagonal 80×80 (El Claro del Árbol-Refugio · #025)', () => {
+  it('genera un mapa hexagonal 80×80 con cráter de spawn, Árbol-Refugio, fogata, riscos, rampas, río y puente roto', () => {
     const map = createStarterValleyMap();
 
+    expect(map.shape).toBe('hex');
     expect(map.width).toBe(80);
     expect(map.height).toBe(80);
     expect(map.terrainCells.length).toBe(6400);
+    expect(map.elevationCells?.length).toBe(6400);
     expect(map.objects.length).toBeGreaterThan(80);
     expect((map.diagonalTiles ?? []).length).toBeGreaterThan(20);
-    expect(map.objects.some((o) => o.rotation === 45)).toBe(true);
+    expect((map.ramps ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(map.spawnPoint).toBeDefined();
+
+    // Los 6 vértices del hexágono quedan estrictamente dentro de [0..80]
+    const verts = getHexPolygonVerticesXZ(80, 80);
+    expect(verts).toHaveLength(6);
+    for (const v of verts) {
+      expect(v.x).toBeGreaterThan(0);
+      expect(v.x).toBeLessThan(80);
+      expect(v.z).toBeGreaterThan(0);
+      expect(v.z).toBeLessThan(80);
+    }
+    expect(isTileInsideMapShape(map, 0, 0)).toBe(false);
+    expect(isTileInsideMapShape(map, 40, 40)).toBe(true);
 
     const placedIds = new Set(map.objects.map((o) => o.assetId));
+    expect(placedIds.has('struct-tree-refuge-abandoned')).toBe(true);
+    expect(placedIds.has('prop-campfire')).toBe(true);
+    expect(placedIds.has('struct-chest-wood-mossy')).toBe(true);
+    expect(placedIds.has('bridge-wood-broken')).toBe(true);
     expect(placedIds.has('struct-cabin-ruined')).toBe(true);
-    expect(placedIds.has('dock-fishing')).toBe(true);
-    expect(placedIds.has('dock-trade')).toBe(true);
-    expect(placedIds.has('bridge-wood')).toBe(true);
+    expect(placedIds.has('prop-lantern-post')).toBe(true);
     expect(placedIds.has('farm-sprouts')).toBe(true);
+    expect(placedIds.has('dock-fishing')).toBe(true);
+
+    // El spawn ocurre dentro del cráter hundido (nivel -1) y conecta vía rampa con la fogata
+    const collision = buildWorldCollisionMap(map);
+    const spawn = findSafeSpawnPoint(map, collision);
+    expect(getElevationAt(map, Math.floor(spawn.x), Math.floor(spawn.z))).toBe(-1);
+
+    const fire = map.objects.find((o) => o.assetId === 'prop-campfire')!;
+    const pathToFire = findWorldPath(map, collision, spawn.x, spawn.z, fire.x + 1.5, fire.y + 0.5);
+    expect(pathToFire.ok).toBe(true);
+
+    // El río ancho + puente roto bloquean el cruce hacia la cabaña de la orilla opuesta
+    const farCabin = map.objects.find((o) => o.assetId === 'struct-cabin-ruined')!;
+    const pathAcrossRiver = findWorldPath(
+      map,
+      collision,
+      spawn.x,
+      spawn.z,
+      farCabin.x - 1.5,
+      farCabin.y + 1.5
+    );
+    expect(pathAcrossRiver.ok).toBe(false);
 
     const roundTrip = parseMapDocument(serializeMapDocument(map));
     expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) {
+      expect(roundTrip.map.shape).toBe('hex');
+      expect(roundTrip.map.spawnPoint).toEqual(map.spawnPoint);
+      expect(roundTrip.map.ramps?.length).toBe(map.ramps?.length);
+    }
   });
 
-  it('conserva estructuras multicapa transitables sobre agua y pasa el resto a sprites 2D con colisión intacta', () => {
+  it('bloquea pasos directos por riscos y permite subir suavemente por rampas', () => {
+    const map = createMapDocument({
+      name: 'Test Relieve',
+      width: 24,
+      height: 24,
+      shape: 'rect',
+      baseTerrainId: 'terrain-grass-warm',
+    });
+    // Meseta +1 en x >= 12
+    for (let y = 6; y <= 14; y += 1) {
+      for (let x = 12; x <= 18; x += 1) {
+        setElevationTile(map, x, y, 1);
+      }
+    }
+    // Rampa en (11, 10) subiendo hacia el este ('e')
+    setRampTile(map, 11, 10, 'e');
+
+    const collision = buildWorldCollisionMap(map);
+    // Risco puro en y = 8 bloquea cruce directo 11 -> 12
+    expect(canStepBetweenTiles(collision, 11, 8, 12, 8)).toBe(false);
+    // Rampa en y = 10 permite subir 11 -> 12 y bajar 12 -> 11
+    expect(canStepBetweenTiles(collision, 11, 10, 12, 10)).toBe(true);
+    expect(canStepBetweenTiles(collision, 12, 10, 11, 10)).toBe(true);
+    // Interpolación continua de altura sobre la rampa
+    expect(getSurfaceElevationAt(collision, 11.5, 10.5)).toBeCloseTo(ELEVATION_STEP_Y * 0.5, 4);
+    // A* rodea el risco usando la rampa para llegar arriba
+    const pathUp = findWorldPath(map, collision, 9.5, 8.5, 14.5, 8.5);
+    expect(pathUp.ok).toBe(true);
+  });
+
+  it('conserva estructuras multicapa sobre agua y pasa el resto a sprites 2D con colisión intacta', () => {
     const structures = ASSET_CATALOG.filter((asset) => asset.renderStyle === 'structure');
     const structureIds = structures.map((s) => s.id).sort();
-    expect(structureIds).toEqual(['bridge-wood', 'dock-fishing', 'dock-trade']);
+    expect(structureIds).toEqual(['bridge-wood', 'bridge-wood-broken', 'dock-fishing', 'dock-trade']);
 
     for (const asset of structures) {
       expect(hasStructureModel(asset.id)).toBe(true);
-      expect(asset.walkable).toBe(true);
     }
 
-    // Cabaña y arbustos ahora renderizan como sprites 2D pixel art en ángulo fijo
+    expect(getAssetById('struct-tree-refuge-abandoned')?.renderStyle).toBe('billboard');
+    expect(getAssetById('prop-campfire')?.renderStyle).toBe('billboard');
     expect(getAssetById('struct-cabin-ruined')?.renderStyle).toBe('billboard');
     expect(getAssetById('plant-bush-lush')?.renderStyle).toBe('billboard');
 
-    // La cabaña 4×3 conserva colisión completa de footprint (no se reduce a tronco como los árboles)
+    // El Árbol-Refugio 5×4 conserva colisión completa de footprint
     const map = createStarterValleyMap();
     const collision = buildWorldCollisionMap(map);
-    const cabin = map.objects.find((o) => o.assetId === 'struct-cabin-ruined');
-    expect(cabin).toBeDefined();
-    if (cabin) {
-      for (let dy = 0; dy < cabin.footprint.height; dy += 1) {
-        for (let dx = 0; dx < cabin.footprint.width; dx += 1) {
-          expect(isTileWalkable(collision, cabin.x + dx, cabin.y + dy)).toBe(false);
+    const tree = map.objects.find((o) => o.assetId === 'struct-tree-refuge-abandoned');
+    expect(tree).toBeDefined();
+    if (tree) {
+      for (let dy = 0; dy < tree.footprint.height; dy += 1) {
+        for (let dx = 0; dx < tree.footprint.width; dx += 1) {
+          expect(isTileWalkable(collision, tree.x + dx, tree.y + dy)).toBe(false);
         }
       }
     }
