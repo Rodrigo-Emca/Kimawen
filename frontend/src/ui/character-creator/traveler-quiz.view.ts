@@ -8,6 +8,7 @@ import {
   type QuizEvaluationResult,
   type QuizSpeciesRecommendation,
 } from '../../core/characters';
+import { getAudioEngine } from '../../platform/audio';
 import { runScreenTransition } from '../common/screen-transition';
 import { CharacterSpritePreview, type PreviewDirection } from './sprite-preview';
 
@@ -346,6 +347,7 @@ export class TravelerQuizView {
     optionId: string,
     clickedBtn: HTMLButtonElement
   ): void {
+    getAudioEngine().playSfx('sfx_ui_click');
     this.answers[questionId] = optionId;
 
     // Resaltado instantáneo de la respuesta elegida antes de transicionar
@@ -622,6 +624,9 @@ export class TravelerQuizView {
     const wasAlreadyFlipped = this.revealedIds.has(speciesId);
     if (!wasAlreadyFlipped) {
       this.revealedIds.add(speciesId);
+      getAudioEngine().playSfx('sfx_carta_voltear');
+    } else {
+      getAudioEngine().playSfx('sfx_ui_click');
     }
     this.inspectedSpeciesId = speciesId;
 

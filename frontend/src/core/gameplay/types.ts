@@ -1,3 +1,4 @@
+import type { SfxId } from '../audio';
 import type { CharacterStatKey } from '../characters/types';
 
 export type GameplayToolKind = 'axe' | 'pickaxe' | 'watering-can' | 'hoe';
@@ -86,6 +87,29 @@ export interface ObjectRegrowthConfig {
   readonly adultAfterSproutSec: number;
 }
 
+export type ObjectSoundSlotValue = SfxId | 'none';
+
+export type ObjectAudioActionKey =
+  | 'onHitSfx'
+  | 'onDestroySfx'
+  | 'onOpenSfx'
+  | 'onCloseSfx'
+  | 'onPlantSfx'
+  | 'onWaterSfx'
+  | 'onHarvestSfx'
+  | 'onInspectSfx';
+
+export interface ObjectAudioConfig {
+  readonly onHitSfx?: ObjectSoundSlotValue;
+  readonly onDestroySfx?: ObjectSoundSlotValue;
+  readonly onOpenSfx?: ObjectSoundSlotValue;
+  readonly onCloseSfx?: ObjectSoundSlotValue;
+  readonly onPlantSfx?: ObjectSoundSlotValue;
+  readonly onWaterSfx?: ObjectSoundSlotValue;
+  readonly onHarvestSfx?: ObjectSoundSlotValue;
+  readonly onInspectSfx?: ObjectSoundSlotValue;
+}
+
 export interface ObjectInteractivityConfig {
   readonly assetId: string;
   readonly mode: ObjectInteractivityMode;
@@ -105,6 +129,8 @@ export interface ObjectInteractivityConfig {
   readonly regrowth?: ObjectRegrowthConfig;
   readonly farmPlot?: FarmPlotConfig;
   readonly storage?: StorageContainerConfig;
+  /** Sonidos SFX personalizados por acción de este objeto (opcional; vacío usa valores automáticos). */
+  readonly sounds?: ObjectAudioConfig;
   readonly inspectText?: string;
 }
 

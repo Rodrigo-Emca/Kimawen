@@ -1,3 +1,4 @@
+import { resolveHarvestHitSfxId } from '../../core/audio';
 import {
   addItemToBag,
   consumeItemFromBag,
@@ -27,6 +28,7 @@ import {
   recoverOrphanRegrowingStumps,
   resolveChestStorageId,
   resolveHarvestTool,
+  resolveObjectActionSfx,
   restoreChestsFromSave,
   restoreFarmPlotsFromSave,
   restoreRegrowingObjectsFromSave,
@@ -54,7 +56,7 @@ import {
   type SaveEnvelope,
   type SavedHomesteadPlacedObject,
 } from '../../core/save';
-import { AudioSettingsStore } from '../../core/services/audio-settings';
+import { getAudioSettingsStore, type AudioSettingsStore } from '../../core/services/audio-settings';
 import { CameraSettingsStore } from '../../core/services/camera-settings';
 import { PLAYER_WORLD_DISCOVERY_STORAGE_KEY } from '../../core/services/title-menu-state';
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
@@ -68,6 +70,7 @@ import {
   type RadialMenuActionInput,
   type WorldMapLoadResult,
 } from '../../core/world';
+import { getAudioEngine } from '../../platform/audio';
 import { TouchJoystickController } from '../../platform/touch-joystick';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
 import { AuthRequiredToSaveModal } from './auth-required-save-modal';
@@ -150,6 +153,7 @@ export class WorldView {
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
   private chestStorages = new Map<string, ChestStorageState>();
   private activeChestId: string | null = null;
+  private activeChestAssetId: string | null = null;
   private readonly objectHealthMap = new Map<string, ObjectRuntimeHealth>();
   private farmPlots = new Map<string, FarmPlotRuntimeState>();
   private regrowingNodes = new Map<string, RegrowingObjectRuntimeState>();
@@ -249,7 +253,7 @@ export class WorldView {
       this.farmPlots = restoreFarmPlotsFromSave(savedHomestead.crops, nowMs);
     }
     this.cameraSettingsStore = new CameraSettingsStore();
-    this.audioSettingsStore = new AudioSettingsStore();
+    this.audioSettingsStore = getAudioSettingsStore();
     this.worldUiSettingsStore = new WorldUiSettingsStore();
 
     this.root.innerHTML = this.renderShell(options.initialLoad);
@@ -297,7 +301,14 @@ export class WorldView {
       onDepositAllResources: () => this.handleDepositAllResourcesToActiveChest(),
       onSortChest: () => this.handleSortActiveChest(),
       onClose: () => {
+        const closingAssetId = this.activeChestAssetId;
         this.activeChestId = null;
+        this.activeChestAssetId = null;
+        const closeCfg = closingAssetId
+          ? getObjectInteractivityConfig(closingAssetId)
+          : null;
+        const closeSfx = resolveObjectActionSfx(closeCfg, 'onCloseSfx', 'sfx_cofre_cerrar');
+        if (closeSfx) getAudioEngine().playSfx(closeSfx);
         if (
           !this.disposed &&
           !this.gameMenu.isOpen() &&
@@ -355,15 +366,11 @@ export class WorldView {
       },
       getAudioSettings: () => this.audioSettingsStore.getSettings(),
       onUpdateAudio: (patch) => {
-        if (patch.musicVolume !== undefined) {
-          this.audioSettingsStore.setMusicVolume(patch.musicVolume);
-        }
-        if (patch.sfxVolume !== undefined) {
-          this.audioSettingsStore.setSfxVolume(patch.sfxVolume);
-        }
+        this.audioSettingsStore.update(patch);
       },
       onResetAudio: () => {
         this.audioSettingsStore.resetDefaults();
+        getAudioEngine().playSfx('sfx_ui_click');
         this.showToast('Audio restaurado a los valores iniciales');
       },
       onSwitchMap: (filename) => {
@@ -390,9 +397,13 @@ export class WorldView {
           this.connectionHealthModal.close();
           this.joystickController.reset();
           this.viewport.setPaused(true);
+          getAudioEngine().setBgm('bgm_libro_viajero', 0.65);
           void this.triggerEventAutoSave();
         } else {
           this.viewport.setPaused(false);
+          if (!this.disposed && !this.isExiting) {
+            getAudioEngine().setBgm('bgm_valle_dia', 0.75);
+          }
           this.stepLiveWorldEntities();
         }
       },
@@ -1041,6 +1052,7 @@ export class WorldView {
         this.profileDrawer.open({ tab: 'equipment' });
         break;
       case 'open-bag':
+        getAudioEngine().playSfx('sfx_mochila_abrir');
         this.profileDrawer.open({ tab: 'equipment', openBag: true });
         break;
       case 'open-activities':
@@ -1190,6 +1202,9 @@ export class WorldView {
     }
 
     if (action.kind === 'inspect') {
+      const inspectCfg = getObjectInteractivityConfig(menu.object.assetId);
+      const inspectSfx = resolveObjectActionSfx(inspectCfg, 'onInspectSfx', null);
+      if (inspectSfx) getAudioEngine().playSfx(inspectSfx);
       this.showToast(action.placeholderMessage ?? `Observas «${menu.title}».`);
       return;
     }
@@ -1216,12 +1231,16 @@ export class WorldView {
       );
     }
     this.activeChestId = storageId;
+    this.activeChestAssetId = assetId;
     this.hideInteractionMenu();
     this.profileDrawer.close();
     if (this.gameMenu.isOpen()) {
       this.gameMenu.close();
     }
     this.viewport.setPaused(true);
+    const openCfg = getObjectInteractivityConfig(assetId);
+    const openSfx = resolveObjectActionSfx(openCfg, 'onOpenSfx', 'sfx_cofre_abrir');
+    if (openSfx) getAudioEngine().playSfx(openSfx);
     this.chestModal.open();
   }
 
@@ -1238,6 +1257,7 @@ export class WorldView {
     if (res.movedQty > 0) {
       this.chestStorages.set(this.activeChestId, res.chest);
       this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
       this.chestModal.setNotice(
         res.message ??
           (res.item
@@ -1246,6 +1266,7 @@ export class WorldView {
       );
       void this.triggerEventAutoSave();
     } else if (res.message) {
+      getAudioEngine().playSfx('sfx_item_error');
       this.chestModal.setNotice(res.message);
     }
   }
@@ -1269,6 +1290,7 @@ export class WorldView {
     if (res.movedQty > 0) {
       this.chestStorages.set(this.activeChestId, res.chest);
       this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
       this.chestModal.setNotice(
         res.message ??
           (res.item
@@ -1278,6 +1300,7 @@ export class WorldView {
       void this.triggerEventAutoSave();
       return res.targetPocket ?? null;
     } else if (res.message) {
+      getAudioEngine().playSfx('sfx_item_error');
       this.chestModal.setNotice(res.message);
     }
     return null;
@@ -1285,8 +1308,12 @@ export class WorldView {
 
   private handleMoveBagItemInPocket(bagIndex: number, targetX: number, targetY: number): void {
     const res = moveBagItemInPocket(this.equipmentState, bagIndex, targetX, targetY);
-    if (!res.moved) return;
+    if (!res.moved) {
+      getAudioEngine().playSfx('sfx_item_error');
+      return;
+    }
     this.commitEquipmentState(res.state);
+    getAudioEngine().playSfx('sfx_item_soltar');
     if (res.merged) {
       this.chestModal.setNotice('Grupos combinados dentro de la mochila.');
     }
@@ -1298,8 +1325,12 @@ export class WorldView {
     const chest = this.chestStorages.get(this.activeChestId);
     if (!chest) return;
     const res = moveChestItemInGrid(chest, chestIndex, targetX, targetY);
-    if (!res.moved) return;
+    if (!res.moved) {
+      getAudioEngine().playSfx('sfx_item_error');
+      return;
+    }
     this.chestStorages.set(this.activeChestId, res.chest);
+    getAudioEngine().playSfx('sfx_item_soltar');
     this.chestModal.refresh();
     if (res.merged) {
       this.chestModal.setNotice('Grupos combinados dentro del cofre.');
@@ -1316,11 +1347,13 @@ export class WorldView {
     if (res.movedTotal > 0) {
       this.chestStorages.set(this.activeChestId, res.chest);
       this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
       this.chestModal.setNotice(
         res.message ?? `Guardaste ${res.movedTotal} unidades de recursos en el cofre.`
       );
       void this.triggerEventAutoSave();
     } else {
+      getAudioEngine().playSfx('sfx_item_error');
       this.chestModal.setNotice(
         res.message ?? 'No hay recursos ni cosechas pendientes para guardar en el cofre.'
       );
@@ -1334,6 +1367,7 @@ export class WorldView {
 
     const sorted = sortAndCompactChest(chest);
     this.chestStorages.set(this.activeChestId, sorted);
+    getAudioEngine().playSfx('sfx_item_soltar');
     this.chestModal.setNotice('Cofre ordenado y stacks compactados.');
     this.chestModal.refresh();
     void this.triggerEventAutoSave();
@@ -1407,6 +1441,12 @@ export class WorldView {
 
     const outcome = applyHarvestHit(this.objectHealthMap, uid, config, resolved.attackDamage);
     this.viewport.triggerObjectHitFeedback(uid, center.x, center.z);
+    const hitSfx = resolveObjectActionSfx(
+      config,
+      'onHitSfx',
+      resolveHarvestHitSfxId(object.assetId, config.requiredToolKind)
+    );
+    if (hitSfx) getAudioEngine().playSfx(hitSfx);
 
     if (!outcome.destroyed) {
       const intervalMs = Math.max(180, Math.round(1000 / Math.max(0.1, resolved.hitsPerSecond)));
@@ -1419,6 +1459,8 @@ export class WorldView {
     }
 
     // Objeto talado / recolectado completamente
+    const destroySfx = resolveObjectActionSfx(config, 'onDestroySfx', 'sfx_tala_caida');
+    if (destroySfx) getAudioEngine().playSfx(destroySfx);
     this.stopActiveHarvestLoop();
     this.removedObjectIds.add(uid);
     this.placedReplacementObjects = this.placedReplacementObjects.filter((o) => o.id !== uid);
@@ -1503,6 +1545,12 @@ export class WorldView {
     this.farmPlots.set(plotKey, createPlantedFarmPlot(object.x, object.y, seedItemId, nowMs));
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
+    const plantSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onPlantSfx',
+      'sfx_sembrar'
+    );
+    if (plantSfx) getAudioEngine().playSfx(plantSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     this.spawnFloatingFeedback(center.x, 0.85, center.z, `🌱 ${seedDef.name}`, 'farm');
@@ -1520,6 +1568,12 @@ export class WorldView {
     this.farmPlots.set(plotKey, watered);
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
+    const waterSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onWaterSfx',
+      'sfx_regar'
+    );
+    if (waterSfx) getAudioEngine().playSfx(waterSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     this.viewport.triggerObjectHitFeedback(object.uid, center.x, center.z);
@@ -1554,6 +1608,12 @@ export class WorldView {
     }
     this.viewport.syncFarmPlots(this.farmPlots, nowMs);
     this.viewport.notifyPlayerAction();
+    const harvestSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onHarvestSfx',
+      'sfx_cosechar'
+    );
+    if (harvestSfx) getAudioEngine().playSfx(harvestSfx);
 
     const center = this.viewport.getObjectWorldCenter(object);
     const lootText = `+${added.added} ${result.itemIcon} ${result.itemName}`;

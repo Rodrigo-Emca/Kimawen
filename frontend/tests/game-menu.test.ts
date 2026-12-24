@@ -169,7 +169,7 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
       cameraAngleDeg: 45,
       cameraZoomPercent: 140,
       cameraSettings: { rotationSpeed: 1, panSpeed: 1, zoomSpeed: 1 },
-      audioSettings: { musicVolume: 0.7, sfxVolume: 0.8 },
+      audioSettings: { musicVolume: 0.7, ambientVolume: 0.4, sfxVolume: 0.8 },
       exitLabel: 'Volver a la pantalla inicial',
     };
 

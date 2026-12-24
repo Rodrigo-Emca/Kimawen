@@ -1,11 +1,12 @@
 import '../../styles/title-settings-modal.css';
-import { AudioSettingsStore } from '../../core/services/audio-settings';
+import { getAudioSettingsStore } from '../../core/services/audio-settings';
 import {
   CameraSettingsStore,
   MAX_CAMERA_SPEED,
   MIN_CAMERA_SPEED,
 } from '../../core/services/camera-settings';
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
+import { getAudioEngine } from '../../platform/audio';
 import {
   isFullscreenActive,
   isFullscreenSupported,
@@ -40,7 +41,7 @@ export class TitleSettingsModal {
   private readonly onToggleDevOnboarding?: (enabled: boolean) => void;
   private readonly devQuickStartName: string;
   private readonly onNotify?: (message: string) => void;
-  private readonly audioStore = new AudioSettingsStore();
+  private readonly audioStore = getAudioSettingsStore();
   private readonly cameraStore = new CameraSettingsStore();
   private readonly worldUiStore = new WorldUiSettingsStore();
 
@@ -71,6 +72,11 @@ export class TitleSettingsModal {
     backdrop.setAttribute('aria-label', 'Ajustes de Kimawen');
 
     const audio = this.audioStore.getSettings();
+    const audioCredits = getAudioEngine().getActiveCredits();
+    const audioCreditsHtml =
+      audioCredits.length > 0
+        ? `<p class="kimawen-settings-note">Créditos de audio: ${audioCredits.join(' · ')}</p>`
+        : '';
     const camera = this.cameraStore.getSettings();
     const worldUi = this.worldUiStore.getSettings();
     const fsSupported = isFullscreenSupported();
@@ -142,10 +148,10 @@ export class TitleSettingsModal {
               </button>
             </div>
 
-            <div class="kimawen-settings-grid-2">
+            <div class="kimawen-settings-grid-3">
               <label class="kimawen-settings-slider-row">
                 <div class="kimawen-settings-slider-top">
-                  <span>Volumen de música</span>
+                  <span>Música</span>
                   <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
                 </div>
                 <input
@@ -155,6 +161,21 @@ export class TitleSettingsModal {
                   step="5"
                   value="${Math.round(audio.musicVolume * 100)}"
                   data-settings-audio="music"
+                />
+              </label>
+
+              <label class="kimawen-settings-slider-row">
+                <div class="kimawen-settings-slider-top">
+                  <span>Ambiente</span>
+                  <strong data-settings-audio-value="ambient">${Math.round(audio.ambientVolume * 100)}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="${Math.round(audio.ambientVolume * 100)}"
+                  data-settings-audio="ambient"
                 />
               </label>
 
@@ -173,6 +194,7 @@ export class TitleSettingsModal {
                 />
               </label>
             </div>
+            ${audioCreditsHtml}
           </section>
 
           <section class="kimawen-settings-section">
@@ -277,7 +299,13 @@ export class TitleSettingsModal {
         void toggleFullscreen(document.documentElement, document, false);
       } else if (action === 'reset-audio') {
         const defaults = this.audioStore.resetDefaults();
-        this.syncAudioInputs(backdrop, defaults.musicVolume, defaults.sfxVolume);
+        this.syncAudioInputs(
+          backdrop,
+          defaults.musicVolume,
+          defaults.ambientVolume,
+          defaults.sfxVolume
+        );
+        getAudioEngine().playSfx('sfx_ui_click');
         this.onNotify?.('Audio restaurado a los valores iniciales');
       } else if (action === 'reset-camera') {
         const defaults = this.cameraStore.resetDefaults();
@@ -295,13 +323,20 @@ export class TitleSettingsModal {
       if (!target) return;
 
       const audioKey = target.dataset.settingsAudio;
-      if (audioKey === 'music' || audioKey === 'sfx') {
+      if (audioKey === 'music' || audioKey === 'ambient' || audioKey === 'sfx') {
         const val = Number(target.value) / 100;
         const updated =
           audioKey === 'music'
             ? this.audioStore.setMusicVolume(val)
-            : this.audioStore.setSfxVolume(val);
-        this.syncAudioInputs(backdrop, updated.musicVolume, updated.sfxVolume);
+            : audioKey === 'ambient'
+              ? this.audioStore.setAmbientVolume(val)
+              : this.audioStore.setSfxVolume(val);
+        this.syncAudioInputs(
+          backdrop,
+          updated.musicVolume,
+          updated.ambientVolume,
+          updated.sfxVolume
+        );
         return;
       }
 
@@ -320,6 +355,10 @@ export class TitleSettingsModal {
     backdrop.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement | null;
       if (!target) return;
+      if (target.dataset.settingsAudio === 'sfx') {
+        getAudioEngine().playSfx('sfx_ui_click');
+        return;
+      }
       if (target.hasAttribute('data-settings-nameplate')) {
         this.worldUiStore.setShowPlayerNameplate(target.checked);
         return;
@@ -367,14 +406,23 @@ export class TitleSettingsModal {
     }
   };
 
-  private syncAudioInputs(root: HTMLElement, musicVolume: number, sfxVolume: number): void {
+  private syncAudioInputs(
+    root: HTMLElement,
+    musicVolume: number,
+    ambientVolume: number,
+    sfxVolume: number
+  ): void {
     const musicInput = root.querySelector<HTMLInputElement>('[data-settings-audio="music"]');
+    const ambientInput = root.querySelector<HTMLInputElement>('[data-settings-audio="ambient"]');
     const sfxInput = root.querySelector<HTMLInputElement>('[data-settings-audio="sfx"]');
     const musicVal = root.querySelector<HTMLElement>('[data-settings-audio-value="music"]');
+    const ambientVal = root.querySelector<HTMLElement>('[data-settings-audio-value="ambient"]');
     const sfxVal = root.querySelector<HTMLElement>('[data-settings-audio-value="sfx"]');
     if (musicInput) musicInput.value = String(Math.round(musicVolume * 100));
+    if (ambientInput) ambientInput.value = String(Math.round(ambientVolume * 100));
     if (sfxInput) sfxInput.value = String(Math.round(sfxVolume * 100));
     if (musicVal) musicVal.textContent = `${Math.round(musicVolume * 100)}%`;
+    if (ambientVal) ambientVal.textContent = `${Math.round(ambientVolume * 100)}%`;
     if (sfxVal) sfxVal.textContent = `${Math.round(sfxVolume * 100)}%`;
   }
 
