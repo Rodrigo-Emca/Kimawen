@@ -1,3 +1,14 @@
+import '../../styles/storage-modal.css';
+import {
+  BAG_CLOSED_SPRITE_URL,
+  BAG_POCKETS,
+  countUsedGridCells,
+  formatRarityStars,
+  getBagPocketSpec,
+  getItemGridSize,
+  getItemMaxStack,
+  type BagPocketId,
+} from '../../core/gameplay';
 import {
   CHARACTER_STAT_LIST,
   EQUIPMENT_EXTRA_STAT_MAX,
@@ -10,7 +21,9 @@ import {
   equipItemFromBag,
   formatItemModifiersSummary,
   getBagCapacity,
+  getBagItemsByPocket,
   getGenderLabel,
+  getItemQty,
   unequipSlotToBag,
   type EquipmentSlotId,
   type PlayerCharacterProfile,
@@ -50,6 +63,7 @@ export class PlayerProfileDrawer {
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
   private opened = false;
   private activeTab: ProfileDrawerTab = 'equipment';
+  private activePocket: BagPocketId = 'main';
   private bagExpanded = false;
   private disposed = false;
 
@@ -206,7 +220,13 @@ export class PlayerProfileDrawer {
         title="${escapeHtml(tooltip)}"
       >
         <span class="world-pd-slot-label">${escapeHtml(slotMeta.label)}</span>
-        <span class="world-pd-slot-icon" aria-hidden="true">${item ? item.icon : slotMeta.icon}</span>
+        <span class="world-pd-slot-icon" aria-hidden="true">${
+          slotMeta.id === 'bag'
+            ? `<img class="world-bag-mini-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+            : item
+              ? item.icon
+              : slotMeta.icon
+        }</span>
         <span class="world-pd-slot-name">${item ? escapeHtml(item.name) : 'Vacío'}</span>
       </button>
     `;
@@ -214,7 +234,7 @@ export class PlayerProfileDrawer {
 
   private renderEquipmentTab(
     effective: ReturnType<typeof computeEffectiveStats>,
-    bagCount: number,
+    _bagCount: number,
     bagCap: number
   ): string {
     const leftSlotsHtml = (['head', 'body', 'feet'] as const)
@@ -278,6 +298,7 @@ export class PlayerProfileDrawer {
       `;
     }).join('');
 
+    const usedCellsTotal = countUsedGridCells(this.equipmentState.bagItems);
     return `
       <div class="world-profile-section">
         <div class="world-profile-section-head">
@@ -287,10 +308,10 @@ export class PlayerProfileDrawer {
             class="world-bag-toggle-btn ${this.bagExpanded ? 'is-open' : ''}"
             data-profile-action="toggle-bag"
             aria-expanded="${this.bagExpanded}"
-            title="Abrir o cerrar tu Bolsa en paralelo para equipar objetos"
+            title="Abrir o cerrar tu Mochila de 4 bolsillos en paralelo"
           >
-            <span aria-hidden="true">🎒</span>
-            <span>Bolsa (${bagCount}/${bagCap})</span>
+            <img class="world-bag-btn-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" aria-hidden="true" />
+            <span>Mochila (${usedCellsTotal}/${bagCap})</span>
             <span aria-hidden="true">${this.bagExpanded ? '▸' : '◂'}</span>
           </button>
         </div>
@@ -322,54 +343,104 @@ export class PlayerProfileDrawer {
     `;
   }
 
-  private renderBagPanel(bagCount: number, bagCap: number): string {
-    const bagName = this.equipmentState.equipped.bag?.name ?? 'Bolsa de Viajero';
-    const itemsHtml =
-      this.equipmentState.bagItems.length === 0
-        ? `<div class="world-bag-empty">Tu bolsa está vacía.</div>`
-        : this.equipmentState.bagItems
-            .map((item, idx) => {
-              const isEquipable = item.category === 'equipment' && Boolean(item.slot);
-              const mods = formatItemModifiersSummary(item.statModifiers);
-              return `
-                <button
-                  type="button"
-                  class="world-bag-item ${isEquipable ? 'is-equipable' : 'is-misc'}"
-                  data-bag-item-idx="${idx}"
-                  title="${escapeHtml(`${item.name}: ${item.description} (${mods})`)}"
-                >
-                  <span class="world-bag-item-icon" aria-hidden="true">${item.icon}</span>
-                  <div class="world-bag-item-meta">
-                    <span class="world-bag-item-name">${escapeHtml(item.name)}</span>
-                    <span class="world-bag-item-mods">${isEquipable ? escapeHtml(mods) : 'Objeto de recolección'}</span>
-                  </div>
-                  ${
-                    isEquipable
-                      ? '<span class="world-bag-equip-tag">Equipar</span>'
-                      : '<span class="world-bag-misc-tag">Bolsa</span>'
-                  }
-                </button>
-              `;
-            })
-            .join('');
+  private renderBagPanel(_bagCount: number, _bagCap: number): string {
+    const bagName = this.equipmentState.equipped.bag?.name ?? 'Mochila de Viajero';
+    const pocketSpec = getBagPocketSpec(this.activePocket);
+    const pocketEntries = getBagItemsByPocket(this.equipmentState, this.activePocket);
+    const pocketUsed = countUsedGridCells(pocketEntries.map((e) => e.item));
+    const pocketTotal = pocketSpec.cols * pocketSpec.rows;
+    const pocketIcons: Record<BagPocketId, string> = {
+      main: '🪵',
+      front: '🧺',
+      'side-left': '🌱',
+      'side-right': '🪓',
+    };
+
+    const tabsHtml = BAG_POCKETS.map((p) => {
+      const entries = getBagItemsByPocket(this.equipmentState, p.id);
+      const units = entries.reduce((sum, e) => sum + getItemQty(e.item), 0);
+      return `
+        <button
+          type="button"
+          class="world-bag-pocket-tab ${p.id === this.activePocket ? 'is-active' : ''}"
+          data-profile-pocket="${p.id}"
+          title="${escapeHtml(p.label)} (${p.cols}×${p.rows})"
+        >
+          <span class="world-bag-pocket-tab-icon">${pocketIcons[p.id]}</span>
+          <span class="world-bag-pocket-tab-label">${escapeHtml(p.shortLabel)}</span>
+          ${units > 0 ? `<span class="world-bag-pocket-tab-count">${units}</span>` : ''}
+        </button>
+      `;
+    }).join('');
+
+    const cellsHtml: string[] = [];
+    for (let y = 0; y < pocketSpec.rows; y += 1) {
+      for (let x = 0; x < pocketSpec.cols; x += 1) {
+        cellsHtml.push(
+          `<div class="world-spatial-cell" style="grid-column:${x + 1};grid-row:${y + 1};"></div>`
+        );
+      }
+    }
+
+    const itemsHtml = pocketEntries
+      .map(({ item, bagIndex }) => {
+        const isEquipable = item.category === 'equipment' && Boolean(item.slot);
+        const qty = getItemQty(item);
+        const maxStack = getItemMaxStack(item);
+        const { w, h } = getItemGridSize(item);
+        const gx = item.gridX ?? 0;
+        const gy = item.gridY ?? 0;
+        const rarityPrefix =
+          item.rarityTier && item.rarityTier >= 2 ? ` · ${formatRarityStars(item.rarityTier)}` : '';
+        const actionHint = isEquipable ? ' · Clic para equipar' : '';
+        const tooltip = `${item.name} (${w}×${h}${item.stackable ? ` · ${qty}/${maxStack}` : ''})${rarityPrefix}\n${item.description}${actionHint}`;
+
+        return `
+          <button
+            type="button"
+            class="world-spatial-item is-cat-${item.category} ${w >= 2 ? 'is-wide' : ''} ${h >= 2 ? 'is-tall' : ''} ${isEquipable ? 'is-equipable' : ''}"
+            style="grid-column:${gx + 1} / span ${w};grid-row:${gy + 1} / span ${h};"
+            data-bag-item-idx="${bagIndex}"
+            title="${escapeHtml(tooltip)}"
+          >
+            <span class="world-spatial-item-icon" aria-hidden="true">${escapeHtml(item.icon)}</span>
+            ${qty > 1 || item.stackable ? `<span class="world-spatial-item-qty">×${qty}</span>` : ''}
+            <span class="world-spatial-item-dim">${w}×${h}</span>
+          </button>
+        `;
+      })
+      .join('');
 
     return `
-      <aside class="world-bag-panel" aria-label="Bolsa del viajero">
+      <aside class="world-bag-panel is-pocketed" aria-label="Mochila del viajero">
         <header class="world-bag-header">
-          <div class="world-bag-title-group">
-            <strong>🎒 ${escapeHtml(bagName)}</strong>
-            <span>${bagCount} / ${bagCap} huecos</span>
+          <div class="world-bag-title-row">
+            <img class="world-bag-drawer-art" src="${escapeHtml(pocketSpec.spriteUrl)}" alt="${escapeHtml(pocketSpec.label)}" />
+            <div class="world-bag-title-group">
+              <strong>${escapeHtml(bagName)}</strong>
+              <span>${escapeHtml(pocketSpec.label)} · ${pocketUsed}/${pocketTotal} (${pocketSpec.cols}×${pocketSpec.rows})</span>
+            </div>
           </div>
           <button
             type="button"
             class="world-hud-btn world-profile-close"
             data-profile-action="toggle-bag"
-            title="Ocultar Bolsa"
-            aria-label="Ocultar Bolsa"
+            title="Ocultar Mochila"
+            aria-label="Ocultar Mochila"
           >✕</button>
         </header>
-        <p class="world-bag-hint">Haz clic en un objeto equipable para probar cómo modifica tus atributos en vivo.</p>
-        <div class="world-bag-list">${itemsHtml}</div>
+        <div class="world-bag-pocket-tabs">${tabsHtml}</div>
+        <p class="world-bag-hint">${escapeHtml(pocketSpec.description)} Clic en prendas/herramientas para equipar.</p>
+        <div class="world-bag-drawer-grid-wrap">
+          <div
+            class="world-spatial-grid is-drawer-bag"
+            style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
+          >
+            ${cellsHtml.join('')}
+            ${itemsHtml}
+          </div>
+          ${pocketEntries.length === 0 ? `<div class="world-bag-empty">Bolsillo vacío.</div>` : ''}
+        </div>
       </aside>
     `;
   }
@@ -433,6 +504,15 @@ export class PlayerProfileDrawer {
         const nextTab = btn.dataset.profileTab as ProfileDrawerTab | undefined;
         if (!nextTab || nextTab === this.activeTab) return;
         this.activeTab = nextTab;
+        this.render();
+      });
+    });
+
+    this.host.querySelectorAll<HTMLButtonElement>('[data-profile-pocket]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextPocket = btn.dataset.profilePocket as BagPocketId | undefined;
+        if (!nextPocket || nextPocket === this.activePocket) return;
+        this.activePocket = nextPocket;
         this.render();
       });
     });

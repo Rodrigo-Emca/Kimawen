@@ -1,5 +1,6 @@
 export {
   buildWorldCollisionMap,
+  canStepBetweenTiles,
   getSurfaceElevationAt,
   isTileWalkable,
   resolveCircleMovement,
@@ -12,7 +13,9 @@ export {
   cycleGameMenuSection,
   getGameMenuSectionMeta,
   isBookSpreadSection,
+  resolveBookToggleKey,
   resolveMenuTransition,
+  type BookToggleKeyKind,
   type ComputeGuideProgressInput,
   type GameMenuHubSlot,
   type GameMenuMode,
@@ -28,6 +31,7 @@ export {
   type GuideQuestItem,
   type GuideQuestStatus,
   type GuideQuestStep,
+  type ShortcutKeyLike,
 } from './game-menu';
 export {
   buildObjectInteractionMenu,
@@ -35,7 +39,22 @@ export {
   type ObjectActionKind,
   type ObjectInteractionAction,
   type ObjectInteractionMenu,
+  type ObjectInteractionSubmenu,
 } from './interactions';
+export {
+  RADIAL_ACTION_FILL_ORDER_PAGED,
+  RADIAL_ACTION_FILL_ORDER_SINGLE_PAGE,
+  RADIAL_BACK_SLOT,
+  RADIAL_CLOCK_SLOTS_COUNT,
+  RADIAL_NEXT_SLOT,
+  clockNumberToAngleDeg,
+  computeRadialClockLayout,
+  type RadialClockLayout,
+  type RadialClockSlot,
+  type RadialMenuActionInput,
+  type RadialMenuSubmenuInput,
+  type RadialSlotRole,
+} from './radial-menu';
 export {
   fetchPublishedMapsIndex,
   loadWorldMap,
@@ -47,7 +66,12 @@ export {
 export {
   describeObstacleAtTile,
   findApproachTileForObject,
+  findFrontApproachForObject,
   findWorldPath,
+  getObjectFrontTiles,
+  type FrontApproachBlocked,
+  type FrontApproachResult,
+  type FrontApproachSuccess,
   type PathResult,
   type PathResultBlocked,
   type PathResultSuccess,

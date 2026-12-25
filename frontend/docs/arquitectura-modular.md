@@ -12,6 +12,9 @@ Esta guía define cómo organizamos el código de **Kymos-Frontend** para que el
    main.ts ─▶ ui/ & scenes/ ─▶ platform/ & core/ ─▶ config/
    ```
    * `config/` y `core/` nunca importan de `scenes/` ni `ui/`.
+5. **Regla obligatoria para objetos con cambios de estado por tiempo (`WorldClock`):**
+   * Toda entidad del mundo cuyo estado cambie con el paso del tiempo (cultivos, rebrotes de árboles, talleres/hornos, cofres/recursos regenerables, clima o eventos) debe calcular sus etapas determinísticamente con marcas temporales reales (`Date.now()`) en lógica pura (`src/core/`), sin perder precisión tras múltiples ticks.
+   * Su actualización visual 3D y de colisiones debe registrarse en el **reloj unificado de entidades** (`WorldView.stepLiveWorldEntities(nowMs)`), invocado desde el propio bucle de render (`WorldViewport.onWorldClockTick` cada `~250 ms` reales **sin bloquearse por `isPaused()`**), además de sincronizarse inmediatamente al salir de pausa/modales, al volver el foco/visibilidad de pestaña y antes de abrir un menú contextual. Ningún cambio temporal puede depender de que el jugador interactúe con otro objeto para refrescar la escena.
 
 ---
 
@@ -31,8 +34,11 @@ src/
 │       └── index.ts
 ├── core/                            # Lógica pura del juego (100 % testeable sin navegador)
 │   ├── types.ts                     # Tipos compartidos (Vector2, StorageLike, AudioSettings...)
+│   ├── audio/                       # Catálogo puro de pistas BGM, ambiente, SFX y manifiesto (0 DOM)
+│   │   ├── audio-catalog.ts         # IDs oficiales, superficies de paso, cosecha y parser manifest.json
+│   │   └── index.ts
 │   ├── services/
-│   │   ├── audio-settings.ts        # Preferencias de audio persistentes
+│   │   ├── audio-settings.ts        # Preferencias reactivas de audio en 3 canales (Música/Ambiente/SFX)
 │   │   ├── camera-settings.ts       # Preferencias persistentes de velocidad de cámara y zoom
 │   │   └── world-ui-settings.ts     # Preferencias HUD del valle (ej. visibilidad de etiqueta de nombre)
 │   ├── map-editor/                  # Motor puro de mapas por tiles (kymos-map-v1)
@@ -72,6 +78,11 @@ src/
 │   ├── api-config.ts                # Resolución de URL base de Kymos-Backend (VITE_API_URL / dev local)
 │   └── (futuro: farm/, inventory/, quests/, combat/, save/)
 ├── platform/                        # Adaptadores de navegador, móvil y Electron (PC)
+│   ├── audio/                       # Motor híbrido Web Audio API (archivos .ogg/.mp3 + síntesis cálida)
+│   │   ├── audio-engine.ts          # Buses en vivo (Música/Ambiente/SFX), crossfade y caché AudioBuffer
+│   │   ├── procedural-bgm.ts        # Música cálida (kalimba/arpa/flauta) y ambientes (brisa/grillos/fogata)
+│   │   ├── procedural-sfx.ts        # Síntesis orgánica de SFX (UI, libro, pasos, tala, granja, cofre)
+│   │   └── index.ts
 │   ├── fullscreen.ts                # Fullscreen API y detección de orientación móvil
 │   └── touch-joystick.ts            # Joystick virtual analógico 360°
 ├── scenes/                          # Escenas visuales (divididas por capas independientes)
@@ -118,7 +129,9 @@ src/
 │   │   ├── player-world-map.view.ts # Mapa del Mundo in-game estilo Genshin (niebla, ???, toggle solo-dev)
 │   │   └── world.view.ts            # Orquestador HUD limpio (🗺 + ⛶ + ☰), pausa, cámara, mapas y joystick táctil
 │   ├── dev-editor/                  # Interfaz del Modo Desarrollador (SOLO DEV · excluido de Producción)
-│   │   ├── dev-launcher.ts          # Lanzador Dev: selector de mapas + acceso a Personajes y Stats
+│   │   ├── dev-launcher.ts          # Lanzador Dev: selector de mapas + acceso a Personajes, Stats e Interactividad/Audio
+│   │   ├── dev-audio-panel.ts       # Tarjeta «Sonidos del Objeto» y pestaña «Música y Sonidos» (SOLO DEV)
+│   │   ├── dev-audio-repository.ts  # Escaneo public/audio/ y guardado solo-dev de manifest.json (/__dev/audio)
 │   │   ├── dev-characters.view.ts   # Inspector/Editor web de personajes, 8 stats y Matriz 9×9 colapsable
 │   │   ├── dev-characters-repository.ts # Persistencia solo-dev hacia catalog-data.json (/__dev/characters)
 │   │   ├── dev-species-matrix.ts    # Modelo 9×9 simétrico de las 9 especies base y 36 híbridos latinos

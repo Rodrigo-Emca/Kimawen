@@ -1,7 +1,18 @@
 import * as THREE from 'three';
-import { getAssetById } from '../../assets/library';
+import { getAssetById, type AssetDefinition } from '../../assets/library';
+import { pickFootstepSfxId, resolveFootstepSurface } from '../../core/audio';
 import type { CharacterFaceRig } from '../../core/characters';
-import { findObjectsAt, type MapDocument, type PlacedObject } from '../../core/map-editor';
+import type {
+  FarmPlotRuntimeState,
+  RegrowingObjectRuntimeState,
+} from '../../core/gameplay';
+import {
+  findObjectsAt,
+  getRotatedFootprint,
+  type MapDocument,
+  type PlacedObject,
+} from '../../core/map-editor';
+import type { SavedHomesteadPlacedObject } from '../../core/save';
 import type { WorldCameraSettings } from '../../core/services/camera-settings';
 import type { Vector2 } from '../../core/types';
 import {
@@ -11,6 +22,7 @@ import {
   createInitialJumpState,
   createInitialPlayerState,
   findApproachTileForObject,
+  findFrontApproachForObject,
   findWorldPath,
   getSurfaceElevationAt,
   isInteractiveWorldAsset,
@@ -21,6 +33,7 @@ import {
   stepPlayerState,
   triggerPlayerJump,
   type ActiveIdleEmoteKind,
+  type IdleEmoteKind,
   type ObjectInteractionMenu,
   type PlayerIdleEmoteState,
   type PlayerJumpState,
@@ -28,14 +41,16 @@ import {
   type Waypoint,
   type WorldCollisionMap,
 } from '../../core/world';
-import { isFullscreenSupported, toggleFullscreen } from '../../platform/fullscreen';
+import { getAudioEngine } from '../../platform/audio';
 import { PixelMaterialPalette } from '../editor/pixel-textures';
 import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
 import { EditorTextureCache } from '../editor/texture-cache';
 import { WorldDustParticles } from './dust-particles';
+import { FarmCropsRenderLayer } from './farm-crops-layer';
 import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
+import { TreeRegrowthRenderLayer } from './tree-regrowth-layer';
 
 const SUN_OFFSET = new THREE.Vector3(22, 32, 16);
 const CLICK_MAX_DRAG_PX = 6;
@@ -61,9 +76,16 @@ export interface WorldViewportOptions {
   onCameraChange?: (snapshot: WorldCameraSnapshot) => void;
   onPauseToggle?: () => void;
   onPlayerInteract?: (event: { clientX: number; clientY: number }) => void;
+  buildMenuForObject?: (asset: AssetDefinition, object: PlacedObject) => ObjectInteractionMenu;
   onObjectInteract?: (event: WorldObjectInteractEvent) => void;
   onDismissInteraction?: () => void;
+  onCancelPendingAction?: () => void;
   onNavigationBlocked?: (message: string) => void;
+  /**
+   * Reloj unificado de entidades con estado temporal (cultivos, rebrotes de árboles, etc.):
+   * se invoca desde el bucle de render cada ~250 ms reales sin quedar bloqueado por pausa.
+   */
+  onWorldClockTick?: (nowMs: number) => void;
 }
 
 /**
@@ -81,6 +103,8 @@ export class WorldViewport {
   private readonly pixelPalette: PixelMaterialPalette;
   private readonly terrainLayer: TerrainMeshLayer;
   private readonly propsLayer: PropsRenderLayer;
+  private readonly farmCropsLayer: FarmCropsRenderLayer;
+  private readonly treeRegrowthLayer: TreeRegrowthRenderLayer;
   private readonly playerMesh: PlayerCharacterMesh;
   private readonly dustParticles: WorldDustParticles;
   private readonly followCamera: WorldFollowCamera;
@@ -94,9 +118,16 @@ export class WorldViewport {
 
   private readonly onPauseToggle?: () => void;
   private readonly onPlayerInteract?: (event: { clientX: number; clientY: number }) => void;
+  private readonly buildMenuForObject?: (
+    asset: AssetDefinition,
+    object: PlacedObject
+  ) => ObjectInteractionMenu;
   private readonly onObjectInteract?: (event: WorldObjectInteractEvent) => void;
   private readonly onDismissInteraction?: () => void;
+  private readonly onCancelPendingAction?: () => void;
   private readonly onNavigationBlocked?: (message: string) => void;
+  private readonly onWorldClockTick?: (nowMs: number) => void;
+  private lastWorldClockTickMs = 0;
 
   private map: MapDocument;
   private objectByUid = new Map<string, PlacedObject>();
@@ -105,11 +136,26 @@ export class WorldViewport {
   private jumpState: PlayerJumpState = createInitialJumpState();
   private idleEmoteState: PlayerIdleEmoteState = createInitialIdleEmoteState();
   private sprintDustTimer = 0;
+  private footstepTimer = 0;
+  private footstepIndex = 0;
+  private lastEmoteSoundKind: IdleEmoteKind = 'none';
 
   private readonly keysPressed = new Set<string>();
   private joystickVector: Vector2 = { x: 0, y: 0 };
   private autoPath: Waypoint[] = [];
   private autoGoal: Waypoint | null = null;
+  private pendingArrivalAction: { faceX: number; faceZ: number; onArrive: () => void } | null =
+    null;
+  private objectHitShakes = new Map<
+    string,
+    { node: THREE.Object3D; baseX: number; baseZ: number; elapsed: number; duration: number }
+  >();
+  private playerSwingAnim: {
+    dirX: number;
+    dirZ: number;
+    elapsed: number;
+    duration: number;
+  } | null = null;
   private lastAutoDist = Infinity;
   private autoStallTimer = 0;
 
@@ -124,6 +170,7 @@ export class WorldViewport {
     isHoldMoving: boolean;
   } | null = null;
   private hoveredInteractiveUid: string | null = null;
+  private focusedInteractionUid: string | null = null;
   private elapsedSec = 0;
   private paused = false;
   private disposed = false;
@@ -135,9 +182,12 @@ export class WorldViewport {
     this.map = options.map;
     this.onPauseToggle = options.onPauseToggle;
     this.onPlayerInteract = options.onPlayerInteract;
+    this.buildMenuForObject = options.buildMenuForObject;
     this.onObjectInteract = options.onObjectInteract;
     this.onDismissInteraction = options.onDismissInteraction;
+    this.onCancelPendingAction = options.onCancelPendingAction;
     this.onNavigationBlocked = options.onNavigationBlocked;
+    this.onWorldClockTick = options.onWorldClockTick;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -178,6 +228,8 @@ export class WorldViewport {
     this.terrainLayer.setTriangleGridVisible(false);
 
     this.propsLayer = new PropsRenderLayer(this.textureCache, this.pixelPalette);
+    this.farmCropsLayer = new FarmCropsRenderLayer();
+    this.treeRegrowthLayer = new TreeRegrowthRenderLayer();
     this.playerMesh = new PlayerCharacterMesh({
       spriteSheetUrl: options.characterSpriteSheetUrl,
       faceRig: options.characterFaceRig,
@@ -213,6 +265,8 @@ export class WorldViewport {
 
     this.scene.add(this.terrainLayer.group);
     this.scene.add(this.propsLayer.group);
+    this.scene.add(this.farmCropsLayer.group);
+    this.scene.add(this.treeRegrowthLayer.group);
     this.scene.add(this.destinationGroup);
     this.scene.add(this.dustParticles.group);
     this.scene.add(this.playerMesh.group);
@@ -245,6 +299,7 @@ export class WorldViewport {
       domElement: this.renderer.domElement,
       mapWidth: this.map.width,
       mapHeight: this.map.height,
+      mapShape: this.map.shape,
       settings: options.cameraSettings,
       onCameraChange: options.onCameraChange,
     });
@@ -279,7 +334,7 @@ export class WorldViewport {
     this.playerState = createInitialPlayerState(map, this.collisionMap);
     this.jumpState = createInitialJumpState();
     this.idleEmoteState = createInitialIdleEmoteState();
-    this.followCamera.setMapBounds(map.width, map.height);
+    this.followCamera.setMapBounds(map.width, map.height, map.shape);
     this.rebuildSceneForCurrentMap();
   }
 
@@ -346,6 +401,10 @@ export class WorldViewport {
       emoteDurationSec: 7.5,
       lastEmote: kind,
     };
+    this.lastEmoteSoundKind = kind;
+    if (kind === 'whistle') {
+      getAudioEngine().playSfx('sfx_emote_silbido');
+    }
   }
 
   /**
@@ -358,15 +417,337 @@ export class WorldViewport {
     if (next.justJumped) {
       this.jumpState = next;
       this.dustParticles.emitTakeoffPuff(this.playerState.x, this.playerState.y, this.playerState.z);
+      getAudioEngine().playSfx('sfx_salto');
     }
   }
 
   public cancelAutoWalk(): void {
     this.autoPath = [];
     this.autoGoal = null;
+    this.pendingArrivalAction = null;
     this.lastAutoDist = Infinity;
     this.autoStallTimer = 0;
     this.destinationGroup.visible = false;
+  }
+
+  public faceWorldPoint(targetX: number, targetZ: number): void {
+    const dx = targetX - this.playerState.x;
+    const dz = targetZ - this.playerState.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      this.playerState = {
+        ...this.playerState,
+        facingRad: Math.atan2(dx, dz),
+      };
+    }
+  }
+
+  public getObjectWorldCenter(object: PlacedObject): {
+    x: number;
+    y: number;
+    z: number;
+    height: number;
+  } {
+    const asset = getAssetById(object.assetId);
+    const fp = asset
+      ? getRotatedFootprint(asset.footprint, object.rotation)
+      : { width: 1, height: 1 };
+    return {
+      x: object.x + fp.width * 0.5,
+      y: 0,
+      z: object.y + fp.height * 0.5,
+      height: asset?.heightTiles ?? 1.4,
+    };
+  }
+
+  /**
+   * Acerca al jugador al borde del objeto si hace falta y ejecuta `onArrive` al llegar.
+   */
+  public walkToObjectAndRun(object: PlacedObject, onArrive: () => void): void {
+    const center = this.getObjectWorldCenter(object);
+    const asset = getAssetById(object.assetId);
+    const fp = asset
+      ? getRotatedFootprint(asset.footprint, object.rotation)
+      : { width: 1, height: 1 };
+    const reachRadius = Math.max(fp.width, fp.height) * 0.5 + 1.25;
+    const dist = Math.hypot(center.x - this.playerState.x, center.z - this.playerState.z);
+
+    if (dist <= reachRadius) {
+      this.cancelAutoWalk();
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+      return;
+    }
+
+    const approach = findApproachTileForObject(
+      this.map,
+      this.collisionMap,
+      object,
+      this.playerState.x,
+      this.playerState.z
+    );
+    if (!approach) {
+      this.onNavigationBlocked?.('No es posible llegar ahí por ahora (Obstáculo: Camino bloqueado)');
+      return;
+    }
+    const started = this.startAutoWalkTo(approach.x, approach.z);
+    if (!started) {
+      return;
+    }
+    if (this.autoPath.length > 0) {
+      this.pendingArrivalAction = { faceX: center.x, faceZ: center.z, onArrive };
+    } else {
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+    }
+  }
+
+  /**
+   * Regla estricta de acceso frontal (cofres de almacenamiento y cofres de tesoro):
+   * - Obliga al jugador a caminar y pararse directamente frente a la cara frontal del objeto.
+   * - Si hay obstáculos impidiendo ponerse frente a él (aunque el jugador esté de costado o atrás),
+   *   informa el obstáculo y NO ejecuta `onArrive`.
+   */
+  public walkToObjectFrontAndRun(object: PlacedObject, onArrive: () => void): void {
+    const center = this.getObjectWorldCenter(object);
+    const front = findFrontApproachForObject(
+      this.map,
+      this.collisionMap,
+      object,
+      this.playerState.x,
+      this.playerState.z
+    );
+
+    if (!front.ok) {
+      this.cancelAutoWalk();
+      this.onNavigationBlocked?.(front.message);
+      return;
+    }
+
+    if (front.alreadyInFront) {
+      this.cancelAutoWalk();
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+      return;
+    }
+
+    this.autoPath = front.waypoints;
+    this.autoGoal = front.waypoints[front.waypoints.length - 1] ?? front.waypoint;
+    this.lastAutoDist = Infinity;
+    this.autoStallTimer = 0;
+
+    if (this.autoGoal) {
+      const elev = getSurfaceElevationAt(this.collisionMap, this.autoGoal.x, this.autoGoal.z);
+      this.destinationGroup.position.set(this.autoGoal.x, elev + 0.032, this.autoGoal.z);
+      this.destinationGroup.visible = true;
+    }
+
+    if (this.autoPath.length > 0) {
+      this.pendingArrivalAction = { faceX: center.x, faceZ: center.z, onArrive };
+    } else {
+      this.faceWorldPoint(center.x, center.z);
+      onArrive();
+    }
+  }
+
+  public getObjectByUid(uid: string): PlacedObject | undefined {
+    return this.objectByUid.get(uid);
+  }
+
+  public applyHomesteadObjects(
+    removedObjectIds: ReadonlySet<string>,
+    placedObjects: readonly SavedHomesteadPlacedObject[]
+  ): void {
+    let changed = false;
+    if (removedObjectIds.size > 0) {
+      const before = this.map.objects.length;
+      this.map.objects = this.map.objects.filter((obj) => !removedObjectIds.has(obj.uid));
+      if (this.map.objects.length !== before) changed = true;
+    }
+    const existingUids = new Set(this.map.objects.map((o) => o.uid));
+    for (const placed of placedObjects) {
+      if (existingUids.has(placed.id) || removedObjectIds.has(placed.id)) continue;
+      const asset = getAssetById(placed.assetId);
+      if (!asset) continue;
+      this.map.objects.push({
+        uid: placed.id,
+        assetId: placed.assetId,
+        x: placed.x,
+        y: placed.y,
+        rotation: 0,
+        footprint: { ...asset.footprint },
+      });
+      existingUids.add(placed.id);
+      changed = true;
+    }
+    if (changed) {
+      this.refreshMapObjectsInPlace();
+    }
+  }
+
+  public removeObjectFromScene(
+    uid: string,
+    replacementAssetId?: string | null
+  ): PlacedObject | null {
+    const idx = this.map.objects.findIndex((o) => o.uid === uid);
+    if (idx === -1) return null;
+    const removed = this.map.objects[idx];
+    this.map.objects.splice(idx, 1);
+
+    let replacement: PlacedObject | null = null;
+    if (replacementAssetId) {
+      const repAsset = getAssetById(replacementAssetId);
+      const oldAsset = getAssetById(removed.assetId);
+      if (repAsset) {
+        const oldFp = oldAsset
+          ? getRotatedFootprint(oldAsset.footprint, removed.rotation)
+          : { width: 1, height: 1 };
+        const rx = removed.x + Math.floor((oldFp.width - repAsset.footprint.width) / 2);
+        const ry = removed.y + Math.floor((oldFp.height - repAsset.footprint.height) / 2);
+        const created: PlacedObject = {
+          uid: `rep_${removed.uid}_${Date.now().toString(36)}`,
+          assetId: repAsset.id,
+          x: Math.max(0, Math.min(this.map.width - repAsset.footprint.width, rx)),
+          y: Math.max(0, Math.min(this.map.height - repAsset.footprint.height, ry)),
+          rotation: 0,
+          footprint: { ...repAsset.footprint },
+        };
+        replacement = created;
+        this.map.objects.push(created);
+      }
+    }
+
+    this.refreshMapObjectsInPlace();
+    return replacement;
+  }
+
+  public triggerObjectHitFeedback(uid: string, worldX: number, worldZ: number): void {
+    this.dustParticles.emitLandingPuff(worldX, 0.16, worldZ);
+    const dx = worldX - this.playerState.x;
+    const dz = worldZ - this.playerState.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    this.playerSwingAnim = {
+      dirX: dx / dist,
+      dirZ: dz / dist,
+      elapsed: 0,
+      duration: 0.22,
+    };
+
+    const node = this.propsLayer.getRenderedObjectNode(uid);
+    if (!node) return;
+    const existing = this.objectHitShakes.get(uid);
+    const baseX = existing ? existing.baseX : node.position.x;
+    const baseZ = existing ? existing.baseZ : node.position.z;
+    this.objectHitShakes.set(uid, {
+      node,
+      baseX,
+      baseZ,
+      elapsed: 0,
+      duration: 0.22,
+    });
+  }
+
+  public syncFarmPlots(plots: ReadonlyMap<string, FarmPlotRuntimeState>, nowMs: number): void {
+    this.farmCropsLayer.sync(plots, nowMs);
+  }
+
+  public syncRegrowingNodes(
+    nodes: ReadonlyMap<string, RegrowingObjectRuntimeState>,
+    nowMs: number
+  ): void {
+    const newlySprouted = this.treeRegrowthLayer.sync(nodes, nowMs);
+    for (const pos of newlySprouted) {
+      this.dustParticles.emitLandingPuff(pos.x, 0.45, pos.z);
+    }
+  }
+
+  /**
+   * Restaura un árbol/recurso a su forma adulta original al completar su ciclo de regeneración,
+   * retirando el tocón marcador y reconstruyendo las colisiones y mallas en vivo.
+   */
+  public restoreRegrownObjectToScene(entry: RegrowingObjectRuntimeState): boolean {
+    const originalAsset = getAssetById(entry.originalAssetId);
+    if (!originalAsset) return false;
+
+    this.map.objects = this.map.objects.filter(
+      (o) => o.uid !== entry.placeholderUid && o.uid !== entry.originalUid
+    );
+    this.map.objects.push({
+      uid: entry.originalUid,
+      assetId: entry.originalAssetId,
+      x: entry.originalX,
+      y: entry.originalY,
+      rotation: entry.originalRotation,
+      footprint: { ...originalAsset.footprint },
+    });
+    this.refreshMapObjectsInPlace();
+    this.dustParticles.emitLandingPuff(
+      entry.originalX + originalAsset.footprint.width * 0.5,
+      0.35,
+      entry.originalY + originalAsset.footprint.height * 0.5
+    );
+    return true;
+  }
+
+  public setFocusedInteractionObject(uid: string | null): void {
+    this.focusedInteractionUid = uid;
+    if (uid !== null) {
+      this.propsLayer.setHoveredObject(uid, 'select');
+    } else {
+      this.propsLayer.setHoveredObject(this.hoveredInteractiveUid, 'select');
+    }
+  }
+
+  public getObjectScreenFocusPoint(
+    object: PlacedObject
+  ): { clientX: number; clientY: number } | null {
+    const center = this.getObjectWorldCenter(object);
+    const focusY = Math.min(0.95, Math.max(0.15, center.height * 0.36));
+    const projected = this.projectWorldToScreen(center.x, focusY, center.z);
+    if (!projected.visible) return null;
+    const rect = this.container.getBoundingClientRect();
+    return {
+      clientX: rect.left + projected.x,
+      clientY: rect.top + projected.y,
+    };
+  }
+
+  public getPlayerScreenFocusPoint(): { clientX: number; clientY: number } | null {
+    const projected = this.projectWorldToScreen(
+      this.playerState.x,
+      this.playerState.y + 0.72,
+      this.playerState.z
+    );
+    if (!projected.visible) return null;
+    const rect = this.container.getBoundingClientRect();
+    return {
+      clientX: rect.left + projected.x,
+      clientY: rect.top + projected.y,
+    };
+  }
+
+  public projectWorldToScreen(
+    worldX: number,
+    worldY: number,
+    worldZ: number
+  ): { x: number; y: number; visible: boolean } {
+    const vec = new THREE.Vector3(worldX, worldY, worldZ);
+    vec.project(this.followCamera.camera);
+    const width = this.container.clientWidth || 1;
+    const height = this.container.clientHeight || 1;
+    return {
+      x: (vec.x * 0.5 + 0.5) * width,
+      y: (-vec.y * 0.5 + 0.5) * height,
+      visible: vec.z >= -1 && vec.z <= 1,
+    };
+  }
+
+  private refreshMapObjectsInPlace(): void {
+    this.objectHitShakes.clear();
+    this.objectByUid = new Map(this.map.objects.map((obj) => [obj.uid, obj]));
+    this.collisionMap = buildWorldCollisionMap(this.map);
+    this.clearHoverHighlight();
+    this.propsLayer.rebuild(this.map);
+    this.propsLayer.updateCameraYaw(this.followCamera.getYawRad());
   }
 
   /**
@@ -409,6 +790,8 @@ export class WorldViewport {
     this.followCamera.dispose();
     this.terrainLayer.dispose();
     this.propsLayer.dispose();
+    this.farmCropsLayer.dispose();
+    this.treeRegrowthLayer.dispose();
     this.playerMesh.dispose();
     this.dustParticles.dispose();
     for (const geo of this.destinationGeometries) geo.dispose();
@@ -516,7 +899,9 @@ export class WorldViewport {
     const nextUid = picked ? picked.uid : null;
     if (nextUid !== this.hoveredInteractiveUid) {
       this.hoveredInteractiveUid = nextUid;
-      this.propsLayer.setHoveredObject(nextUid, 'select');
+      if (this.focusedInteractionUid === null) {
+        this.propsLayer.setHoveredObject(nextUid, 'select');
+      }
     }
     this.renderer.domElement.style.cursor = overPlayer || nextUid ? 'pointer' : '';
     this.playerMesh.setHovered(overPlayer);
@@ -564,7 +949,10 @@ export class WorldViewport {
       const asset = getAssetById(interactiveObject.assetId);
       if (asset) {
         this.cancelAutoWalk();
-        const menu = buildObjectInteractionMenu(asset, interactiveObject);
+        this.onCancelPendingAction?.();
+        const menu = this.buildMenuForObject
+          ? this.buildMenuForObject(asset, interactiveObject)
+          : buildObjectInteractionMenu(asset, interactiveObject);
         this.onObjectInteract?.({ menu, clientX, clientY });
         return;
       }
@@ -572,12 +960,13 @@ export class WorldViewport {
 
     // 2. Clic en el terreno: cerramos cualquier menú contextual y calculamos ruta automática A*
     this.onDismissInteraction?.();
+    this.onCancelPendingAction?.();
     const ground = this.followCamera.screenToWorldGround(clientX, clientY);
     if (!ground) return;
     this.startAutoWalkTo(ground.x, ground.z);
   }
 
-  private startAutoWalkTo(targetX: number, targetZ: number): void {
+  private startAutoWalkTo(targetX: number, targetZ: number): boolean {
     const result = findWorldPath(
       this.map,
       this.collisionMap,
@@ -590,7 +979,7 @@ export class WorldViewport {
     if (!result.ok) {
       this.cancelAutoWalk();
       this.onNavigationBlocked?.(result.message);
-      return;
+      return false;
     }
 
     this.autoPath = result.waypoints;
@@ -603,6 +992,7 @@ export class WorldViewport {
       this.destinationGroup.position.set(this.autoGoal.x, elev + 0.032, this.autoGoal.z);
       this.destinationGroup.visible = true;
     }
+    return true;
   }
 
   private pickInteractiveObjectAt(clientX: number, clientY: number): PlacedObject | null {
@@ -638,7 +1028,9 @@ export class WorldViewport {
   private clearHoverHighlight(): void {
     if (this.hoveredInteractiveUid !== null) {
       this.hoveredInteractiveUid = null;
-      this.propsLayer.setHoveredObject(null);
+      if (this.focusedInteractionUid === null) {
+        this.propsLayer.setHoveredObject(null);
+      }
       if (this.renderer.domElement.style.cursor === 'pointer') {
         this.renderer.domElement.style.cursor = '';
       }
@@ -647,6 +1039,9 @@ export class WorldViewport {
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
       event.preventDefault();
       this.onPauseToggle?.();
       return;
@@ -670,14 +1065,11 @@ export class WorldViewport {
       code === 'ArrowDown' ||
       code === 'ArrowLeft' ||
       code === 'ArrowRight' ||
-      code === 'KeyQ' ||
-      code === 'KeyE' ||
       code === 'ShiftLeft' ||
       code === 'ShiftRight'
     ) {
       event.preventDefault();
       this.keysPressed.add(code);
-      this.syncCameraRotationKeys();
       return;
     }
 
@@ -686,25 +1078,11 @@ export class WorldViewport {
       this.followCamera.resetView();
       return;
     }
-
-    if (code === 'KeyF' && !event.ctrlKey && !event.metaKey && isFullscreenSupported()) {
-      event.preventDefault();
-      void toggleFullscreen(document.documentElement, document, false);
-    }
   };
 
   private readonly handleKeyUp = (event: KeyboardEvent): void => {
-    if (this.keysPressed.delete(event.code)) {
-      this.syncCameraRotationKeys();
-    }
+    this.keysPressed.delete(event.code);
   };
-
-  private syncCameraRotationKeys(): void {
-    this.followCamera.setRotationKeys(
-      this.keysPressed.has('KeyQ'),
-      this.keysPressed.has('KeyE')
-    );
-  }
 
   private readManualMovementInput(): { forward: number; right: number; sprint: boolean } {
     let forward = 0;
@@ -810,7 +1188,12 @@ export class WorldViewport {
     }
 
     // Llegamos al destino
+    const arrival = this.pendingArrivalAction;
     this.cancelAutoWalk();
+    if (arrival) {
+      this.faceWorldPoint(arrival.faceX, arrival.faceZ);
+      arrival.onArrive();
+    }
     return { forward: 0, right: 0, sprint: false };
   }
 
@@ -864,6 +1247,7 @@ export class WorldViewport {
             this.destinationGroup.visible = false;
           }
           this.onDismissInteraction?.();
+          this.onCancelPendingAction?.();
         } else if (this.leftPointerDown?.isHoldMoving) {
           activeInput = this.computeHoldCursorInput(
             this.followCamera.getYawRad(),
@@ -892,6 +1276,18 @@ export class WorldViewport {
             this.playerState.y,
             this.playerState.z
           );
+          getAudioEngine().playSfx('sfx_aterrizaje');
+        }
+
+        if (this.playerState.isMoving && !this.jumpState.isJumping) {
+          const stepIntervalSec = this.playerState.isSprinting ? 0.27 : 0.39;
+          this.footstepTimer += dtSec;
+          if (this.footstepTimer >= stepIntervalSec) {
+            this.footstepTimer = 0;
+            this.playFootstepForCurrentTile();
+          }
+        } else {
+          this.footstepTimer = 0.22;
         }
 
         if (this.playerState.isSprinting && !this.jumpState.isJumping) {
@@ -916,6 +1312,12 @@ export class WorldViewport {
           this.autoPath.length > 0 ||
           Boolean(this.leftPointerDown);
         this.idleEmoteState = stepIdleEmoteState(this.idleEmoteState, dtSec, isPlayerActive);
+        if (this.idleEmoteState.activeEmote !== this.lastEmoteSoundKind) {
+          this.lastEmoteSoundKind = this.idleEmoteState.activeEmote;
+          if (this.idleEmoteState.activeEmote === 'whistle') {
+            getAudioEngine().playSfx('sfx_emote_silbido');
+          }
+        }
 
         const activeYaw = this.followCamera.getYawRad();
         this.playerMesh.syncFromState(
@@ -926,6 +1328,10 @@ export class WorldViewport {
           this.idleEmoteState
         );
         this.dustParticles.update(dtSec, activeYaw);
+        this.farmCropsLayer.update(this.elapsedSec);
+        this.treeRegrowthLayer.update(this.elapsedSec);
+        this.stepObjectHitShakes(dtSec);
+        this.stepPlayerSwingAnim(dtSec);
         if (this.playerState.isMoving) {
           this.followCamera.clearPeekOffset();
         }
@@ -937,18 +1343,76 @@ export class WorldViewport {
         this.destinationOuterRing.scale.setScalar(pulse);
       }
 
-      const yawChanged = this.followCamera.update(dtSec);
-      if (yawChanged) {
-        const yawRad = this.followCamera.getYawRad();
-        this.propsLayer.updateCameraYaw(yawRad);
-        this.playerMesh.updateCameraYaw(yawRad, this.playerState);
-      }
+      this.followCamera.update(dtSec);
+      this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
+      this.propsLayer.updatePlayerOcclusion(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z,
+        this.followCamera.camera,
+        dtSec
+      );
       this.syncSunShadowFocus();
+
+      // Reloj unificado de entidades con estado temporal: sincroniza antes de renderizar (incluso en pausa)
+      if (this.onWorldClockTick) {
+        const nowMs = Date.now();
+        if (nowMs - this.lastWorldClockTickMs >= 250) {
+          this.lastWorldClockTickMs = nowMs;
+          this.onWorldClockTick(nowMs);
+        }
+      }
 
       this.renderer.render(this.scene, this.followCamera.camera);
       this.rafId = window.requestAnimationFrame(tick);
     };
 
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private playFootstepForCurrentTile(): void {
+    const tileX = Math.max(0, Math.min(this.map.width - 1, Math.floor(this.playerState.x)));
+    const tileY = Math.max(0, Math.min(this.map.height - 1, Math.floor(this.playerState.z)));
+    const paletteIdx = this.map.terrainCells[tileY * this.map.width + tileX] ?? 0;
+    const terrainId = this.map.terrainPalette[paletteIdx] ?? null;
+    const objectsAtTile = findObjectsAt(this.map, tileX, tileY);
+    const hasTilledSoil = objectsAtTile.some((o) => o.assetId === 'terrain-soil-tilled');
+    const surface = resolveFootstepSurface(terrainId, this.playerState.y, hasTilledSoil);
+    const sfxId = pickFootstepSfxId(surface, this.footstepIndex);
+    this.footstepIndex += 1;
+    getAudioEngine().playSfx(sfxId, {
+      volumeScale: this.playerState.isSprinting ? 1.15 : 0.9,
+    });
+  }
+
+  private stepPlayerSwingAnim(dtSec: number): void {
+    if (!this.playerSwingAnim) return;
+    this.playerSwingAnim.elapsed += dtSec;
+    if (this.playerSwingAnim.elapsed >= this.playerSwingAnim.duration) {
+      this.playerSwingAnim = null;
+      return;
+    }
+    const t = this.playerSwingAnim.elapsed / this.playerSwingAnim.duration;
+    const lunge = Math.sin(t * Math.PI) * 0.16;
+    this.playerMesh.group.position.x = this.playerState.x + this.playerSwingAnim.dirX * lunge;
+    this.playerMesh.group.position.z = this.playerState.z + this.playerSwingAnim.dirZ * lunge;
+  }
+
+  private stepObjectHitShakes(dtSec: number): void {
+    if (this.objectHitShakes.size === 0) return;
+    for (const [uid, shake] of this.objectHitShakes.entries()) {
+      shake.elapsed += dtSec;
+      if (shake.elapsed >= shake.duration) {
+        shake.node.position.x = shake.baseX;
+        shake.node.position.z = shake.baseZ;
+        this.objectHitShakes.delete(uid);
+      } else {
+        const progress = shake.elapsed / shake.duration;
+        const amp = (1 - progress) * 0.11;
+        const wave = Math.sin(progress * Math.PI * 5);
+        shake.node.position.x = shake.baseX + wave * amp;
+        shake.node.position.z = shake.baseZ - wave * amp * 0.6;
+      }
+    }
   }
 }

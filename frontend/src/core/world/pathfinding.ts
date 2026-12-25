@@ -1,13 +1,15 @@
 import { getAssetById } from '../../assets/library/catalog';
 import {
   findObjectsAt,
+  getElevationAt,
   getRotatedFootprint,
   getTerrainAt,
   isInBounds,
+  isTileInsideMapShape,
   type MapDocument,
   type PlacedObject,
 } from '../map-editor';
-import { isTileWalkable, type WorldCollisionMap } from './collision';
+import { canStepBetweenTiles, isTileWalkable, type WorldCollisionMap } from './collision';
 
 export interface Waypoint {
   x: number;
@@ -114,8 +116,8 @@ function octileHeuristic(ax: number, ay: number, bx: number, by: number): number
  * (ej. "Río", "Estanque", "Cerca", "Cabaña", "Árbol", "Roca").
  */
 export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number): string {
-  if (!isInBounds(map, tx, ty)) {
-    return 'Límite del mapa';
+  if (!isInBounds(map, tx, ty) || !isTileInsideMapShape(map, tx, ty)) {
+    return 'Límite del valle';
   }
 
   const objects = findObjectsAt(map, tx, ty);
@@ -123,7 +125,9 @@ export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number)
     const asset = getAssetById(objects[i].assetId);
     if (!asset || asset.walkable) continue;
     if (asset.category === 'arboles') return 'Árbol';
+    if (asset.id.startsWith('struct-tree-refuge')) return 'Árbol-Refugio';
     if (asset.id.startsWith('struct-cabin')) return 'Cabaña';
+    if (asset.id.startsWith('bridge-wood-broken')) return 'Puente roto';
     if (asset.id.startsWith('struct-fence')) return 'Cerca';
     if (asset.id.startsWith('res-rock')) return 'Roca';
     if (asset.id.startsWith('res-log')) return 'Tronco';
@@ -142,6 +146,10 @@ export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number)
   if (diag) {
     if (diag.terrainId === 'terrain-water-river') return 'Río';
     if (diag.terrainId === 'terrain-water-pond') return 'Estanque';
+  }
+
+  if (getElevationAt(map, tx, ty) !== 0) {
+    return 'Risco';
   }
 
   return 'Obstáculo';
@@ -166,12 +174,17 @@ function hasWalkableLineOfSight(
   const steps = Math.max(2, Math.ceil(dist * 3.5));
   const clearance = 0.24;
 
+  let prevTx = Math.floor(ax);
+  let prevTy = Math.floor(az);
+
   for (let i = 1; i < steps; i += 1) {
     const t = i / steps;
     const px = ax + (bx - ax) * t;
     const pz = az + (bz - az) * t;
+    const curTx = Math.floor(px);
+    const curTy = Math.floor(pz);
     if (
-      !isTileWalkable(collision, Math.floor(px), Math.floor(pz)) ||
+      !isTileWalkable(collision, curTx, curTy) ||
       !isTileWalkable(collision, Math.floor(px + clearance), Math.floor(pz)) ||
       !isTileWalkable(collision, Math.floor(px - clearance), Math.floor(pz)) ||
       !isTileWalkable(collision, Math.floor(px), Math.floor(pz + clearance)) ||
@@ -179,6 +192,11 @@ function hasWalkableLineOfSight(
     ) {
       return false;
     }
+    if ((curTx !== prevTx || curTy !== prevTy) && !canStepBetweenTiles(collision, prevTx, prevTy, curTx, curTy)) {
+      return false;
+    }
+    prevTx = curTx;
+    prevTy = curTy;
   }
   return true;
 }
@@ -319,7 +337,7 @@ export function findWorldPath(
       const nIdx = ny * width + nx;
       if (closed[nIdx]) continue;
 
-      if (!isTileWalkable(collision, nx, ny)) {
+      if (!isTileWalkable(collision, nx, ny) || !canStepBetweenTiles(collision, cx, cy, nx, ny)) {
         // Solo evaluamos vecinos cardinales bloqueados para diagnosticar la barrera real
         if (dx === 0 || dy === 0) {
           const distToGoal = Math.hypot(nx - goalTx, ny - goalTy);
@@ -331,9 +349,16 @@ export function findWorldPath(
         continue;
       }
 
-      // Evita cortar esquinas en movimientos diagonales
+      // Evita cortar esquinas en movimientos diagonales o trepar riscos por la esquina
       if (dx !== 0 && dy !== 0) {
-        if (!isTileWalkable(collision, cx + dx, cy) || !isTileWalkable(collision, cx, cy + dy)) {
+        if (
+          !isTileWalkable(collision, cx + dx, cy) ||
+          !isTileWalkable(collision, cx, cy + dy) ||
+          !canStepBetweenTiles(collision, cx, cy, cx + dx, cy) ||
+          !canStepBetweenTiles(collision, cx, cy, cx, cy + dy) ||
+          !canStepBetweenTiles(collision, cx + dx, cy, nx, ny) ||
+          !canStepBetweenTiles(collision, cx, cy + dy, nx, ny)
+        ) {
           continue;
         }
       }
@@ -447,4 +472,179 @@ export function findApproachTileForObject(
 
   // Ninguno alcanzable: devolvemos el más cercano para que findWorldPath diagnostique el obstáculo real
   return { x: candidates[0].x + 0.5, z: candidates[0].y + 0.5 };
+}
+
+export interface FrontApproachSuccess {
+  ok: true;
+  alreadyInFront: boolean;
+  waypoint: Waypoint;
+  waypoints: Waypoint[];
+}
+
+export interface FrontApproachBlocked {
+  ok: false;
+  obstacleLabel: string;
+  message: string;
+}
+
+export type FrontApproachResult = FrontApproachSuccess | FrontApproachBlocked;
+
+/**
+ * Devuelve los tiles ubicados directamente frente a la cara frontal (+Z local rotado)
+ * de un objeto según su footprint y rotación (0°=Sur, 90°=Oeste, 180°=Norte, 270°=Este).
+ * Aplica tanto a cofres grandes (2×1) como a cofres chicos de tesoro (1×1) en cualquier mapa.
+ */
+export function getObjectFrontTiles(object: PlacedObject): { x: number; y: number }[] {
+  const asset = getAssetById(object.assetId);
+  const span = asset
+    ? getRotatedFootprint(asset.footprint, object.rotation)
+    : { width: Math.max(1, object.footprint?.width ?? 1), height: Math.max(1, object.footprint?.height ?? 1) };
+
+  const normalizedRot = ((object.rotation % 360) + 360) % 360;
+  const tiles: { x: number; y: number }[] = [];
+
+  if (normalizedRot === 0) {
+    // Frente hacia +Z (Sur)
+    for (let dx = 0; dx < span.width; dx += 1) {
+      tiles.push({ x: object.x + dx, y: object.y + span.height });
+    }
+    return tiles;
+  }
+  if (normalizedRot === 90) {
+    // Frente hacia -X (Oeste)
+    for (let dy = 0; dy < span.height; dy += 1) {
+      tiles.push({ x: object.x - 1, y: object.y + dy });
+    }
+    return tiles;
+  }
+  if (normalizedRot === 180) {
+    // Frente hacia -Z (Norte)
+    for (let dx = 0; dx < span.width; dx += 1) {
+      tiles.push({ x: object.x + dx, y: object.y - 1 });
+    }
+    return tiles;
+  }
+  if (normalizedRot === 270) {
+    // Frente hacia +X (Este)
+    for (let dy = 0; dy < span.height; dy += 1) {
+      tiles.push({ x: object.x + span.width, y: object.y + dy });
+    }
+    return tiles;
+  }
+
+  // Rotaciones diagonales (45°/135°/225°/315°): proyectar vector frontal local (+Z) rotado por -rotRad
+  const rotRad = -(normalizedRot * Math.PI) / 180;
+  const fx = Math.sin(rotRad);
+  const fz = Math.cos(rotRad);
+  const cx = object.x + span.width * 0.5;
+  const cz = object.y + span.height * 0.5;
+  const reachX = span.width * 0.5 + 0.65;
+  const reachZ = span.height * 0.5 + 0.65;
+
+  const primaryTx = Math.floor(cx + fx * reachX);
+  const primaryTy = Math.floor(cz + fz * reachZ);
+  const seen = new Set<string>();
+  const addUnique = (x: number, y: number): void => {
+    const inside =
+      x >= object.x && x < object.x + span.width && y >= object.y && y < object.y + span.height;
+    if (inside) return;
+    const key = `${x},${y}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      tiles.push({ x, y });
+    }
+  };
+  addUnique(primaryTx, primaryTy);
+  addUnique(Math.floor(cx + Math.sign(fx) * reachX), Math.floor(cz));
+  addUnique(Math.floor(cx), Math.floor(cz + Math.sign(fz) * reachZ));
+  return tiles;
+}
+
+/**
+ * Exige que el jugador pueda pararse directamente frente al objeto (ej. frente al cierre de un cofre).
+ * - Si ya está parado sobre un tile frontal caminable, habilita la interacción en el acto.
+ * - Si está lejos o de costado/espaldas, calcula ruta A* únicamente hacia los tiles frontales.
+ * - Si todos los tiles frontales están ocupados o inaccesibles por obstáculos, bloquea la apertura.
+ */
+export function findFrontApproachForObject(
+  map: MapDocument,
+  collision: WorldCollisionMap,
+  object: PlacedObject,
+  fromX: number,
+  fromZ: number
+): FrontApproachResult {
+  const frontTiles = getObjectFrontTiles(object);
+  if (frontTiles.length === 0) {
+    return {
+      ok: false,
+      obstacleLabel: 'Obstáculo',
+      message: 'No es posible acercarse frente a este objeto.',
+    };
+  }
+
+  const playerTx = Math.floor(fromX);
+  const playerTy = Math.floor(fromZ);
+
+  // 1. Si el jugador ya está parado sobre uno de los tiles frontales caminables
+  for (const tile of frontTiles) {
+    if (!isInBounds(map, tile.x, tile.y) || !isTileWalkable(collision, tile.x, tile.y)) {
+      continue;
+    }
+    const txCenter = tile.x + 0.5;
+    const tzCenter = tile.y + 0.5;
+    const sameTile = playerTx === tile.x && playerTy === tile.y;
+    const veryClose = Math.hypot(txCenter - fromX, tzCenter - fromZ) <= 0.62;
+    if (sameTile || veryClose) {
+      return {
+        ok: true,
+        alreadyInFront: true,
+        waypoint: { x: txCenter, z: tzCenter },
+        waypoints: [],
+      };
+    }
+  }
+
+  // 2. Probar tiles frontales caminables ordenados del más cercano al más lejano
+  const walkableFront = frontTiles
+    .filter((tile) => isInBounds(map, tile.x, tile.y) && isTileWalkable(collision, tile.x, tile.y))
+    .map((tile) => ({
+      ...tile,
+      dist: Math.hypot(tile.x + 0.5 - fromX, tile.y + 0.5 - fromZ),
+    }))
+    .sort((a, b) => a.dist - b.dist);
+
+  let lastBlockedReason: { obstacleLabel: string; message: string } | null = null;
+
+  for (const cand of walkableFront) {
+    const goal = { x: cand.x + 0.5, z: cand.y + 0.5 };
+    const path = findWorldPath(map, collision, fromX, fromZ, goal.x, goal.z);
+    if (path.ok) {
+      return {
+        ok: true,
+        alreadyInFront: false,
+        waypoint: goal,
+        waypoints: path.waypoints,
+      };
+    }
+    if (!lastBlockedReason) {
+      lastBlockedReason = { obstacleLabel: path.obstacleLabel, message: path.message };
+    }
+  }
+
+  // 3. Todos los tiles frontales están bloqueados por obstáculos o el camino hacia ellos está cortado
+  if (lastBlockedReason) {
+    return {
+      ok: false,
+      obstacleLabel: lastBlockedReason.obstacleLabel,
+      message: `No podés abrir el cofre: hay un obstáculo impidiendo ponerse frente a él (${lastBlockedReason.obstacleLabel}).`,
+    };
+  }
+
+  const firstFront = frontTiles[0];
+  const obstacleLabel = describeObstacleAtTile(map, firstFront.x, firstFront.y);
+  return {
+    ok: false,
+    obstacleLabel,
+    message: `No podés abrir el cofre: hay un obstáculo frente a él (${obstacleLabel}).`,
+  };
 }

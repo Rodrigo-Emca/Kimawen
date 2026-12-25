@@ -1,5 +1,6 @@
 import { APP_VERSION } from '../../config/app-version';
 import type { TitleMenuAction } from '../../core/types';
+import { getAudioEngine } from '../../platform/audio';
 
 const MENU_MESSAGES: Record<TitleMenuAction, string> = {
   'nueva-partida': 'Próximamente · Aquí comenzará tu primer viaje por el valle de Kimawen',
@@ -62,6 +63,8 @@ export function initTitleMenu(options: TitleMenuOptions = {}): TitleMenuHandle {
     all.forEach((btn) => btn.classList.toggle('is-selected', btn === selectedButton));
   };
 
+  const audio = getAudioEngine();
+
   const moveSelection = (delta: 1 | -1): void => {
     const navigable = getNavigableButtons();
     if (navigable.length === 0) return;
@@ -71,22 +74,37 @@ export function initTitleMenu(options: TitleMenuOptions = {}): TitleMenuHandle {
         ? 0
         : (currentIdx + delta + navigable.length) % navigable.length;
     const nextBtn = navigable[nextIdx];
+    if (nextBtn !== selectedButton) {
+      audio.playSfx('sfx_ui_hover');
+    }
     setSelectedButton(nextBtn);
     nextBtn.focus();
   };
 
   getButtons().forEach((btn) => {
     btn.addEventListener('mouseenter', () => {
-      if (!btn.disabled) setSelectedButton(btn);
+      if (!btn.disabled) {
+        if (btn !== selectedButton) {
+          audio.playSfx('sfx_ui_hover');
+        }
+        setSelectedButton(btn);
+      }
     });
     btn.addEventListener('focus', () => {
       if (!btn.disabled) setSelectedButton(btn);
     });
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
+      audio.playSfx('sfx_ui_click');
       setSelectedButton(btn);
       const action = btn.dataset.menuAction as TitleMenuAction | undefined;
       if (action && options.onAction?.(action) === true) {
+        return;
+      }
+      if (action === 'acerca') {
+        const credits = audio.getActiveCredits();
+        const creditsSuffix = credits.length > 0 ? ` · ${credits.join(' · ')}` : '';
+        showToast(`${MENU_MESSAGES.acerca}${creditsSuffix}`);
         return;
       }
       showToast((action && MENU_MESSAGES[action]) ?? 'Próximamente en Kimawen');

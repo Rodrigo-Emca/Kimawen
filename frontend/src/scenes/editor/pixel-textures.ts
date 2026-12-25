@@ -255,6 +255,66 @@ function drawEarthBank(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillRect(0, 0, size, 1);
 }
 
+function drawCliffRock(ctx: CanvasRenderingContext2D, size: number): void {
+  // Pared de risco estratificada estilo Sea of Stars / mapa-inicial-completo.jpg
+  // Base rocosa cálida ocre-piedra con grietas sepia y labio superior de césped/musgo
+  ctx.fillStyle = '#7b583f';
+  ctx.fillRect(0, 0, size, size);
+
+  const rockTones = ['#9d724e', '#896142', '#735039', '#a97e58', '#684734'];
+  // Bloques rocosos irregulares en 3 estratos
+  const strata = [
+    { y: 6, h: 16 },
+    { y: 22, h: 20 },
+    { y: 42, h: 22 },
+  ];
+  for (let s = 0; s < strata.length; s += 1) {
+    const row = strata[s];
+    let x = (s % 2) * -6;
+    let idx = 0;
+    while (x < size) {
+      const w = 10 + ((s * 11 + idx * 7) % 9);
+      ctx.fillStyle = rockTones[(s * 3 + idx) % rockTones.length];
+      ctx.fillRect(x + 1, row.y + 1, w - 2, row.h - 2);
+
+      // Luz solar cálida arriba-izquierda en cada faceta de roca
+      ctx.fillStyle = 'rgba(246, 212, 152, 0.22)';
+      ctx.fillRect(x + 1, row.y + 1, w - 3, 2);
+
+      // Grieta vertical sepia #2b1e1b entre rocas
+      ctx.fillStyle = '#3b261d';
+      ctx.fillRect(x, row.y, 1, row.h);
+      if ((s + idx) % 3 === 0) {
+        ctx.fillRect(x + Math.floor(w * 0.5), row.y + 4, 1, row.h - 6);
+      }
+
+      // Sombra inferior del estrato
+      ctx.fillStyle = 'rgba(43, 30, 27, 0.34)';
+      ctx.fillRect(x + 1, row.y + row.h - 2, w - 1, 2);
+
+      x += w;
+      idx += 1;
+    }
+  }
+
+  // Sombra cálida de anclaje al piso inferior
+  ctx.fillStyle = 'rgba(43, 30, 27, 0.36)';
+  ctx.fillRect(0, size - 5, size, 5);
+
+  // Labio superior de pasto/musgo cayendo en mechones orgánicos sobre el risco
+  for (let x = 0; x < size; x += 2) {
+    const overhang = 5 + ((x * 13 + 7) % 6);
+    ctx.fillStyle = '#4e6c31';
+    ctx.fillRect(x, 0, 2, overhang + 1);
+    ctx.fillStyle = '#6f8e3f';
+    ctx.fillRect(x, 0, 2, Math.max(2, overhang - 2));
+    ctx.fillStyle = '#97af54';
+    ctx.fillRect(x, 0, 2, 2);
+    ctx.fillStyle = '#2b1e1b';
+    ctx.fillRect(x, overhang + 1, 2, 1);
+  }
+}
+
 /**
  * Conjunto compartido de materiales Three.js con texturas Soft Pixel Art
  * calibradas con la paleta cálida "Valle al Atardecer" de Kimawen.
@@ -273,8 +333,10 @@ export class PixelMaterialPalette {
   public readonly bark: THREE.MeshLambertMaterial;
   public readonly woodRings: THREE.MeshLambertMaterial;
   public readonly mossAccent: THREE.MeshLambertMaterial;
+  public readonly ironForged: THREE.MeshLambertMaterial;
   public readonly clothAccent: THREE.MeshLambertMaterial;
   public readonly earthBank: THREE.MeshLambertMaterial;
+  public readonly cliffRock: THREE.MeshLambertMaterial;
   public readonly bushLeaf: THREE.MeshLambertMaterial;
   public readonly sproutLeaf: THREE.MeshLambertMaterial;
   public readonly stemGreen: THREE.MeshLambertMaterial;
@@ -309,6 +371,7 @@ export class PixelMaterialPalette {
     );
     const ringsTex = createPixelCanvasTexture(32, drawWoodRings);
     const earthBankTex = createPixelCanvasTexture(32, drawEarthBank);
+    const cliffRockTex = createPixelCanvasTexture(64, drawCliffRock);
     const bushLeafTex = createPixelCanvasTexture(
       32,
       (ctx, s) => drawLeafCluster(ctx, s, ['#44642a', '#5b7e35', '#789b42', '#9fb855']),
@@ -336,6 +399,7 @@ export class PixelMaterialPalette {
       barkTex,
       ringsTex,
       earthBankTex,
+      cliffRockTex,
       bushLeafTex,
       sproutLeafTex
     );
@@ -353,8 +417,10 @@ export class PixelMaterialPalette {
     this.bark = this.track(new THREE.MeshLambertMaterial({ map: barkTex }));
     this.woodRings = this.track(new THREE.MeshLambertMaterial({ map: ringsTex }));
     this.mossAccent = this.track(new THREE.MeshLambertMaterial({ color: 0x6f8d42 }));
+    this.ironForged = this.track(new THREE.MeshLambertMaterial({ color: 0x524a4c }));
     this.clothAccent = this.track(new THREE.MeshLambertMaterial({ color: 0xd96e4c }));
     this.earthBank = this.track(new THREE.MeshLambertMaterial({ map: earthBankTex }));
+    this.cliffRock = this.track(new THREE.MeshLambertMaterial({ map: cliffRockTex }));
     this.bushLeaf = this.track(new THREE.MeshLambertMaterial({ map: bushLeafTex }));
     this.sproutLeaf = this.track(new THREE.MeshLambertMaterial({ map: sproutLeafTex }));
     this.stemGreen = this.track(new THREE.MeshLambertMaterial({ color: 0x567738 }));

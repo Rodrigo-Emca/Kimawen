@@ -3,10 +3,16 @@ import { getRotatedFootprint } from './map-operations';
 import {
   LEGACY_MAP_FORMAT_VERSION,
   MAP_FORMAT_VERSION,
+  MAX_ELEVATION_LEVEL,
+  MIN_ELEVATION_LEVEL,
   type DiagonalTileOverlay,
   type MapDocument,
+  type MapShape,
   type ObjectRotation,
   type PlacedObject,
+  type RampDirection,
+  type RampTile,
+  type TileCoord,
   type TileSplitCorner,
 } from './types';
 
@@ -16,6 +22,7 @@ export type MapParseResult =
 
 const VALID_ROTATIONS = new Set<ObjectRotation>([0, 45, 90, 135, 180, 225, 270, 315]);
 const VALID_CORNERS = new Set<TileSplitCorner>(['nw', 'ne', 'sw', 'se']);
+const VALID_RAMP_DIRS = new Set<RampDirection>(['n', 's', 'e', 'w']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -191,6 +198,69 @@ export function parseMapDocument(rawJson: string): MapParseResult {
     }
   }
 
+  const shape: MapShape | undefined =
+    parsed.shape === 'hex' || parsed.shape === 'rect' ? parsed.shape : undefined;
+
+  let elevationCells: number[] | undefined;
+  if (parsed.elevationCells !== undefined) {
+    if (!Array.isArray(parsed.elevationCells) || parsed.elevationCells.length !== expectedCells) {
+      return {
+        ok: false,
+        error: `La grilla de elevaciones debe tener exactamente ${expectedCells} celdas.`,
+      };
+    }
+    elevationCells = new Array<number>(expectedCells);
+    for (let i = 0; i < expectedCells; i += 1) {
+      const val = parsed.elevationCells[i];
+      if (!Number.isInteger(val) || val < MIN_ELEVATION_LEVEL || val > MAX_ELEVATION_LEVEL) {
+        return {
+          ok: false,
+          error: `Nivel de elevación inválido en celda #${i}.`,
+        };
+      }
+      elevationCells[i] = val;
+    }
+  }
+
+  let ramps: RampTile[] | undefined;
+  if (parsed.ramps !== undefined) {
+    if (!Array.isArray(parsed.ramps)) {
+      return { ok: false, error: 'La lista de rampas (ramps) es inválida.' };
+    }
+    const bounds = { width: parsed.width, height: parsed.height };
+    ramps = [];
+    for (let i = 0; i < parsed.ramps.length; i += 1) {
+      const entry = parsed.ramps[i];
+      if (!isRecord(entry) || !Number.isInteger(entry.x) || !Number.isInteger(entry.y)) {
+        return { ok: false, error: `La rampa #${i} tiene coordenadas inválidas.` };
+      }
+      if (!isInBounds(bounds, entry.x as number, entry.y as number)) {
+        return { ok: false, error: `La rampa #${i} está fuera del mapa.` };
+      }
+      if (!VALID_RAMP_DIRS.has(entry.upDir as RampDirection)) {
+        return { ok: false, error: `La rampa #${i} tiene dirección inválida.` };
+      }
+      ramps.push({
+        x: entry.x as number,
+        y: entry.y as number,
+        upDir: entry.upDir as RampDirection,
+      });
+    }
+  }
+
+  let spawnPoint: TileCoord | undefined;
+  if (parsed.spawnPoint !== undefined) {
+    const bounds = { width: parsed.width, height: parsed.height };
+    if (
+      isRecord(parsed.spawnPoint) &&
+      Number.isInteger(parsed.spawnPoint.x) &&
+      Number.isInteger(parsed.spawnPoint.y) &&
+      isInBounds(bounds, parsed.spawnPoint.x as number, parsed.spawnPoint.y as number)
+    ) {
+      spawnPoint = { x: parsed.spawnPoint.x as number, y: parsed.spawnPoint.y as number };
+    }
+  }
+
   const createdAt =
     typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date().toISOString();
   const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : createdAt;
@@ -203,9 +273,13 @@ export function parseMapDocument(rawJson: string): MapParseResult {
       name: parsed.name.trim(),
       width: parsed.width,
       height: parsed.height,
+      ...(shape ? { shape } : {}),
       baseTerrainId: parsed.baseTerrainId,
       terrainPalette: [...(parsed.terrainPalette as string[])],
       terrainCells: [...(parsed.terrainCells as number[])],
+      ...(elevationCells ? { elevationCells } : {}),
+      ...(ramps ? { ramps } : {}),
+      ...(spawnPoint ? { spawnPoint } : {}),
       diagonalTiles,
       objects,
       createdAt,

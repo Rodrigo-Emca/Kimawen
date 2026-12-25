@@ -6,6 +6,64 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.6.0`.
+
+### Agregado
+- **Sistema híbrido de audio (BGM, Ambiente y SFX) y Estudio de Audio Dev (`#023`, `T-050`, `docs/23 - Sistema Híbrido de Audio, Música (BGM), Ambiente y SFX.md`):**
+  - Motor Web Audio híbrido (`KimawenAudioEngine`) con música cálida, ambientes naturales y 26 efectos SFX listos de fábrica más soporte *plug-and-play* de pistas `.ogg`/`.mp3` desde `public/audio/manifest.json`.
+  - Ajustes de audio ampliados a **3 canales independientes en tiempo real** (*Música*, *Ambiente* y *Efectos SFX*) en portada y en la Guía del Viajero.
+  - Sonidos configurables por objeto y pestaña `🎵 Música y Sonidos` dentro de `#dev-interactions` (solo `DEV`).
+- **Mapa hexagonal, terreno orgánico, sistema de relieve 3D y «El Claro del Árbol-Refugio» (`#025`, `docs/25 - Mapa Hexagonal, Terreno Orgánico, Relieve 3D y El Claro del Árbol-Refugio.md`):**
+  - Silueta externa **hexagonal (`shape: 'hex'`)** alineada a la cámara isométrica `45°` manteniendo grilla interna cuadrada + triángulos y base de diorama hexagonal.
+  - **Terreno orgánico sin bordes cuadrados en L** mediante *Pixel-Quantized Terrain Splatting* en shader sobre `MeshLambertMaterial` (1 draw call terrestre, nitidez pixel art, iluminación dinámica y sombras suaves).
+  - **Sistema de relieve (`elevationCells` + `ramps`)** con riscos rocosos automáticos (`cliffRock`), colisiones/A\* que bloquean acantilados sin rampa, interpolación continua sobre rampas y herramienta **⛰ Relieve** en `#dev-maps`.
+  - Rediseño completo del mapa inicial `80×80` **«El Claro del Árbol-Refugio»**: spawn dentro del **Cráter de Caída** (`nivel -1`) con rampa de salida, **Gran Árbol-Refugio** (`5×4`, oclusión `0.4`), **fogata animada** a ~7 FPS con `PointLight` parpadeante y halo cálido, cofre con musgo, huerta `4×4`, tocón con hacha, riscos perimetrales y río ancho con **puente roto** hacia la cabaña y el farol de la orilla opuesta.
+- **Toggle exclusivo DEV de inicio rápido (`#024`):** en `⚙ Ajustes → Modo Desarrollador` (eliminado en Producción), permite saltar el Test del Viajero y creación de personaje para entrar directo al mapa con el viajero de prueba `Kaelo`.
+
+### Cambiado
+- **Migración del mapa jugable a cámara isométrica diagonal fija (`#024`, `docs/24 - Migración a Cámara Isométrica Diagonal Fija y Sprites 2D Pixel Art.md`):**
+  - Eliminada la rotación horizontal 360° (`Q`/`E` y clic de rueda) en el mapa jugable y Editor de Mapas jugables *(sin alterar el Mapamundi / Atlas)*, manteniendo intactos el zoom `125%–250%` con rebote elástico y el paneo con clic derecho.
+  - Migrados 17 activos a sprites 2D Soft Pixel Art con iluminación dinámica de Three.js, sombras reales unificadas por silueta (sin óvalos planos falsos) y transparencia automática por oclusión (`~0.4`) al caminar detrás de árboles o estructuras altas.
+  - Regenerados 10 sprites en estilo *hi-bit Sea of Stars* (rediseño completo de los 3 arbustos, cercas, estaca, brotes, juncos, nenúfares y flores silvestres).
+
+## [0.5.0] - 2026-12-17
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.5.0`.
+
+### Agregado
+- **Interactividad de mundo, tala por PS, agricultura y Editor Dev (`#021`, `T-005`, `T-043`, `docs/21 - Interactividad de Objetos, Tala por PS, Granja y Editor Dev.md`):**
+  - Sistema de tala de árboles por PS y ataque/cadencia del hacha con rareza de `1` a `5` estrellas (`★`), recompensas graduadas y regeneración automática en tiempo real (*tronco talado → brote en crecimiento → árbol adulto*).
+  - Sistema de agricultura en tierra fértil con siembra desde la mochila, ciclos de riego, brote y cosecha sincronizados por marcas de tiempo reales mediante el reloj unificado `WorldClock`.
+  - Nuevo **menú radial de 12 casilleros** tipo reloj con foco 3D sobre el objeto seleccionado, paginación en casilleros `8` (Volver/Anterior) y `4` (Siguiente), y submenú `🌱 Sembrar → Semillas`.
+  - Nuevo **Editor de Interactividad** en Modo Desarrollador (`#dev-interactions`, solo `DEV`) con **Simulador In-Play** a escala real del juego y filtros por interactividad y tier.
+- **Almacenamiento espacial: Cofre 12×8 con musgo y Mochila de 4 bolsillos (`#022`, `T-044`, `docs/22 - Almacenamiento en Cofre de la Cabaña y Modal Dual Mochila-Cofre.md`):**
+  - Nuevo **Cofre de Madera con Musgo (`2×1` tiles)** junto a la cabaña inicial (sprite HD-2D `256×256` + modelo 3D) con regla de **acceso frontal estricto** (`findFrontApproachForObject`) y cuadrícula espacial `12×8` (`96` casilleros, persistente al guardar/cargar con `gridX`/`gridY`).
+  - **Mochila auto-organizada en 4 bolsillos** (*Principal `8×4`, Delantero `6×3`, Semillas `3×3`, Herramientas `3×3`*) con 5 ilustraciones Soft Pixel Art del bolso gastado (`public/assets/ui/bolso/`) y tamaños espaciales (`W×H`) + stacks realistas (`1–10`) por objeto.
+  - Traspaso ágil entre Mochila y Cofre: **arrastrar** mueve el grupo entero o reubica dentro de la cuadrícula; **clic simple** transfiere de inmediato si es `1` unidad o abre el selector de cantidad si el bloque tiene más de `1`.
+
+### Cambiado
+- **Rediseño visual oficial «Madera y Pergamino» en Almacenamiento y Libro (`#022`, `T-046` a `T-049`, `docs/guia-de-estilo-ui.md`):**
+  - Paleta oficial normalizada en `tokens.css` (sin contornos `#000000`, madera `#5C3B24`/`#3A2314`, pergamino `#EFE2C6`/`#DFCCA6`, casillas biseladas `#E2CEAB` y acentos dorados `#E5B567`).
+  - Modal dual Mochila ↔ Cofre con cabeceras de altura igualada, enredaderas botánicas ilustradas en PNG transparente y fondos integrados del bolso y del cofre abierto.
+  - Libro «Guía del Viajero» renovado con **portada vertical tradicional (`3:4`) en cuero repujado** (conservando copia de respaldo de la portada horizontal), **personaje animado en vivo** dentro del medallón central de bronce y pergamino, y las 9 páginas internas montadas sobre libro abierto ilustrado con pestañas laterales derechas.
+
+### Corregido
+- **`B-010` (`#021`):** Cultivos y rebrotes de árboles ahora actualizan su apariencia 3D y colisiones de forma autónoma en tiempo real a través de `WorldClock` incluso al estar en pausa o al regresar a la pestaña, sin requerir clics manuales.
+- **`B-011` (`#021`):** Ajustada el área clicable del personaje a un óvalo ceñido a cabeza y torso para evitar que interfiera con parcelas y objetos adyacentes.
+
+## [0.4.1] - 2026-12-17
+
+> **Tipo de versión:** Bugfix (`PATCH`) · Prefijo sincronizado con `Kimawen-Backend 0.4.x`.
+
+### Corregido
+- **Atajo de la Guía del Viajero en Pantalla Completa (`#020`, `B-009`, `docs/20 - Atajo del Libro en Pantalla Completa (B-009).md`):**
+  - Agregado **`Tab`** como atajo universal dedicado para abrir y cerrar la Guía del Viajero en todos los navegadores (incluidos Firefox y Safari) sin abandonar nunca Pantalla Completa, respetando campos de texto y modales activos.
+  - Activado **Keyboard Lock** automático (`navigator.keyboard.lock(['Escape'])`) en navegadores compatibles (Chrome, Edge, Brave, Opera y PC Electron): un **toque corto de `Esc`** abre/cierra el libro sin salir de Pantalla Completa, mientras que **mantener `Esc`** o pulsar **`F` / `⛶`** sale limpiamente.
+  - Añadido aviso breve anclado debajo del botón `⛶` al entrar en Pantalla Completa y actualizadas las pistas visuales del HUD y del libro a **`Tab` / `Esc`**.
+  - Eliminado manejador duplicado de la tecla `F` en `WorldViewport`.
+
 ## [0.4.0] - 2026-12-16
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.4.0`.

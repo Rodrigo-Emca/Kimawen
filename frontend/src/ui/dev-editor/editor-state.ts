@@ -4,8 +4,10 @@ import {
   type AssetDefinition,
 } from '../../assets/library';
 import {
+  adjustElevationBrush,
   canPlaceObject,
   clearDiagonalTileAt,
+  clearRampTile,
   cloneMapDocument,
   findConnectedObjectsOfSameType,
   findObjectAt,
@@ -21,16 +23,19 @@ import {
   paintTerrainTriangle,
   placeObject,
   removeObjectByUid,
+  setRampTile,
   type BrushSize,
   type MapDocument,
   type ObjectRotation,
   type PlacedObject,
+  type RampDirection,
   type TileCoord,
 } from '../../core/map-editor';
 import type { TileCornerHit } from '../../scenes/editor/camera-math';
 
-export type EditorTool = 'move' | 'paint' | 'place' | 'erase' | 'eyedropper';
+export type EditorTool = 'move' | 'paint' | 'elevate' | 'place' | 'erase' | 'eyedropper';
 export type PaintMode = 'brush' | 'rect' | 'fill';
+export type ElevationToolMode = 'raise' | 'lower' | 'ramp' | 'clear-ramp';
 
 export const ROTATION_STEPS: readonly ObjectRotation[] = [0, 45, 90, 135, 180, 225, 270, 315];
 
@@ -80,6 +85,8 @@ export class MapEditorState {
 
   public activeTool: EditorTool = 'move';
   public paintMode: PaintMode = 'brush';
+  public elevationMode: ElevationToolMode = 'raise';
+  public rampDirection: RampDirection = 'n';
   public selectedTerrainId: string;
   public selectedPropId: string | null = null;
   public brushSize: BrushSize = 1;
@@ -652,6 +659,33 @@ export class MapEditorState {
         outcome.terrainChanged = changed > 0;
       }
       if (outcome.terrainChanged) this.strokeDirty = true;
+      return outcome;
+    }
+
+    if (this.activeTool === 'elevate') {
+      if (this.elevationMode === 'raise' || this.elevationMode === 'lower') {
+        const delta = this.elevationMode === 'raise' ? 1 : -1;
+        const changed = adjustElevationBrush(
+          this.workingMap,
+          hit.x,
+          hit.y,
+          delta,
+          this.brushSize
+        );
+        outcome.terrainChanged = changed > 0;
+        outcome.objectsChanged = changed > 0;
+        if (changed > 0) this.strokeDirty = true;
+        return outcome;
+      }
+      if (this.elevationMode === 'ramp') {
+        const changed = setRampTile(this.workingMap, hit.x, hit.y, this.rampDirection);
+        outcome.terrainChanged = changed;
+        if (changed) this.strokeDirty = true;
+        return outcome;
+      }
+      const cleared = clearRampTile(this.workingMap, hit.x, hit.y);
+      outcome.terrainChanged = cleared;
+      if (cleared) this.strokeDirty = true;
       return outcome;
     }
 

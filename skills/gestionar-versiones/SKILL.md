@@ -41,6 +41,9 @@ Esta skill estandariza el ciclo de versiones del videojuego para trabajar de for
 >    - **Tipo de versión** (`Actualización`, `Parche`, `Bugfix`, `Balanceo` o `Mejora`)
 >    - **Detalle claro de cambios** en `CHANGELOG.md` y (una vez implementada `T-030`) en el manifiesto de **Notas de la Versión** visible para jugadores dentro del Frontend.
 >
+> 4. **En pasajes `develop` → `main`, preguntar por Ejecutables PC y Portable (`generar-ejecutable-pc`):** revisar la versión actual en `frontend/PC-PORTABLE/` y `frontend/PC-INSTALADOR/` y preguntar explícitamente al usuario si desea actualizarlos, indicando explícitamente la versión actual y la versión destino (ej. `v0.3.1 → v0.4.0`).
+> 5. **En actualizaciones de `develop`, revisar Preview Environments residuales de AWS:** verificar `aws amplifygen3 branch list --all --profile Kimawen` y proponer la limpieza de toda rama residual de `preview` para conservar únicamente `develop` (más `production`).
+>
 > No completar el pasaje a `develop` / `main` sin antes recibir confirmación del usuario sobre el número de versión (o confirmación explícita de omitir el bump en un caso excepcional).
 
 ## Política de Parches de Balanceo y Notificación a Jugadores

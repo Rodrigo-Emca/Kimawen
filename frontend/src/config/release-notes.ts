@@ -36,6 +36,46 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-24',
+    kind: 'MINOR',
+    title: 'Audio Completo, Vista Isométrica Fija 2D y El Claro del Árbol-Refugio',
+    summary:
+      '¡El valle cobra vida con música, ambiente y un nuevo inicio! Sumamos sistema híbrido de audio en 3 canales, cámara isométrica diagonal fija con sprites 2D pixel art y el rediseño hexagonal de «El Claro del Árbol-Refugio» con relieve real.',
+    highlights: [
+      'Música, ambiente y efectos (SFX): nueva banda sonora cálida en portada, Test del Viajero, Libro y valle; ambiente natural de viento y pájaros; 26 efectos de pasos, tala, cultivo, cofre y UI; y 3 controles independientes en Ajustes (Música, Ambiente y Efectos).',
+      'Cámara isométrica diagonal fija (45°) y arte 2D pixel art: conservamos el zoom 125%–250% y sumamos sombras reales por silueta, iluminación dinámica, transparencia suave (~0.4) al pasar detrás de árboles o estructuras y rediseño completo de arbustos, cercas y flora.',
+      'Nuevo escenario inicial hexagonal «El Claro del Árbol-Refugio» (80×80): terreno orgánico sin bordes cuadrados, sistema de relieve 3D con riscos y rampas caminables, inicio dentro del Cráter de Caída, Gran Árbol-Refugio ancestral, fogata animada con luz cálida y río ancho con puente roto hacia la cabaña de la orilla opuesta.',
+    ],
+  },
+  {
+    version: '0.5.0',
+    date: '2026-12-17',
+    kind: 'MINOR',
+    title: 'Tala, Agricultura, Cofre Espacial 12×8, Mochila por Bolsillos y Nuevo Libro',
+    summary:
+      'Gran actualización de jugabilidad e interfaz: ya podés talar árboles, cultivar tu parcela, guardar tus recursos en el cofre de la cabaña con cuadrícula espacial y disfrutar del rediseño ilustrado «Madera y Pergamino» en el inventario y la Guía del Viajero.',
+    highlights: [
+      'Tala y agricultura vivas: talá árboles por resistencia y rareza (1 a 5★) con regeneración automática en tiempo real (tronco → brote → adulto) y sembrá, regá y cosechá en tierra fértil con actualización automática sin recargar.',
+      'Nuevo menú radial de 12 casilleros tipo reloj al tocar objetos del valle (con foco 3D, paginación y acceso directo a Sembrar → Semillas) y ajuste fino del área clicable del personaje.',
+      'Almacenamiento espacial realista: cofre 2×1 con musgo junto a la cabaña (cuadrícula 12×8 persistente y acceso frontal) y mochila auto-organizada en 4 bolsillos ilustrados (Principal, Delantero, Semillas y Herramientas). Arrastrá para mover grupos enteros o hacé clic simple para mover 1 unidad al instante o elegir cantidad.',
+      'Rediseño oficial «Madera y Pergamino»: nuevas ilustraciones botánicas en Cofre y Mochila, y Guía del Viajero renovada con portada vertical en cuero repujado, personaje animado en vivo en el medallón central y páginas abiertas en pergamino con pestañas derechas.',
+    ],
+  },
+  {
+    version: '0.4.1',
+    date: '2026-12-17',
+    kind: 'PATCH',
+    title: 'Atajo Tab / Esc para la Guía del Viajero en Pantalla Completa',
+    summary:
+      'Corregimos el conflicto de la tecla Esc en Pantalla Completa para que puedas abrir y cerrar la Guía del Viajero sin salir del modo inmersivo.',
+    highlights: [
+      'Nuevo atajo universal Tab para abrir y cerrar la Guía del Viajero en cualquier navegador sin salir de Pantalla Completa.',
+      'En navegadores compatibles y en la app de PC, un toque corto de Esc abre o cierra el libro sin abandonar Pantalla Completa (mantené pulsado Esc o presioná F / ⛶ para salir).',
+      'Aviso breve al activar Pantalla Completa y pistas de teclado actualizadas en pantalla (Tab / Esc).',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-16',
     kind: 'MINOR',

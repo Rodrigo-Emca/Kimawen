@@ -14,7 +14,9 @@ Historial vivo de errores detectados en **Kymos-Frontend**, su causa raíz, solu
 | B-006 | Indicador de versión del menú principal quedó fijo en `v0.1.0` tras subir a `v0.2.0` | Media | Resuelto (11/12/2026) | `#012` |
 | B-007 | Abrir Condiciones del Servicio / Política de Privacidad desde Cuenta y pulsar «Volver» regresaba a la pantalla inicial perdiendo los datos escritos | Media | Resuelto (16/12/2026) | `#015` |
 | B-008 | Scroll vertical innecesario en el modal de `⚙ Ajustes` cortando la sección Pantalla | Baja | Resuelto (16/12/2026) | `#016` |
-| B-009 | Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen en navegador al intentar abrir/cerrar el libro) | Alta | Abierto (16/12/2026) | Pendiente |
+| B-009 | Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen en navegador al intentar abrir/cerrar el libro) | Alta | Resuelto (16/12/2026) | `#020` |
+| B-010 | Cultivos maduros tras pausa/foco quedaban con visual de brote hasta cosechar uno | Media | Resuelto (17/12/2026) | `#021` |
+| B-011 | Área clicable del personaje demasiado grande bloqueando clics en celdas de cultivo adyacentes | Media | Resuelto (17/12/2026) | `#021` |
 
 ---
 
@@ -161,14 +163,53 @@ Al abrir `⚙ Ajustes` desde el menú inicial (tanto en `develop`/Producción co
 ### B-009 - Conflicto de la tecla `Esc` en Pantalla Completa (sale de fullscreen al abrir/cerrar la Guía del Viajero)
 
 - **Severidad:** Alta *(UX / atajo de uso muy frecuente en partida)*
-- **Estado:** Abierto (registrado el 16/12/2026)
-- **Módulo afectado:** `src/platform/fullscreen.ts`, `src/scenes/world/world-viewport.ts`, `src/ui/world/game-menu.view.ts`, `src/ui/world/world.view.ts`
+- **Estado:** Resuelto el 16/12/2026 en `#020` (`020-bugfix-atajo-libro-pantalla-completa`)
+- **Módulo afectado:** `src/platform/fullscreen.ts`, `src/ui/common/global-fullscreen-button.ts`, `src/core/world/game-menu.ts`, `src/scenes/world/world-viewport.ts`, `src/ui/world/world.view.ts`, `src/ui/world/game-menu-sections.ts`
 
 #### 1. Síntoma y pasos para reproducir
-Al jugar en **Pantalla Completa (`⛶` / `F`)** desde navegador web y presionar **`Esc`** para abrir o cerrar el libro (**Guía del Viajero**), el navegador intercepta `Esc` para abandonar el modo Pantalla Completa.
+Al jugar en **Pantalla Completa (`⛶` / `F`)** desde navegador web y presionar **`Esc`** para abrir o cerrar el libro (**Guía del Viajero**), el navegador interceptaba `Esc` para abandonar el modo Pantalla Completa.
 
 #### 2. Causa raíz
-Por seguridad de los navegadores web (Fullscreen API), la tecla `Esc` fuerza la salida de Pantalla Completa a nivel del sistema/navegador (a diferencia de la app de escritorio PC Electron). Como `Esc` también es el atajo principal del libro in-game —una función de uso constante—, ambos comportamientos colisionan.
+Por seguridad de la Fullscreen API de los navegadores web, la tecla `Esc` fuerza la salida de Pantalla Completa a nivel del navegador salvo que la app solicite **Keyboard Lock** (`navigator.keyboard.lock(['Escape'])`, soportado en Chromium/Edge/Electron) o brinde un atajo dedicado adicional compatible con todos los navegadores (Firefox, Safari, etc.). Además, `WorldViewport` tenía un manejador duplicado de `KeyF` que colisionaba con `mountGlobalFullscreenButton()`.
 
-#### 3. Enfoques a evaluar para la corrección
-- Evaluar `navigator.keyboard.lock(['Escape'])` en navegadores compatibles (Chromium exige mantener pulsado `Esc` ~1 s para salir de fullscreen, liberando el toque corto para el libro) combinado con una **tecla dedicada adicional** (por ejemplo `Tab` o `B`) que funcione en 100 % de navegadores (Firefox, Safari, Edge, Chrome) y actualizar las pistas de atajos del HUD y del libro.
+#### 3. Solución y verificación de regresión
+1. **Keyboard Lock automático en Pantalla Completa (`src/platform/fullscreen.ts`, `src/ui/common/global-fullscreen-button.ts`):** al entrar en Pantalla Completa (y al recuperar el foco de la ventana), se solicita `navigator.keyboard.lock(['Escape'])` en navegadores compatibles (Chrome, Edge, Brave, Opera, Electron) y se libera con `unlock()` al salir. Así, un **toque corto de `Esc`** abre/cierra el libro sin salir de Pantalla Completa, mientras que **mantener pulsado `Esc`** o pulsar **`F` / `⛶`** sale limpiamente (se ignora `event.repeat` para evitar parpadeos al mantener `Esc`).
+2. **Atajo dedicado universal `Tab` (`src/core/world/game-menu.ts`, `src/ui/world/world.view.ts`):** se incorporó `resolveBookToggleKey()` habilitando **`Tab`** para abrir y cerrar la Guía del Viajero en 100 % de los navegadores (incluidos Firefox y Safari) sin abandonar nunca Pantalla Completa, respetando entradas de texto (`INPUT`/`TEXTAREA`/`SELECT`/`contentEditable`) y modales externos (`AccountModal`, `ConnectionHealthModal`, `AuthRequiredToSaveModal`).
+3. **Limpieza y pistas UI:** se eliminó el listener duplicado de `KeyF` en `WorldViewport` y se actualizaron los tooltips y ayudas visibles en HUD y Libro a **`Tab` / `Esc`** (y en `⛶` activo a *«F o mantener Esc»* cuando aplica).
+4. **Validación:** nuevas pruebas unitarias en `tests/fullscreen.test.ts` y `tests/game-menu.test.ts` (`172/172` tests en verde) + `npm run build` limpio (`dev_chunks=0`).
+
+---
+
+### B-010 - Cultivos maduros tras pausa o cambio de ventana quedaban con imagen de brote hasta cosechar uno
+
+- **Severidad:** Media *(sincronización visual de cultivos in-game)*
+- **Estado:** Resuelto el 17/12/2026 en `#021` (`021-feature-interactividad-objetos-tala-y-granja`)
+- **Módulo afectado:** `src/ui/world/world.view.ts`, `src/core/gameplay/farm-engine.ts`
+
+#### 1. Síntoma y pasos para reproducir
+Tras regar varios cultivos y dejar al personaje en pausa (o volver de la pausa/ventana), cuando los cultivos ya estaban listos para cosechar su malla 3D continuaba mostrando la etapa de brote; recién al cosechar uno de ellos, el resto de las parcelas actualizaba su visual a fruto maduro.
+
+#### 2. Causa raíz
+`stepLiveFarmPlots()` en `WorldView` retornaba temprano cuando `this.viewport.isPaused()` era `true` (pese a que el crecimiento usa tiempo real de reloj `Date.now()`) y tampoco se disparaba al salir de pausa, al recuperar el foco de la ventana ni antes de abrir el menú contextual. Además, el redondeo acumulado a 2 decimales en `advanceFarmPlot()` podía arrastrar centésimas tras muchos ticks.
+
+#### 3. Solución y verificación de regresión
+1. Se habilitó el avance visual continuo de cultivos y rebrotes en tiempo real cada `500 ms` sin bloquearlo por pausa, disparando además una sincronización inmediata al cerrar la pausa/modales, al volver a la pestaña (`visibilitychange` / `window.focus`) y antes de construir el menú contextual del objeto.
+2. Se aumentó la precisión interna de `advanceFarmPlot()` a milésimas con ajuste exacto al umbral `totalRequiredSec`.
+3. Cubierto con prueba de regresión multi-tick en `tests/gameplay-interactions.test.ts` y verificado con `npm --prefix frontend test` (`177/177`) y `npm --prefix frontend run build`.
+
+---
+
+### B-011 - Área clicable del personaje demasiado grande bloqueando clics en parcelas de cultivo adyacentes
+
+- **Severidad:** Media *(UX / precisión de interacción en huerta)*
+- **Estado:** Resuelto el 17/12/2026 en `#021` (`021-feature-interactividad-objetos-tala-y-granja`)
+- **Módulo afectado:** `src/scenes/world/player-mesh.ts`
+
+#### 1. Síntoma y pasos para reproducir
+Al pararse junto a las parcelas de Tierra Arada o entre cultivos, intentar hacer clic sobre las celdas vecinas abría accidentalmente el menú contextual del personaje en lugar del menú del cultivo.
+
+#### 2. Causa raíz
+`PlayerCharacterMesh.getHoverTargetMeshes()` devolvía el plano completo del spritesheet (`spriteMesh`, `~1.91 × 1.91` tiles incluyendo toda su área transparente lateral/superior) más el cartel de nombre (`nameplate.mesh`), interceptando el raycaster mucho antes que los objetos cercanos.
+
+#### 3. Solución y verificación de regresión
+Se incorporó un hitbox ovalado invisible dedicado (`hitColliderMesh`, `CircleGeometry` con `colorWrite: false` / `depthWrite: false`) centrado exclusivamente sobre el torso y la cabeza del personaje (`~0.46 × 0.84` tiles, `PLAYER_HITBOX_WIDTH_RATIO = 0.24`, `PLAYER_HITBOX_HEIGHT_RATIO = 0.44`, `PLAYER_HITBOX_CENTER_Y_RATIO = 0.37`), excluyendo márgenes, extremidades, orejas/astas y el cartel de nombre. Validado con pruebas unitarias en `tests/gameplay-interactions.test.ts` y `npm --prefix frontend run build`.

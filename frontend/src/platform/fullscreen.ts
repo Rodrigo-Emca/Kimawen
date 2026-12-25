@@ -12,6 +12,58 @@ interface LockableOrientation {
   lock?: (orientation: 'landscape' | 'portrait' | 'any') => Promise<void>;
 }
 
+interface LockableKeyboard {
+  lock?: (keyCodes?: string[]) => Promise<void>;
+  unlock?: () => void;
+}
+
+interface KeyboardLockNavigator extends Navigator {
+  keyboard?: LockableKeyboard;
+}
+
+/**
+ * Comprueba si el navegador soporta Keyboard Lock API (Chrome, Edge, Brave, Opera, Electron)
+ * para capturar pulsaciones cortas de `Escape` dentro de Pantalla Completa (`B-009`).
+ */
+export function isEscapeKeyLockSupported(nav: Navigator | undefined = getNavigator()): boolean {
+  if (!nav) return false;
+  const kb = (nav as KeyboardLockNavigator).keyboard;
+  return Boolean(kb && typeof kb.lock === 'function');
+}
+
+/**
+ * Solicita bloqueo de la tecla `Escape` en Pantalla Completa (best-effort).
+ * En navegadores Chromium compatibles, un toque corto de `Esc` llega al juego sin salir de
+ * Pantalla Completa, mientras que mantener pulsado `Esc` (~1 s) o pulsar `F` permite salir.
+ */
+export async function lockEscapeKeyForFullscreen(
+  nav: Navigator | undefined = getNavigator()
+): Promise<boolean> {
+  if (!isEscapeKeyLockSupported(nav)) {
+    return false;
+  }
+  const kb = (nav as KeyboardLockNavigator).keyboard;
+  try {
+    await kb?.lock?.(['Escape']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Libera el bloqueo de la tecla `Escape` al salir de Pantalla Completa.
+ */
+export function unlockEscapeKeyForFullscreen(nav: Navigator | undefined = getNavigator()): void {
+  if (!nav) return;
+  const kb = (nav as KeyboardLockNavigator).keyboard;
+  try {
+    kb?.unlock?.();
+  } catch {
+    // Se ignora si el navegador no soporta unlock o ya fue liberado
+  }
+}
+
 /**
  * Determina si un dispositivo táctil se encuentra en orientación vertical
  * (útil para mostrar el aviso de girar el teléfono a horizontal).
@@ -42,7 +94,8 @@ export function isFullscreenActive(doc: Document | undefined = getDocument()): b
 export async function toggleFullscreen(
   target: HTMLElement | undefined = getDocument()?.documentElement,
   doc: Document | undefined = getDocument(),
-  preferLandscape = false
+  preferLandscape = false,
+  nav: Navigator | undefined = getNavigator()
 ): Promise<boolean> {
   if (!doc || !target || !isFullscreenSupported(doc)) {
     return false;
@@ -53,6 +106,7 @@ export async function toggleFullscreen(
 
   try {
     if (isFullscreenActive(doc)) {
+      unlockEscapeKeyForFullscreen(nav);
       if (fsDoc.exitFullscreen) {
         await fsDoc.exitFullscreen();
       } else if (fsDoc.webkitExitFullscreen) {
@@ -66,6 +120,9 @@ export async function toggleFullscreen(
     } else if (fsTarget.webkitRequestFullscreen) {
       await fsTarget.webkitRequestFullscreen();
     }
+
+    // Bloquea pulsaciones cortas de `Esc` para que abran/cierren la Guía del Viajero sin salir de fullscreen (B-009)
+    await lockEscapeKeyForFullscreen(nav);
 
     // En navegadores móviles que lo soporten (ej. Android Chrome), bloquea en horizontal automáticamente
     if (preferLandscape && typeof screen !== 'undefined' && screen.orientation) {
@@ -106,4 +163,8 @@ export function onFullscreenChange(
 
 function getDocument(): Document | undefined {
   return typeof document !== 'undefined' ? document : undefined;
+}
+
+function getNavigator(): Navigator | undefined {
+  return typeof navigator !== 'undefined' ? navigator : undefined;
 }

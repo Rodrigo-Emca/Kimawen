@@ -12,6 +12,7 @@ export interface StorageLike {
 export interface AudioSettings {
   sfxVolume: number;
   musicVolume: number;
+  ambientVolume: number;
 }
 
 export type TitleMenuAction = 'nueva-partida' | 'continuar' | 'cuenta' | 'ajustes' | 'acerca';

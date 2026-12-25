@@ -1,3 +1,4 @@
+import '../../styles/storage-modal.css';
 import {
   CHARACTER_STAT_LIST,
   EQUIPMENT_EXTRA_STAT_MAX,
@@ -8,11 +9,23 @@ import {
   computeEffectiveStats,
   formatItemModifiersSummary,
   getBagCapacity,
+  getBagItemsByPocket,
   getGenderLabel,
+  getItemQty,
   type EquipmentSlotId,
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../../core/characters';
+import {
+  BAG_CLOSED_SPRITE_URL,
+  BAG_POCKETS,
+  countUsedGridCells,
+  formatRarityStars,
+  getBagPocketSpec,
+  getItemGridSize,
+  getItemMaxStack,
+  type BagPocketId,
+} from '../../core/gameplay';
 import {
   MAX_CAMERA_SPEED,
   MIN_CAMERA_SPEED,
@@ -28,7 +41,7 @@ import {
 } from '../../core/world';
 import { renderOpenBookSpread, renderQuestIllustrationSvg } from './game-menu-book';
 
-export type InventoryFilter = 'all' | 'equipment' | 'misc';
+export type InventoryFilter = BagPocketId;
 export type ManualSaveUiState = 'idle' | 'saving' | 'saved' | 'offline' | 'error';
 
 export interface GameMenuRenderContext {
@@ -133,21 +146,24 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
     if (sectionId === 'desafios') {
       badgeHtml = `<span class="gmenu-diamond-pct">${ctx.progress.challengesPercent}%</span>`;
     } else if (sectionId === 'correo' && unreadMailCount > 0) {
-      badgeHtml = `<span class="gmenu-diamond-alert" title="${unreadMailCount} carta(s) sin leer">!</span>`;
+      badgeHtml = `<span class="gmenu-diamond-alert" title="${unreadMailCount} carta(s) sin leer">${unreadMailCount}</span>`;
     } else if (sectionId === 'misiones' && openQuestsCount > 0) {
-      badgeHtml = `<span class="gmenu-diamond-alert" title="${openQuestsCount} misión(es) activas">!</span>`;
+      badgeHtml = `<span class="gmenu-diamond-alert" title="${openQuestsCount} misión(es) activas">${openQuestsCount}</span>`;
     }
 
+    const usedBagCells = countUsedGridCells(ctx.equipment.bagItems);
     const subtitleText =
       sectionId === 'mapa'
         ? `${ctx.progress.discoveredSettlements} descubiertos · ${ctx.progress.customMarkersCount}/25 marcas`
         : sectionId === 'inventario'
-          ? `${ctx.progress.bagItemsCount}/${getBagCapacity(ctx.equipment)} huecos`
+          ? `${usedBagCells}/${getBagCapacity(ctx.equipment)} casilleros`
           : sectionId === 'correo'
             ? unreadMailCount > 0
               ? `${unreadMailCount} sin leer`
               : 'Todo leído'
-            : meta.subtitle;
+            : sectionId === 'desafios'
+              ? `${ctx.progress.challengesPercent}% · Progreso del viaje`
+              : meta.subtitle;
 
     const labelBlock = `
       <span class="gmenu-hub-label-wrap ${isLeft ? 'is-left' : isBottom ? 'is-bottom' : 'is-right'}">
@@ -173,7 +189,11 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
         ${isLeft ? labelBlock : ''}
         <span class="gmenu-diamond-frame">
           <span class="gmenu-diamond-inner">
-            <span class="gmenu-diamond-icon" aria-hidden="true">${meta.icon}</span>
+            <span class="gmenu-diamond-icon" aria-hidden="true">${
+              sectionId === 'inventario'
+                ? `<img class="gmenu-diamond-bag-img" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+                : meta.icon
+            }</span>
             ${badgeHtml}
           </span>
         </span>
@@ -210,51 +230,51 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
           type="button"
           class="gmenu-top-close-btn"
           data-gmenu-action="close"
-          title="Volver al valle (Esc)"
+          title="Volver al valle (Tab / Esc)"
           aria-label="Cerrar Guía del Viajero"
         >✕</button>
       </div>
 
       <div class="gmenu-hub-book-cover" role="navigation" aria-label="Portada de la Guía del Viajero">
-        <div class="gmenu-book-rays" aria-hidden="true"></div>
-        <div class="gmenu-book-spine" aria-hidden="true"></div>
-        <div class="gmenu-book-clasp" aria-hidden="true"></div>
+        <img
+          class="gmenu-cover-art-bg"
+          src="./assets/ui/libro/book-cover-vertical.png"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+        />
 
-        <!-- Placa superior de Viajero / Nivel -->
+        <!-- Cabecera superior limpia: título debajo de la filigrana + nombre y nivel -->
         <div class="gmenu-hub-crest-top">
-          <span class="gmenu-hub-crest-kicker">GUÍA DEL VIAJERO</span>
-          <div class="gmenu-hub-level-hex" title="${escapeMenuHtml(`${ctx.profile.name} · ${ctx.profile.latinSpeciesName}`)}">
-            <img
-              class="gmenu-hub-level-portrait"
-              src="${escapeMenuHtml(ctx.profile.portraitUrl)}"
-              alt="${escapeMenuHtml(ctx.profile.latinSpeciesName)}"
-              width="52"
-              height="52"
-              draggable="false"
-            />
-            <span class="gmenu-hub-level-badge">Nv. 1</span>
-          </div>
+          <span class="gmenu-hub-crest-kicker">✦ GUÍA DEL VIAJERO ✦</span>
           <div class="gmenu-hub-traveler-caption">
             <strong>${escapeMenuHtml(ctx.profile.name)}</strong>
-            <span>${escapeMenuHtml(ctx.profile.latinSpeciesName)}</span>
+            <span>Nv. 1</span>
           </div>
         </div>
 
-        <!-- Medallón central grabado en el cuero del libro -->
-        <div class="gmenu-hub-center-seal" aria-hidden="true">
-          <div class="gmenu-hub-seal-ring">
-            <svg viewBox="0 0 24 24" width="52" height="52" shape-rendering="crispEdges">
-              <rect x="10" y="2" width="4" height="2" fill="#f3c784" />
-              <rect x="8" y="4" width="8" height="2" fill="#b77e4b" />
-              <rect x="7" y="6" width="10" height="10" rx="1" fill="#2d1a14" />
-              <rect x="9" y="7" width="6" height="8" fill="#ffd88a" />
-              <rect x="11" y="9" width="2" height="4" fill="#fff8ea" />
-              <rect x="6" y="16" width="12" height="2" fill="#b77e4b" />
-              <rect x="8" y="18" width="8" height="2" fill="#2d1a14" />
-            </svg>
-            <span class="gmenu-hub-seal-word">KIMAWEN</span>
-          </div>
-        </div>
+        <!-- Medallón central en bronce y pergamino con el personaje animado en vivo -->
+        <button
+          type="button"
+          class="gmenu-hub-center-seal"
+          data-gmenu-hub-avatar-trigger
+          title="${escapeMenuHtml(`${ctx.profile.name} · Haz clic para saludar`)}"
+          aria-label="${escapeMenuHtml(`Personaje ${ctx.profile.name}`)}"
+        >
+          <img
+            class="gmenu-hub-medallion-img"
+            src="./assets/ui/libro/book-medallion-frame.png"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <canvas
+            class="gmenu-hub-char-canvas"
+            width="220"
+            height="220"
+            data-gmenu-hub-avatar
+          ></canvas>
+        </button>
 
         <!-- 9 nodos radiales en rombo -->
         <div class="gmenu-hub-nodes-layer">
@@ -272,7 +292,7 @@ export function renderGameMenuHub(ctx: GameMenuRenderContext): string {
 
       <footer class="gmenu-hub-footer">
         <span class="gmenu-hub-hint">
-          Elige un capítulo del libro · <kbd>M</kbd> Mapa directo · <kbd>Esc</kbd> Volver al valle
+          Elige un capítulo del libro · <kbd>M</kbd> Mapa directo · <kbd>Tab</kbd>/<kbd>Esc</kbd> Volver al valle
         </span>
         <button type="button" class="gmenu-pill-btn gmenu-pill-primary" data-gmenu-action="close">
           ✦ Continuar viaje
@@ -360,7 +380,7 @@ export function renderGameMenuTopbar(
           type="button"
           class="gmenu-top-close-btn"
           data-gmenu-action="close"
-          title="Volver al valle (Esc)"
+          title="Volver al valle (Tab / Esc)"
           aria-label="Cerrar Guía del Viajero"
         >✕</button>
       </div>
@@ -371,7 +391,7 @@ export function renderGameMenuTopbar(
 export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
   const effective = computeEffectiveStats(ctx.profile.baseStats, ctx.equipment);
   const bagCap = getBagCapacity(ctx.equipment);
-  const bagCount = ctx.equipment.bagItems.length;
+  const bagUsedCells = countUsedGridCells(ctx.equipment.bagItems);
   const dividerPct = (NATURAL_STAT_MAX / TOTAL_STAT_DISPLAY_MAX) * 100;
 
   const renderSlot = (slotId: EquipmentSlotId): string => {
@@ -390,7 +410,13 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
         )}"
       >
         <span class="gmenu-gear-slot-kicker">${escapeMenuHtml(slotMeta.label)}</span>
-        <span class="gmenu-gear-slot-icon" aria-hidden="true">${item ? item.icon : slotMeta.icon}</span>
+        <span class="gmenu-gear-slot-icon" aria-hidden="true">${
+          slotMeta.id === 'bag'
+            ? `<img class="world-bag-mini-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+            : item
+              ? item.icon
+              : slotMeta.icon
+        }</span>
         <strong class="gmenu-gear-slot-name">${item ? escapeMenuHtml(item.name) : 'Vacío'}</strong>
         <small class="gmenu-gear-slot-mod">${item ? escapeMenuHtml(modSummary) : 'Sin equipar'}</small>
       </button>
@@ -418,7 +444,7 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
           <div class="gmenu-stat-fill-base" style="width:${basePct}%"></div>
           ${
             bonusWidth > 0
-              ? `<div class="gmenu-stat-fill-bonus" style="left:${basePct}%;width:${bonusWidth}%"></div>`
+              ? `<div class="gmenu-stat-fill-bonus" style="left:${basePct}%;width:${bonusWidth}%"><span>+${info.bonus}</span></div>`
               : ''
           }
           <span class="gmenu-stat-cap" style="left:${dividerPct}%"></span>
@@ -444,7 +470,8 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
         <p class="gmenu-page-sub">${escapeMenuHtml(ctx.profile.latinSpeciesName)} · ${escapeMenuHtml(ctx.profile.commonSpeciesName)} · ${escapeMenuHtml(getGenderLabel(ctx.profile.gender))}</p>
       </div>
       <button type="button" class="gmenu-parchment-btn" data-gmenu-open="inventario">
-        🎒 Abrir Bolsa (${bagCount}/${bagCap})
+        <img class="world-bag-btn-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" aria-hidden="true" />
+        <span>Abrir Bolsa (${bagUsedCells}/${bagCap})</span>
       </button>
     </div>
 
@@ -479,7 +506,7 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
       </div>
       <div class="gmenu-footnote-metric">
         <span>Capacidad de bolsa</span>
-        <strong>${bagCount} / ${bagCap} huecos</strong>
+        <strong>${bagUsedCells} / ${bagCap} casilleros</strong>
       </div>
       <div class="gmenu-footnote-metric">
         <span>Fortalezas destacadas</span>
@@ -523,58 +550,71 @@ export function renderEquipmentPage(ctx: GameMenuRenderContext): string {
 
 export function renderInventoryPage(ctx: GameMenuRenderContext): string {
   const bagCap = getBagCapacity(ctx.equipment);
-  const bagCount = ctx.equipment.bagItems.length;
-  const bagName = ctx.equipment.equipped.bag?.name ?? 'Bolsa de Viajero';
-  const fillPct = Math.min(100, Math.round((bagCount / Math.max(1, bagCap)) * 100));
+  const usedCellsTotal = countUsedGridCells(ctx.equipment.bagItems);
+  const bagName = ctx.equipment.equipped.bag?.name ?? 'Mochila de Viajero';
+  const pocketSpec = getBagPocketSpec(ctx.inventoryFilter);
+  const pocketEntries = getBagItemsByPocket(ctx.equipment, pocketSpec.id);
+  const pocketUsed = countUsedGridCells(pocketEntries.map((e) => e.item));
+  const pocketTotal = pocketSpec.cols * pocketSpec.rows;
+  const fillPct = Math.min(100, Math.round((pocketUsed / Math.max(1, pocketTotal)) * 100));
 
-  const indexedItems = ctx.equipment.bagItems
-    .map((item, idx) => ({ item, idx }))
-    .filter(({ item }) => {
-      if (ctx.inventoryFilter === 'equipment') {
-        return item.category === 'equipment' && Boolean(item.slot);
-      }
-      if (ctx.inventoryFilter === 'misc') {
-        return !(item.category === 'equipment' && Boolean(item.slot));
-      }
-      return true;
-    });
+  const pocketIcons: Record<BagPocketId, string> = {
+    main: '🪵',
+    front: '🧺',
+    'side-left': '🌱',
+    'side-right': '🪓',
+  };
 
-  const emptySlotsCount = ctx.inventoryFilter === 'all' ? Math.max(0, bagCap - bagCount) : 0;
-  const emptySlotsHtml = Array.from({ length: emptySlotsCount }, (_, idx) => {
-    const slotNum = bagCount + idx + 1;
+  const pocketPillsHtml = BAG_POCKETS.map((p) => {
+    const entries = getBagItemsByPocket(ctx.equipment, p.id);
+    const units = entries.reduce((sum, e) => sum + getItemQty(e.item), 0);
     return `
-      <div class="gmenu-inv-empty-slot" aria-hidden="true">
-        <span>Hueco ${slotNum}</span>
-        <small>Disponible</small>
-      </div>
+      <button
+        type="button"
+        class="gmenu-filter-pill ${p.id === pocketSpec.id ? 'is-active' : ''}"
+        data-gmenu-inv-filter="${p.id}"
+        title="${escapeMenuHtml(`${p.label} (${p.cols}×${p.rows}) · ${p.description}`)}"
+      >
+        ${pocketIcons[p.id]} ${escapeMenuHtml(p.shortLabel)}${units > 0 ? ` (${units})` : ''}
+      </button>
     `;
   }).join('');
 
-  const cardsHtml =
-    indexedItems.length === 0 && emptySlotsCount === 0
-      ? `<div class="gmenu-empty-note">No hay objetos en esta categoría dentro de tu bolsa.</div>`
-      : indexedItems
-          .map(({ item, idx }) => {
-            const isEquipable = item.category === 'equipment' && Boolean(item.slot);
-            const mods = formatItemModifiersSummary(item.statModifiers);
-            return `
-              <button
-                type="button"
-                class="gmenu-inv-card ${isEquipable ? 'is-equipable' : 'is-misc'}"
-                data-gmenu-equip-idx="${idx}"
-                title="${escapeMenuHtml(`${item.name}: ${item.description}`)}"
-              >
-                <span class="gmenu-inv-icon" aria-hidden="true">${item.icon}</span>
-                <div class="gmenu-inv-meta">
-                  <strong>${escapeMenuHtml(item.name)}</strong>
-                  <p>${escapeMenuHtml(item.description)}</p>
-                  <small>${isEquipable ? escapeMenuHtml(mods) : 'Objeto de recolección / viaje'}</small>
-                </div>
-                <span class="gmenu-inv-action-tag">${isEquipable ? 'Equipar' : 'Guardar'}</span>
-              </button>
-            `;
-          })
-          .join('') + emptySlotsHtml;
+  const cellsHtml: string[] = [];
+  for (let y = 0; y < pocketSpec.rows; y += 1) {
+    for (let x = 0; x < pocketSpec.cols; x += 1) {
+      cellsHtml.push(
+        `<div class="world-spatial-cell" style="grid-column:${x + 1};grid-row:${y + 1};"></div>`
+      );
+    }
+  }
+
+  const gridItemsHtml = pocketEntries
+    .map(({ item, bagIndex }) => {
+      const isEquipable = item.category === 'equipment' && Boolean(item.slot);
+      const qty = getItemQty(item);
+      const maxStack = getItemMaxStack(item);
+      const { w, h } = getItemGridSize(item);
+      const gx = item.gridX ?? 0;
+      const gy = item.gridY ?? 0;
+      const rarityTag =
+        item.rarityTier && item.rarityTier >= 2 ? ` · ${formatRarityStars(item.rarityTier)}` : '';
+      const tip = `${item.name} (${w}×${h}${item.stackable ? ` · ${qty}/${maxStack}` : ''})${rarityTag}\n${item.description}${isEquipable ? '\nClic para equipar' : ''}`;
+      return `
+        <button
+          type="button"
+          class="world-spatial-item is-cat-${item.category} ${w >= 2 ? 'is-wide' : ''} ${h >= 2 ? 'is-tall' : ''} ${isEquipable ? 'is-equipable' : ''}"
+          style="grid-column:${gx + 1} / span ${w};grid-row:${gy + 1} / span ${h};"
+          data-gmenu-equip-idx="${bagIndex}"
+          title="${escapeMenuHtml(tip)}"
+        >
+          <span class="world-spatial-item-icon" aria-hidden="true">${escapeMenuHtml(item.icon)}</span>
+          ${qty > 1 || item.stackable ? `<span class="world-spatial-item-qty">×${qty}</span>` : ''}
+          <span class="world-spatial-item-dim">${w}×${h}</span>
+        </button>
+      `;
+    })
+    .join('');
 
   const wornSlotsHtml = EQUIPMENT_SLOTS.map((slotMeta) => {
     const item = ctx.equipment.equipped[slotMeta.id];
@@ -586,11 +626,17 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
         data-gmenu-unequip="${slotMeta.id}"
         title="${escapeMenuHtml(
           item
-            ? `${item.name} (${mods})${item.locked ? '' : ' · Clic para guardar en la bolsa'}`
+            ? `${item.name} (${mods})${item.locked ? '' : ' · Clic para guardar en la mochila'}`
             : `${slotMeta.label}: vacío`
         )}"
       >
-        <span class="gmenu-inv-worn-icon" aria-hidden="true">${item ? item.icon : slotMeta.icon}</span>
+        <span class="gmenu-inv-worn-icon" aria-hidden="true">${
+          slotMeta.id === 'bag'
+            ? `<img class="world-bag-mini-icon" src="${BAG_CLOSED_SPRITE_URL}" alt="" />`
+            : item
+              ? item.icon
+              : slotMeta.icon
+        }</span>
         <div class="gmenu-inv-worn-meta">
           <small>${escapeMenuHtml(slotMeta.label)}</small>
           <strong>${item ? escapeMenuHtml(item.name) : 'Ranura vacía'}</strong>
@@ -602,29 +648,55 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
 
   const leftPageHtml = `
     <div class="gmenu-page-head">
-      <div>
-        <span class="gmenu-page-kicker">INVENTARIO DEL VIAJERO</span>
-        <h2>🎒 ${escapeMenuHtml(bagName)}</h2>
-        <p class="gmenu-page-sub">Haz clic en cualquier prenda o herramienta para equiparla al instante.</p>
+      <div class="world-book-bag-head">
+        <img
+          class="world-bag-satchel-art"
+          src="${escapeMenuHtml(pocketSpec.spriteUrl)}"
+          alt="${escapeMenuHtml(pocketSpec.label)}"
+        />
+        <div>
+          <span class="gmenu-page-kicker">MOCHILA ORGANIZADA · ${pocketSpec.cols}×${pocketSpec.rows}</span>
+          <h2>${escapeMenuHtml(pocketSpec.label)}</h2>
+          <p class="gmenu-page-sub">${escapeMenuHtml(pocketSpec.description)}</p>
+        </div>
       </div>
-      <div class="gmenu-filter-pills" role="group" aria-label="Filtrar inventario">
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'all' ? 'is-active' : ''}" data-gmenu-inv-filter="all">Todos (${bagCount})</button>
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'equipment' ? 'is-active' : ''}" data-gmenu-inv-filter="equipment">Equipo</button>
-        <button type="button" class="gmenu-filter-pill ${ctx.inventoryFilter === 'misc' ? 'is-active' : ''}" data-gmenu-inv-filter="misc">Recolección</button>
-      </div>
+    </div>
+
+    <div class="gmenu-filter-pills" role="group" aria-label="Bolsillos de la mochila">
+      ${pocketPillsHtml}
     </div>
 
     <div class="gmenu-bag-capacity-bar">
       <div class="gmenu-bag-capacity-head">
-        <span>Espacio utilizado</span>
-        <strong>${bagCount} / ${bagCap} huecos (${fillPct}%)</strong>
+        <span>Espacio en este bolsillo</span>
+        <strong>${pocketUsed} / ${pocketTotal} casilleros (${fillPct}%)</strong>
       </div>
       <div class="gmenu-progress-bar is-parchment">
         <div class="gmenu-progress-fill" style="width:${fillPct}%"></div>
       </div>
     </div>
 
-    <div class="gmenu-inv-grid gmenu-inv-grid-book">${cardsHtml}</div>
+    <div class="world-book-spatial-wrap">
+      <img
+        class="world-book-satchel-watermark"
+        src="${escapeMenuHtml(pocketSpec.spriteUrl)}"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
+      <div
+        class="world-spatial-grid is-book-bag"
+        style="--grid-cols:${pocketSpec.cols};--grid-rows:${pocketSpec.rows};"
+      >
+        ${cellsHtml.join('')}
+        ${gridItemsHtml}
+      </div>
+      ${
+        pocketEntries.length === 0
+          ? `<div class="gmenu-empty-note">Este bolsillo está vacío. Los objetos que recolectes se ubicarán aquí automáticamente.</div>`
+          : ''
+      }
+    </div>
   `;
 
   const rightPageHtml = `
@@ -632,7 +704,7 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">ATAVÍO ACTUAL</span>
         <h2>⚔️ Equipamiento Puesto</h2>
-        <p class="gmenu-page-sub">Pulsa una ranura equipada para devolver el objeto a tu bolsa.</p>
+        <p class="gmenu-page-sub">Pulsa una ranura equipada para devolver el objeto a su bolsillo.</p>
       </div>
       <button type="button" class="gmenu-parchment-btn" data-gmenu-open="equipo">
         Ver Perfil Completo
@@ -643,12 +715,12 @@ export function renderInventoryPage(ctx: GameMenuRenderContext): string {
 
     <div class="gmenu-page-footnote-box">
       <div class="gmenu-footnote-metric">
-        <span>Bolsa equipada</span>
+        <span>Mochila equipada</span>
         <strong>${escapeMenuHtml(bagName)}</strong>
       </div>
       <div class="gmenu-footnote-metric">
-        <span>Huecos libres</span>
-        <strong>${Math.max(0, bagCap - bagCount)} disponibles</strong>
+        <span>Casilleros totales</span>
+        <strong>${usedCellsTotal} / ${bagCap} usados</strong>
       </div>
     </div>
   `;
@@ -1148,6 +1220,10 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.musicVolume * 100)}" data-gmenu-audio="music" />
       </label>
       <label class="gmenu-slider-row">
+        <div><span>Ambiente</span><strong data-gmenu-audio-val="ambient">${Math.round(ctx.audioSettings.ambientVolume * 100)}%</strong></div>
+        <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.ambientVolume * 100)}" data-gmenu-audio="ambient" />
+      </label>
+      <label class="gmenu-slider-row">
         <div><span>Efectos (SFX)</span><strong data-gmenu-audio-val="sfx">${Math.round(ctx.audioSettings.sfxVolume * 100)}%</strong></div>
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.sfxVolume * 100)}" data-gmenu-audio="sfx" />
       </label>
@@ -1168,17 +1244,15 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">CONTROL DE CÁMARA HD-2D</span>
         <h2>🎥 Cámara y Zoom</h2>
-        <p class="gmenu-page-sub">Gira con <kbd>Q</kbd>/<kbd>E</kbd> o rueda · Paneo con clic derecho</p>
+        <p class="gmenu-page-sub">Vista isométrica diagonal fija · Paneo con clic derecho</p>
       </div>
     </div>
 
     <div class="gmenu-cam-steppers">
       <div class="gmenu-cam-box">
-        <span>Ángulo actual</span>
+        <span>Perspectiva</span>
         <div class="gmenu-stepper">
-          <button type="button" class="gmenu-mini-parchment-btn" data-gmenu-action="rot-left">↺</button>
-          <strong data-gmenu-cam-angle>${ctx.cameraAngleDeg}°</strong>
-          <button type="button" class="gmenu-mini-parchment-btn" data-gmenu-action="rot-right">↻</button>
+          <strong data-gmenu-cam-angle>Iso ${ctx.cameraAngleDeg}°</strong>
         </div>
       </div>
       <div class="gmenu-cam-box">
@@ -1192,10 +1266,6 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
     </div>
 
     <div class="gmenu-setting-group">
-      <label class="gmenu-slider-row">
-        <div><span>Velocidad de rotación</span><strong data-gmenu-cam-val="rotation">${ctx.cameraSettings.rotationSpeed.toFixed(1)}×</strong></div>
-        <input type="range" min="${MIN_CAMERA_SPEED}" max="${MAX_CAMERA_SPEED}" step="0.1" value="${ctx.cameraSettings.rotationSpeed.toFixed(1)}" data-gmenu-cam="rotation" />
-      </label>
       <label class="gmenu-slider-row">
         <div><span>Movimiento de cámara</span><strong data-gmenu-cam-val="pan">${ctx.cameraSettings.panSpeed.toFixed(1)}×</strong></div>
         <input type="range" min="${MIN_CAMERA_SPEED}" max="${MAX_CAMERA_SPEED}" step="0.1" value="${ctx.cameraSettings.panSpeed.toFixed(1)}" data-gmenu-cam="pan" />

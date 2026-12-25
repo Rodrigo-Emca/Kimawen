@@ -11,6 +11,7 @@ import {
   cycleGameMenuSection,
   getGameMenuSectionMeta,
   isBookSpreadSection,
+  resolveBookToggleKey,
   resolveMenuTransition,
 } from '../src/core/world';
 import {
@@ -156,7 +157,7 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
       equipment,
       progress,
       pageTransition: 'fade',
-      inventoryFilter: 'all',
+      inventoryFilter: 'main',
       selectedQuestChapterId: 'cap-1',
       selectedQuestId: 'quest-home',
       selectedMailId: 'mail-welcome',
@@ -168,7 +169,7 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
       cameraAngleDeg: 45,
       cameraZoomPercent: 140,
       cameraSettings: { rotationSpeed: 1, panSpeed: 1, zoomSpeed: 1 },
-      audioSettings: { musicVolume: 0.7, sfxVolume: 0.8 },
+      audioSettings: { musicVolume: 0.7, ambientVolume: 0.4, sfxVolume: 0.8 },
       exitLabel: 'Volver a la pantalla inicial',
     };
 
@@ -177,5 +178,17 @@ describe('Menú General In-Game («Guía del Viajero», T-037)', () => {
     expect(hubHtml).toContain('data-gmenu-action="exit-title"');
     expect(hubHtml).toContain('Salir de la partida');
     expect(hubHtml).toContain('data-gmenu-action="close"');
+    expect(hubHtml).toContain('<kbd>Tab</kbd>/<kbd>Esc</kbd>');
+  });
+
+  it('reconoce Tab y Escape sin repetición para abrir/cerrar el libro en Pantalla Completa (B-009)', () => {
+    expect(resolveBookToggleKey({ key: 'Tab' })).toBe('tab');
+    expect(resolveBookToggleKey({ key: 'Escape' })).toBe('escape');
+    expect(resolveBookToggleKey({ key: 'Escape', repeat: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', repeat: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', ctrlKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Tab', altKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'Escape', metaKey: true })).toBeNull();
+    expect(resolveBookToggleKey({ key: 'm' })).toBeNull();
   });
 });

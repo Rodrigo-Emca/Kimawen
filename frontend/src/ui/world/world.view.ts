@@ -1,11 +1,50 @@
+import { resolveHarvestHitSfxId } from '../../core/audio';
 import {
+  addItemToBag,
+  consumeItemFromBag,
   createPlayerCharacterProfile,
   createStarterEquipmentState,
+  equipItemFromBag,
   getDefaultPlayableCharacter,
+  moveBagItemInPocket,
+  refreshEquipmentDefinitionsFromCatalog,
   type PlayerCharacterProfile,
   type PlayerEquipmentState,
 } from '../../core/characters';
-import { createStarterValleyMap } from '../../core/map-editor';
+import {
+  advanceFarmPlot,
+  applyHarvestHit,
+  createEmptyChestStorage,
+  createPlantedFarmPlot,
+  createRegrowingObjectState,
+  depositBagItemToChest,
+  depositResourcesFromBagToChest,
+  getGameplayItemById,
+  getObjectInteractivityConfig,
+  harvestFarmPlot,
+  inspectRegrowingObject,
+  makeFarmPlotKey,
+  moveChestItemInGrid,
+  recoverOrphanRegrowingStumps,
+  resolveChestStorageId,
+  resolveHarvestTool,
+  resolveObjectActionSfx,
+  restoreChestsFromSave,
+  restoreFarmPlotsFromSave,
+  restoreRegrowingObjectsFromSave,
+  serializeChestsToSave,
+  serializeFarmPlotsToSave,
+  serializeRegrowingObjectsToSave,
+  sortAndCompactChest,
+  waterFarmPlot,
+  withdrawChestItemToBag,
+  type BagPocketId,
+  type ChestStorageState,
+  type FarmPlotRuntimeState,
+  type ObjectRuntimeHealth,
+  type RegrowingObjectRuntimeState,
+} from '../../core/gameplay';
+import { createStarterValleyMap, type PlacedObject } from '../../core/map-editor';
 import {
   CONNECTION_HEALTH_PING_INTERVAL_MS,
   computeConnectionHealthSnapshot,
@@ -15,24 +54,31 @@ import {
   type ConnectionHealthSnapshot,
   type KimawenSavePayloadV1,
   type SaveEnvelope,
+  type SavedHomesteadPlacedObject,
 } from '../../core/save';
-import { AudioSettingsStore } from '../../core/services/audio-settings';
+import { getAudioSettingsStore, type AudioSettingsStore } from '../../core/services/audio-settings';
 import { CameraSettingsStore } from '../../core/services/camera-settings';
 import { PLAYER_WORLD_DISCOVERY_STORAGE_KEY } from '../../core/services/title-menu-state';
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
 import {
+  buildObjectInteractionMenu,
   loadWorldMap,
+  resolveBookToggleKey,
   type ActiveIdleEmoteKind,
   type ObjectInteractionMenu,
   type PublishedMapEntry,
+  type RadialMenuActionInput,
   type WorldMapLoadResult,
 } from '../../core/world';
+import { getAudioEngine } from '../../platform/audio';
 import { TouchJoystickController } from '../../platform/touch-joystick';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
 import { AuthRequiredToSaveModal } from './auth-required-save-modal';
+import { ChestStorageModal } from './chest-storage-modal';
 import { ConnectionHealthModal } from './connection-health-modal';
 import { GameMenuView } from './game-menu.view';
 import { PlayerProfileDrawer } from './player-profile-drawer';
+import { RadialContextMenu } from './radial-context-menu';
 
 const HYBRID_AUTOSAVE_INTERVAL_MS = 180_000; // 3 minutos (solo si hubo cambios)
 
@@ -94,15 +140,27 @@ export class WorldView {
   private readonly worldUiSettingsStore: WorldUiSettingsStore;
   private readonly profileDrawer: PlayerProfileDrawer;
   private readonly gameMenu: GameMenuView;
+  private readonly chestModal: ChestStorageModal;
   private readonly connectionHealthModal = new ConnectionHealthModal();
   private readonly authRequiredModal = new AuthRequiredToSaveModal();
 
   private readonly mapNameEl: HTMLElement;
   private readonly connectionOrbEl: HTMLButtonElement;
   private readonly toastEl: HTMLElement;
-  private readonly contextMenuEl: HTMLElement;
+  private readonly radialMenu: RadialContextMenu;
+  private readonly floatingFeedbackLayerEl: HTMLElement;
 
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
+  private chestStorages = new Map<string, ChestStorageState>();
+  private activeChestId: string | null = null;
+  private activeChestAssetId: string | null = null;
+  private readonly objectHealthMap = new Map<string, ObjectRuntimeHealth>();
+  private farmPlots = new Map<string, FarmPlotRuntimeState>();
+  private regrowingNodes = new Map<string, RegrowingObjectRuntimeState>();
+  private readonly removedObjectIds = new Set<string>();
+  private placedReplacementObjects: SavedHomesteadPlacedObject[] = [];
+  private activeHarvestLoop: { uid: string; timerId: number } | null = null;
+  private farmTickIntervalId: number | undefined;
   private availableMaps: PublishedMapEntry[];
   private activeFilename: string;
   private activeMapName: string;
@@ -143,11 +201,59 @@ export class WorldView {
     this.baseSavePayload =
       options.initialSave?.payload ??
       createEmptySavePayload(this.characterProfile, { mapId: this.activeFilename });
-    this.equipmentState = options.initialSave
-      ? restoreEquipmentFromSaveInventory(options.initialSave.payload.inventory)
-      : createStarterEquipmentState();
+    this.equipmentState = refreshEquipmentDefinitionsFromCatalog(
+      options.initialSave
+        ? restoreEquipmentFromSaveInventory(options.initialSave.payload.inventory)
+        : createStarterEquipmentState()
+    );
+    this.chestStorages = restoreChestsFromSave(options.initialSave?.payload.inventory.chests);
+    const savedHomestead = options.initialSave?.payload.homestead;
+    if (savedHomestead && savedHomestead.mapId === this.activeFilename) {
+      const nowMs = Date.now();
+      const restoredRegrow = restoreRegrowingObjectsFromSave(savedHomestead.regrowingNodes, nowMs);
+      this.regrowingNodes = restoredRegrow.active;
+      const maturedSet = new Set(restoredRegrow.maturedOriginalUids);
+      const activePlaceholderSet = new Set(this.regrowingNodes.keys());
+
+      for (const id of savedHomestead.removedObjectIds) {
+        if (!maturedSet.has(id)) {
+          this.removedObjectIds.add(id);
+        }
+      }
+      this.placedReplacementObjects = savedHomestead.placedObjects.filter((obj) => {
+        // Si era un tocón de un árbol que ya maduró offline, descartarlo para que reaparezca el adulto
+        const wasMaturedPlaceholder =
+          savedHomestead.regrowingNodes?.some(
+            (n) => n.placeholderUid === obj.id && maturedSet.has(n.originalUid)
+          ) ?? false;
+        if (wasMaturedPlaceholder && !activePlaceholderSet.has(obj.id)) {
+          return false;
+        }
+        return true;
+      });
+      // Adopta también tocones de árboles talados en partidas previas sin `regrowingNodes`
+      const recoveredOrphans = recoverOrphanRegrowingStumps(
+        options.initialLoad.map.objects,
+        this.removedObjectIds,
+        this.placedReplacementObjects,
+        this.regrowingNodes,
+        nowMs
+      );
+      for (const orphan of recoveredOrphans) {
+        const orphanInfo = inspectRegrowingObject(orphan, nowMs);
+        if (orphanInfo.stage === 'adult') {
+          this.removedObjectIds.delete(orphan.originalUid);
+          this.placedReplacementObjects = this.placedReplacementObjects.filter(
+            (o) => o.id !== orphan.placeholderUid
+          );
+        } else {
+          this.regrowingNodes.set(orphan.placeholderUid, orphan);
+        }
+      }
+      this.farmPlots = restoreFarmPlotsFromSave(savedHomestead.crops, nowMs);
+    }
     this.cameraSettingsStore = new CameraSettingsStore();
-    this.audioSettingsStore = new AudioSettingsStore();
+    this.audioSettingsStore = getAudioSettingsStore();
     this.worldUiSettingsStore = new WorldUiSettingsStore();
 
     this.root.innerHTML = this.renderShell(options.initialLoad);
@@ -162,7 +268,9 @@ export class WorldView {
     this.mapNameEl = this.requireElement<HTMLElement>('[data-world-map-name]');
     this.connectionOrbEl = this.requireElement<HTMLButtonElement>('[data-world-connection-orb]');
     this.toastEl = this.requireElement<HTMLElement>('[data-world-toast]');
-    this.contextMenuEl = this.requireElement<HTMLElement>('[data-world-context-menu]');
+    const radialHostEl = this.requireElement<HTMLElement>('[data-world-radial-menu]');
+    this.radialMenu = new RadialContextMenu(radialHostEl, this.root);
+    this.floatingFeedbackLayerEl = this.requireElement<HTMLElement>('[data-world-floating-layer]');
 
     const profileHostEl = this.requireElement<HTMLElement>('[data-world-profile-host]');
     this.profileDrawer = new PlayerProfileDrawer({
@@ -172,9 +280,45 @@ export class WorldView {
       onEquipmentChange: (next) => {
         this.equipmentState = next;
         this.gameMenu.refreshIfOpen();
+        this.chestModal.refresh();
         void this.triggerEventAutoSave();
       },
       onNotify: (msg) => this.showToast(msg),
+    });
+
+    const chestHostEl = this.requireElement<HTMLElement>('[data-world-chest-host]');
+    this.chestModal = new ChestStorageModal({
+      host: chestHostEl,
+      getPlayerName: () => this.characterProfile.name,
+      getEquipmentState: () => this.equipmentState,
+      getActiveChest: () => (this.activeChestId ? this.chestStorages.get(this.activeChestId) ?? null : null),
+      onDepositBagItem: (bagIndex, qty, pos) =>
+        this.handleDepositBagItemToActiveChest(bagIndex, qty, pos),
+      onWithdrawChestItem: (chestIndex, qty, pos) =>
+        this.handleWithdrawActiveChestItemToBag(chestIndex, qty, pos),
+      onMoveBagItem: (bagIndex, tx, ty) => this.handleMoveBagItemInPocket(bagIndex, tx, ty),
+      onMoveChestItem: (chestIndex, tx, ty) => this.handleMoveActiveChestItem(chestIndex, tx, ty),
+      onDepositAllResources: () => this.handleDepositAllResourcesToActiveChest(),
+      onSortChest: () => this.handleSortActiveChest(),
+      onClose: () => {
+        const closingAssetId = this.activeChestAssetId;
+        this.activeChestId = null;
+        this.activeChestAssetId = null;
+        const closeCfg = closingAssetId
+          ? getObjectInteractivityConfig(closingAssetId)
+          : null;
+        const closeSfx = resolveObjectActionSfx(closeCfg, 'onCloseSfx', 'sfx_cofre_cerrar');
+        if (closeSfx) getAudioEngine().playSfx(closeSfx);
+        if (
+          !this.disposed &&
+          !this.gameMenu.isOpen() &&
+          !this.authRequiredModal.isOpen() &&
+          !this.connectionHealthModal.isOpen()
+        ) {
+          this.viewport.setPaused(false);
+          this.stepLiveWorldEntities();
+        }
+      },
     });
 
     const gameMenuHostEl = this.requireElement<HTMLElement>('[data-world-game-menu-host]');
@@ -222,15 +366,11 @@ export class WorldView {
       },
       getAudioSettings: () => this.audioSettingsStore.getSettings(),
       onUpdateAudio: (patch) => {
-        if (patch.musicVolume !== undefined) {
-          this.audioSettingsStore.setMusicVolume(patch.musicVolume);
-        }
-        if (patch.sfxVolume !== undefined) {
-          this.audioSettingsStore.setSfxVolume(patch.sfxVolume);
-        }
+        this.audioSettingsStore.update(patch);
       },
       onResetAudio: () => {
         this.audioSettingsStore.resetDefaults();
+        getAudioEngine().playSfx('sfx_ui_click');
         this.showToast('Audio restaurado a los valores iniciales');
       },
       onSwitchMap: (filename) => {
@@ -257,9 +397,14 @@ export class WorldView {
           this.connectionHealthModal.close();
           this.joystickController.reset();
           this.viewport.setPaused(true);
+          getAudioEngine().setBgm('bgm_libro_viajero', 0.65);
           void this.triggerEventAutoSave();
         } else {
           this.viewport.setPaused(false);
+          if (!this.disposed && !this.isExiting) {
+            getAudioEngine().setBgm('bgm_valle_dia', 0.75);
+          }
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -292,32 +437,31 @@ export class WorldView {
         this.gameMenu.syncCameraReadout(snapshot.angleDeg, snapshot.zoomPercent);
       },
       onPauseToggle: () => {
-        if (this.authRequiredModal.isOpen()) {
-          this.authRequiredModal.close();
-          return;
-        }
-        if (this.connectionHealthModal.isOpen()) {
-          this.connectionHealthModal.close();
-          return;
-        }
-        if (this.gameMenu.handleEscape()) {
-          return;
-        }
-        if (!this.contextMenuEl.classList.contains('hidden')) {
-          this.hideInteractionMenu();
-          return;
-        }
-        if (this.profileDrawer.isOpen()) {
-          this.profileDrawer.close();
-          return;
-        }
-        this.gameMenu.open('hub');
+        this.handleBookOrOverlayToggle('escape');
       },
       onPlayerInteract: (event) => this.showPlayerContextMenu(event),
+      buildMenuForObject: (asset, object) => {
+        this.stepLiveWorldEntities();
+        return buildObjectInteractionMenu(asset, object, {
+          equipment: this.equipmentState,
+          healthMap: this.objectHealthMap,
+          farmPlots: this.farmPlots,
+          regrowingNodes: this.regrowingNodes,
+          chests: this.chestStorages,
+          nowMs: Date.now(),
+        });
+      },
       onObjectInteract: (event) => this.showInteractionMenu(event),
       onDismissInteraction: () => this.hideInteractionMenu(),
+      onCancelPendingAction: () => this.stopActiveHarvestLoop(),
       onNavigationBlocked: (message) => this.showToast(message, 'warning'),
+      onWorldClockTick: (nowMs) => this.stepLiveWorldEntities(nowMs),
     });
+
+    const initNow = Date.now();
+    this.viewport.applyHomesteadObjects(this.removedObjectIds, this.placedReplacementObjects);
+    this.viewport.syncFarmPlots(this.farmPlots, initNow);
+    this.viewport.syncRegrowingNodes(this.regrowingNodes, initNow);
 
     this.joystickController = new TouchJoystickController(
       {
@@ -338,6 +482,7 @@ export class WorldView {
     window.addEventListener('keydown', this.handleGlobalKeyDown);
     window.addEventListener('online', this.handleNetworkStatusChange);
     window.addEventListener('offline', this.handleNetworkStatusChange);
+    window.addEventListener('focus', this.handleWindowFocus);
     document.addEventListener('visibilitychange', this.handleDocumentVisibilityChange);
     window.addEventListener('pagehide', this.handlePageHide);
 
@@ -349,6 +494,10 @@ export class WorldView {
       void this.runConnectionHeartbeat();
     }, CONNECTION_HEALTH_PING_INTERVAL_MS);
     void this.runConnectionHeartbeat();
+
+    this.farmTickIntervalId = window.setInterval(() => {
+      this.stepLiveWorldEntities();
+    }, 500);
 
     if (options.initialLoad.warning) {
       this.showToast(options.initialLoad.warning);
@@ -364,8 +513,14 @@ export class WorldView {
     this.disposed = true;
     this.authRequiredModal.close();
     this.connectionHealthModal.close();
+    this.chestModal.close(false);
     this.exitingOverlayEl?.remove();
     this.exitingOverlayEl = null;
+    this.stopActiveHarvestLoop();
+    if (this.farmTickIntervalId !== undefined) {
+      window.clearInterval(this.farmTickIntervalId);
+      this.farmTickIntervalId = undefined;
+    }
     if (this.toastTimeout !== undefined) {
       window.clearTimeout(this.toastTimeout);
     }
@@ -380,6 +535,7 @@ export class WorldView {
     window.removeEventListener('keydown', this.handleGlobalKeyDown);
     window.removeEventListener('online', this.handleNetworkStatusChange);
     window.removeEventListener('offline', this.handleNetworkStatusChange);
+    window.removeEventListener('focus', this.handleWindowFocus);
     document.removeEventListener('visibilitychange', this.handleDocumentVisibilityChange);
     window.removeEventListener('pagehide', this.handlePageHide);
     this.joystickController.destroy();
@@ -415,7 +571,7 @@ export class WorldView {
                 type="button"
                 class="world-traveler-book-btn"
                 data-world-action="guide-hub"
-                title="Abrir portada de la Guía del Viajero (Esc)"
+                title="Abrir portada de la Guía del Viajero (Tab / Esc)"
                 aria-label="Abrir portada de la Guía del Viajero"
               >
                 <span aria-hidden="true">📖</span>
@@ -457,19 +613,21 @@ export class WorldView {
 
         <div class="world-toast" data-world-toast role="status" aria-live="polite"></div>
 
+        <div class="world-floating-layer" data-world-floating-layer aria-hidden="true"></div>
+
         <div
-          class="world-context-menu hidden"
-          data-world-context-menu
-          role="menu"
-          aria-label="Acciones"
+          class="world-radial-host hidden"
+          data-world-radial-menu
         ></div>
 
         <div class="world-profile-host hidden" data-world-profile-host></div>
 
+        <div class="world-chest-host hidden" data-world-chest-host></div>
+
         <div class="hidden" data-world-game-menu-host></div>
 
         <div class="world-controls-hint" aria-hidden="true">
-          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>Q</kbd>/<kbd>E</kbd> girar · <kbd>M</kbd> mapa · <kbd>Esc</kbd> guía
+          Clic izq. caminar / interactuar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · <kbd>Shift</kbd> correr · <kbd>Space</kbd> saltar · <kbd>M</kbd> mapa · <kbd>Tab</kbd>/<kbd>Esc</kbd> guía
         </div>
 
         <div class="world-floating-joystick hidden" data-world-floating-joystick aria-hidden="true">
@@ -488,24 +646,6 @@ export class WorldView {
   private bindHudEvents(): void {
     this.root.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
-
-      const playerActionBtn = target?.closest<HTMLButtonElement>('[data-player-action-id]');
-      if (playerActionBtn) {
-        const playerAction = playerActionBtn.dataset.playerActionId;
-        if (playerAction) {
-          this.handlePlayerActionClick(playerAction);
-        }
-        return;
-      }
-
-      const interactionBtn = target?.closest<HTMLButtonElement>('[data-object-action-id]');
-      if (interactionBtn) {
-        const actionId = interactionBtn.dataset.objectActionId;
-        if (actionId) {
-          this.handleObjectActionClick(actionId);
-        }
-        return;
-      }
 
       const btn = target?.closest<HTMLButtonElement>('[data-world-action]');
       if (!btn) return;
@@ -601,9 +741,17 @@ export class WorldView {
       },
       inventory: serializeEquipmentToSaveInventory(
         this.equipmentState,
-        this.baseSavePayload.inventory.chests
+        serializeChestsToSave(this.chestStorages)
       ),
       world: worldProgress,
+      homestead: {
+        mapId: this.activeFilename,
+        tileOverrides: this.baseSavePayload.homestead.tileOverrides,
+        placedObjects: [...this.placedReplacementObjects],
+        removedObjectIds: [...this.removedObjectIds],
+        crops: serializeFarmPlotsToSave(this.farmPlots.values(), Date.now()),
+        regrowingNodes: serializeRegrowingObjectsToSave(this.regrowingNodes.values()),
+      },
     };
     this.baseSavePayload = nextPayload;
     return nextPayload;
@@ -735,6 +883,7 @@ export class WorldView {
       onClose: () => {
         if (!this.disposed && !this.gameMenu.isOpen() && !this.authRequiredModal.isOpen()) {
           this.viewport.setPaused(false);
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -752,6 +901,7 @@ export class WorldView {
       onCancel: () => {
         if (!this.disposed && !this.gameMenu.isOpen()) {
           this.viewport.setPaused(false);
+          this.stepLiveWorldEntities();
         }
       },
     });
@@ -818,8 +968,14 @@ export class WorldView {
     if (document.visibilityState === 'hidden') {
       this.flushSaveOnHide();
     } else if (document.visibilityState === 'visible') {
+      this.stepLiveWorldEntities();
       void this.runConnectionHeartbeat();
     }
+  };
+
+  private readonly handleWindowFocus = (): void => {
+    if (this.disposed) return;
+    this.stepLiveWorldEntities();
   };
 
   private readonly handlePageHide = (): void => {
@@ -865,48 +1021,28 @@ export class WorldView {
 
   private showPlayerContextMenu(event: { clientX: number; clientY: number }): void {
     this.activeInteractionMenu = null;
+    this.viewport.setFocusedInteractionObject(null);
     const title = this.characterProfile.name;
+    const anchor = this.viewport.getPlayerScreenFocusPoint() ?? event;
 
-    const playerActions: ReadonlyArray<{
-      id: string;
-      icon: string;
-      label: string;
-      primary?: boolean;
-    }> = [
-      { id: 'open-profile', icon: '✦', label: 'Mi Perfil (rápido)', primary: true },
-      { id: 'open-bag', icon: '🎒', label: 'Abrir Bolsa' },
-      { id: 'open-activities', icon: '📊', label: 'Actividades y Bonus' },
-      { id: 'open-guide', icon: '📖', label: 'Abrir Guía del Viajero' },
-      { id: 'emote-whistle', icon: '♪', label: 'Silbar melodía' },
-      { id: 'emote-play', icon: '✿', label: 'Jugar / Distraerse' },
-      { id: 'emote-sleep', icon: '💤', label: 'Dormitar' },
-    ];
-
-    const actionsHtml = playerActions
-      .map(
-        (action) => `
-          <button
-            type="button"
-            class="world-context-item${action.primary ? ' is-primary' : ''}"
-            data-player-action-id="${action.id}"
-            role="menuitem"
-          >
-            <span class="world-context-item-icon" aria-hidden="true">${action.icon}</span>
-            <span>${escapeHtml(action.label)}</span>
-          </button>
-        `
-      )
-      .join('');
-
-    this.contextMenuEl.innerHTML = `
-      <div class="world-context-header">
-        <span aria-hidden="true">🐾</span>
-        <span class="world-context-title">${escapeHtml(title)}</span>
-      </div>
-      <div class="world-context-list">${actionsHtml}</div>
-    `;
-
-    this.positionAndShowContextMenu(event.clientX, event.clientY);
+    this.radialMenu.open({
+      title,
+      icon: '🐾',
+      subtitle: `${this.characterProfile.latinSpeciesName} · Acciones del viajero`,
+      actions: [
+        { id: 'open-profile', icon: '✦', label: 'Mi Perfil', primary: true, tooltip: 'Mi Perfil (rápido)' },
+        { id: 'open-bag', icon: '🎒', label: 'Bolsa', tooltip: 'Abrir Bolsa' },
+        { id: 'open-guide', icon: '📖', label: 'Guía', tooltip: 'Abrir Guía del Viajero' },
+        { id: 'open-activities', icon: '📊', label: 'Bonus', tooltip: 'Actividades y Bonus' },
+        { id: 'emote-whistle', icon: '♪', label: 'Silbar', tooltip: 'Silbar melodía' },
+        { id: 'emote-play', icon: '✿', label: 'Jugar', tooltip: 'Jugar / Distraerse' },
+        { id: 'emote-sleep', icon: '💤', label: 'Dormitar', tooltip: 'Dormitar' },
+      ],
+      anchorClientX: anchor.clientX,
+      anchorClientY: anchor.clientY,
+      onSelectAction: (actionId) => this.handlePlayerActionClick(actionId),
+      onClose: () => this.hideInteractionMenu(),
+    });
   }
 
   private handlePlayerActionClick(actionId: string): void {
@@ -916,6 +1052,7 @@ export class WorldView {
         this.profileDrawer.open({ tab: 'equipment' });
         break;
       case 'open-bag':
+        getAudioEngine().playSfx('sfx_mochila_abrir');
         this.profileDrawer.open({ tab: 'equipment', openBag: true });
         break;
       case 'open-activities':
@@ -934,89 +1071,704 @@ export class WorldView {
     }
   }
 
-  private positionAndShowContextMenu(clientX: number, clientY: number): void {
-    this.contextMenuEl.classList.remove('hidden');
+  private toRadialActionInput(
+    action: ObjectInteractionMenu['actions'][number],
+    hasPrimary: boolean
+  ): RadialMenuActionInput {
+    const submenu = action.submenu;
+    const subHasPrimary = submenu ? submenu.actions.some((a) => a.primary) : false;
+    return {
+      id: action.id,
+      label: action.label,
+      icon: action.icon,
+      badge: action.badge,
+      primary: action.primary || (!hasPrimary && action.kind === 'walk-here'),
+      disabled: action.disabled,
+      tooltip: action.tooltip ?? action.label,
+      ...(submenu
+        ? {
+            submenu: {
+              title: submenu.title,
+              icon: submenu.icon,
+              subtitle: submenu.subtitle,
+              actions: submenu.actions.map((subAction) =>
+                this.toRadialActionInput(subAction, subHasPrimary)
+              ),
+            },
+          }
+        : {}),
+    };
+  }
 
-    const stageRect = this.root.getBoundingClientRect();
-    const menuWidth = this.contextMenuEl.offsetWidth || 210;
-    const menuHeight = this.contextMenuEl.offsetHeight || 150;
-    const margin = 12;
-
-    let left = clientX - stageRect.left + 12;
-    let top = clientY - stageRect.top - 12;
-
-    if (left + menuWidth + margin > stageRect.width) {
-      left = Math.max(margin, clientX - stageRect.left - menuWidth - 12);
+  private findInteractionActionById(
+    actions: readonly ObjectInteractionMenu['actions'][number][],
+    actionId: string
+  ): ObjectInteractionMenu['actions'][number] | null {
+    for (const action of actions) {
+      if (action.id === actionId) return action;
+      if (action.submenu) {
+        const nested = this.findInteractionActionById(action.submenu.actions, actionId);
+        if (nested) return nested;
+      }
     }
-    if (top + menuHeight + margin > stageRect.height) {
-      top = Math.max(margin, stageRect.height - menuHeight - margin);
-    }
-    top = Math.max(margin, top);
-
-    this.contextMenuEl.style.left = `${Math.round(left)}px`;
-    this.contextMenuEl.style.top = `${Math.round(top)}px`;
+    return null;
   }
 
   private showInteractionMenu(event: WorldObjectInteractEvent): void {
     this.activeInteractionMenu = event.menu;
-    const actionsHtml = event.menu.actions
-      .map(
-        (action) => `
-          <button
-            type="button"
-            class="world-context-item${action.kind === 'walk-here' ? ' is-primary' : ''}"
-            data-object-action-id="${escapeHtml(action.id)}"
-            role="menuitem"
-          >
-            <span class="world-context-item-icon" aria-hidden="true">${escapeHtml(action.icon)}</span>
-            <span>${escapeHtml(action.label)}</span>
-          </button>
-        `
-      )
-      .join('');
+    this.viewport.setFocusedInteractionObject(event.menu.object.uid);
+    const anchor = this.viewport.getObjectScreenFocusPoint(event.menu.object) ?? {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+    const hasPrimary = event.menu.actions.some((a) => a.primary);
 
-    this.contextMenuEl.innerHTML = `
-      <div class="world-context-header">
-        <span aria-hidden="true">${escapeHtml(event.menu.icon)}</span>
-        <span class="world-context-title">${escapeHtml(event.menu.title)}</span>
-      </div>
-      <div class="world-context-list">${actionsHtml}</div>
-    `;
-
-    this.positionAndShowContextMenu(event.clientX, event.clientY);
+    this.radialMenu.open({
+      title: event.menu.title,
+      icon: event.menu.icon,
+      subtitle: event.menu.subtitle,
+      actions: event.menu.actions.map((action) => this.toRadialActionInput(action, hasPrimary)),
+      anchorClientX: anchor.clientX,
+      anchorClientY: anchor.clientY,
+      onSelectAction: (actionId) => this.handleObjectActionClick(actionId),
+      onClose: () => this.hideInteractionMenu(),
+    });
   }
 
   private hideInteractionMenu(): void {
-    if (!this.activeInteractionMenu && this.contextMenuEl.classList.contains('hidden')) return;
     this.activeInteractionMenu = null;
-    this.contextMenuEl.classList.add('hidden');
-    this.contextMenuEl.innerHTML = '';
+    this.radialMenu.close(false);
+    this.viewport.setFocusedInteractionObject(null);
   }
 
   private handleObjectActionClick(actionId: string): void {
     const menu = this.activeInteractionMenu;
     if (!menu) return;
-    const action = menu.actions.find((a) => a.id === actionId);
+    const action = this.findInteractionActionById(menu.actions, actionId);
     this.hideInteractionMenu();
     if (!action) return;
 
     if (action.kind === 'walk-here') {
+      this.stopActiveHarvestLoop();
       this.viewport.walkToObject(menu.object);
+      return;
+    }
+
+    if (action.kind === 'harvest') {
+      this.startHarvestInteraction(menu.object);
+      return;
+    }
+
+    if (action.kind === 'open-storage') {
+      const storageId = action.payload || resolveChestStorageId(menu.object.uid, menu.object.assetId);
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectFrontAndRun(menu.object, () => {
+        this.openChestStorage(storageId, menu.object.assetId, menu.title);
+      });
+      return;
+    }
+
+    if (action.kind === 'plant-seed' && action.payload) {
+      const seedId = action.payload;
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        this.executePlantSeed(menu.object, seedId);
+      });
+      return;
+    }
+
+    if (action.kind === 'water-crop') {
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        this.executeWaterCrop(menu.object);
+      });
+      return;
+    }
+
+    if (action.kind === 'harvest-crop') {
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        this.executeHarvestCrop(menu.object);
+      });
+      return;
+    }
+
+    if (action.kind === 'clear-crop') {
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        this.executeClearCrop(menu.object);
+      });
+      return;
+    }
+
+    if (action.kind === 'inspect') {
+      const inspectCfg = getObjectInteractivityConfig(menu.object.assetId);
+      const inspectSfx = resolveObjectActionSfx(inspectCfg, 'onInspectSfx', null);
+      if (inspectSfx) getAudioEngine().playSfx(inspectSfx);
+      this.showToast(action.placeholderMessage ?? `Observas «${menu.title}».`);
       return;
     }
 
     this.showToast(action.placeholderMessage ?? `${action.label} · Próximamente`);
   }
 
-  private readonly handleGlobalKeyDown = (event: KeyboardEvent): void => {
+  private commitEquipmentState(next: PlayerEquipmentState): void {
+    this.equipmentState = next;
+    this.profileDrawer.setEquipmentState(next);
+    this.gameMenu.refreshIfOpen();
+    this.chestModal.refresh();
+  }
+
+  private openChestStorage(storageId: string, assetId: string, fallbackLabel: string): void {
     if (this.disposed) return;
+    if (!this.chestStorages.has(storageId)) {
+      this.chestStorages.set(
+        storageId,
+        createEmptyChestStorage(storageId, {
+          assetId,
+          label: fallbackLabel,
+        })
+      );
+    }
+    this.activeChestId = storageId;
+    this.activeChestAssetId = assetId;
+    this.hideInteractionMenu();
+    this.profileDrawer.close();
+    if (this.gameMenu.isOpen()) {
+      this.gameMenu.close();
+    }
+    this.viewport.setPaused(true);
+    const openCfg = getObjectInteractivityConfig(assetId);
+    const openSfx = resolveObjectActionSfx(openCfg, 'onOpenSfx', 'sfx_cofre_abrir');
+    if (openSfx) getAudioEngine().playSfx(openSfx);
+    this.chestModal.open();
+  }
+
+  private handleDepositBagItemToActiveChest(
+    bagIndex: number,
+    qty?: number,
+    preferredChestPos?: { x: number; y: number }
+  ): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const res = depositBagItemToChest(this.equipmentState, chest, bagIndex, qty, preferredChestPos);
+    if (res.movedQty > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
+      this.chestModal.setNotice(
+        res.message ??
+          (res.item
+            ? `Guardaste ${res.movedQty}× ${res.item.name} en el cofre.`
+            : '')
+      );
+      void this.triggerEventAutoSave();
+    } else if (res.message) {
+      getAudioEngine().playSfx('sfx_item_error');
+      this.chestModal.setNotice(res.message);
+    }
+  }
+
+  private handleWithdrawActiveChestItemToBag(
+    chestIndex: number,
+    qty?: number,
+    preferredBagPos?: { x: number; y: number }
+  ): BagPocketId | null {
+    if (!this.activeChestId) return null;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return null;
+
+    const res = withdrawChestItemToBag(
+      this.equipmentState,
+      chest,
+      chestIndex,
+      qty,
+      preferredBagPos
+    );
+    if (res.movedQty > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
+      this.chestModal.setNotice(
+        res.message ??
+          (res.item
+            ? `Retiraste ${res.movedQty}× ${res.item.name} a tu mochila.`
+            : '')
+      );
+      void this.triggerEventAutoSave();
+      return res.targetPocket ?? null;
+    } else if (res.message) {
+      getAudioEngine().playSfx('sfx_item_error');
+      this.chestModal.setNotice(res.message);
+    }
+    return null;
+  }
+
+  private handleMoveBagItemInPocket(bagIndex: number, targetX: number, targetY: number): void {
+    const res = moveBagItemInPocket(this.equipmentState, bagIndex, targetX, targetY);
+    if (!res.moved) {
+      getAudioEngine().playSfx('sfx_item_error');
+      return;
+    }
+    this.commitEquipmentState(res.state);
+    getAudioEngine().playSfx('sfx_item_soltar');
+    if (res.merged) {
+      this.chestModal.setNotice('Grupos combinados dentro de la mochila.');
+    }
+    void this.triggerEventAutoSave();
+  }
+
+  private handleMoveActiveChestItem(chestIndex: number, targetX: number, targetY: number): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+    const res = moveChestItemInGrid(chest, chestIndex, targetX, targetY);
+    if (!res.moved) {
+      getAudioEngine().playSfx('sfx_item_error');
+      return;
+    }
+    this.chestStorages.set(this.activeChestId, res.chest);
+    getAudioEngine().playSfx('sfx_item_soltar');
+    this.chestModal.refresh();
+    if (res.merged) {
+      this.chestModal.setNotice('Grupos combinados dentro del cofre.');
+    }
+    void this.triggerEventAutoSave();
+  }
+
+  private handleDepositAllResourcesToActiveChest(): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const res = depositResourcesFromBagToChest(this.equipmentState, chest);
+    if (res.movedTotal > 0) {
+      this.chestStorages.set(this.activeChestId, res.chest);
+      this.commitEquipmentState(res.equipment);
+      getAudioEngine().playSfx('sfx_item_soltar');
+      this.chestModal.setNotice(
+        res.message ?? `Guardaste ${res.movedTotal} unidades de recursos en el cofre.`
+      );
+      void this.triggerEventAutoSave();
+    } else {
+      getAudioEngine().playSfx('sfx_item_error');
+      this.chestModal.setNotice(
+        res.message ?? 'No hay recursos ni cosechas pendientes para guardar en el cofre.'
+      );
+    }
+  }
+
+  private handleSortActiveChest(): void {
+    if (!this.activeChestId) return;
+    const chest = this.chestStorages.get(this.activeChestId);
+    if (!chest) return;
+
+    const sorted = sortAndCompactChest(chest);
+    this.chestStorages.set(this.activeChestId, sorted);
+    getAudioEngine().playSfx('sfx_item_soltar');
+    this.chestModal.setNotice('Cofre ordenado y stacks compactados.');
+    this.chestModal.refresh();
+    void this.triggerEventAutoSave();
+  }
+
+  private stopActiveHarvestLoop(): void {
+    if (this.activeHarvestLoop) {
+      window.clearTimeout(this.activeHarvestLoop.timerId);
+      this.activeHarvestLoop = null;
+    }
+  }
+
+  private startHarvestInteraction(object: PlacedObject): void {
+    this.stopActiveHarvestLoop();
+    const config = getObjectInteractivityConfig(object.assetId);
+    if (!config || config.mode !== 'harvestable') {
+      this.showToast('Este objeto no es recolectable.', 'warning');
+      return;
+    }
+
+    const resolved = resolveHarvestTool(this.equipmentState, config);
+    if (!resolved.ok) {
+      this.showToast(resolved.reason ?? 'No tienes la herramienta adecuada.', 'warning');
+      return;
+    }
+
+    if (resolved.bagIndexToAutoEquip !== null) {
+      const equippedOutcome = equipItemFromBag(this.equipmentState, resolved.bagIndexToAutoEquip);
+      if (equippedOutcome.changed) {
+        this.commitEquipmentState(equippedOutcome.state);
+        if (resolved.toolItem) {
+          this.showToast(`${resolved.toolItem.icon} Equipaste ${resolved.toolItem.name}`);
+        }
+      }
+    }
+
+    this.viewport.walkToObjectAndRun(object, () => {
+      if (this.disposed) return;
+      this.executeHarvestStep(object.uid);
+    });
+  }
+
+  private executeHarvestStep(uid: string): void {
+    if (this.disposed || this.viewport.isPaused()) {
+      this.stopActiveHarvestLoop();
+      return;
+    }
+
+    const object = this.viewport.getObjectByUid(uid);
+    if (!object) {
+      this.stopActiveHarvestLoop();
+      return;
+    }
+
+    const config = getObjectInteractivityConfig(object.assetId);
+    if (!config || config.mode !== 'harvestable') {
+      this.stopActiveHarvestLoop();
+      return;
+    }
+
+    const resolved = resolveHarvestTool(this.equipmentState, config);
+    if (!resolved.ok) {
+      this.stopActiveHarvestLoop();
+      this.showToast(resolved.reason ?? 'Falta herramienta para continuar.', 'warning');
+      return;
+    }
+
+    const center = this.viewport.getObjectWorldCenter(object);
+    this.viewport.faceWorldPoint(center.x, center.z);
+    this.viewport.notifyPlayerAction();
+
+    const outcome = applyHarvestHit(this.objectHealthMap, uid, config, resolved.attackDamage);
+    this.viewport.triggerObjectHitFeedback(uid, center.x, center.z);
+    const hitSfx = resolveObjectActionSfx(
+      config,
+      'onHitSfx',
+      resolveHarvestHitSfxId(object.assetId, config.requiredToolKind)
+    );
+    if (hitSfx) getAudioEngine().playSfx(hitSfx);
+
+    if (!outcome.destroyed) {
+      const intervalMs = Math.max(180, Math.round(1000 / Math.max(0.1, resolved.hitsPerSecond)));
+      const timerId = window.setTimeout(() => {
+        this.activeHarvestLoop = null;
+        this.executeHarvestStep(uid);
+      }, intervalMs);
+      this.activeHarvestLoop = { uid, timerId };
+      return;
+    }
+
+    // Objeto talado / recolectado completamente
+    const destroySfx = resolveObjectActionSfx(config, 'onDestroySfx', 'sfx_tala_caida');
+    if (destroySfx) getAudioEngine().playSfx(destroySfx);
+    this.stopActiveHarvestLoop();
+    this.removedObjectIds.add(uid);
+    this.placedReplacementObjects = this.placedReplacementObjects.filter((o) => o.id !== uid);
+
+    const replacementAssetId =
+      config.regrowth?.enabled && !outcome.leaveAssetId ? 'res-stump' : outcome.leaveAssetId;
+    const replacement = this.viewport.removeObjectFromScene(uid, replacementAssetId);
+    if (replacement) {
+      this.placedReplacementObjects.push({
+        id: replacement.uid,
+        assetId: replacement.assetId,
+        x: replacement.x,
+        y: replacement.y,
+      });
+
+      if (config.regrowth?.enabled) {
+        const nowMs = Date.now();
+        const regrowEntry = createRegrowingObjectState({
+          originalUid: uid,
+          placeholderUid: replacement.uid,
+          originalAssetId: object.assetId,
+          originalX: object.x,
+          originalY: object.y,
+          originalRotation: object.rotation,
+          stumpX: replacement.x,
+          stumpY: replacement.y,
+          regrowth: config.regrowth,
+          felledAtMs: nowMs,
+        });
+        this.regrowingNodes.set(replacement.uid, regrowEntry);
+        this.viewport.syncRegrowingNodes(this.regrowingNodes, nowMs);
+      }
+    }
+
+    let nextEquipment = this.equipmentState;
+    const lootSummaryParts: string[] = [];
+    let overflowNotice: string | null = null;
+    for (const drop of outcome.drops) {
+      const added = addItemToBag(nextEquipment, drop.itemId, drop.qty);
+      nextEquipment = added.state;
+      if (added.added > 0) {
+        lootSummaryParts.push(`+${added.added} ${drop.itemIcon} ${drop.itemName}`);
+      }
+      if (added.overflow > 0 && added.message) {
+        overflowNotice = added.message;
+      }
+    }
+    this.commitEquipmentState(nextEquipment);
+
+    if (lootSummaryParts.length > 0) {
+      const lootText = lootSummaryParts.join(' · ');
+      this.spawnFloatingFeedback(center.x, 1.35, center.z, lootText, 'loot');
+      this.showToast(overflowNotice ? `${lootText} (${overflowNotice})` : `Obtenido: ${lootText}`);
+    } else if (overflowNotice) {
+      this.showToast(overflowNotice, 'warning');
+    }
+
+    void this.triggerEventAutoSave();
+  }
+
+  private executePlantSeed(object: PlacedObject, seedItemId: string): void {
+    const plotKey = makeFarmPlotKey(object.x, object.y);
+    if (this.farmPlots.has(plotKey)) {
+      this.showToast('Esta parcela ya tiene un cultivo sembrado.', 'warning');
+      return;
+    }
+
+    const seedDef = getGameplayItemById(seedItemId);
+    if (!seedDef?.cropProfile) {
+      this.showToast('Semilla no válida.', 'warning');
+      return;
+    }
+
+    const consumed = consumeItemFromBag(this.equipmentState, seedItemId, 1);
+    if (!consumed.consumed) {
+      this.showToast('No te quedan esas semillas en la bolsa.', 'warning');
+      return;
+    }
+
+    const nowMs = Date.now();
+    this.commitEquipmentState(consumed.state);
+    this.farmPlots.set(plotKey, createPlantedFarmPlot(object.x, object.y, seedItemId, nowMs));
+    this.viewport.syncFarmPlots(this.farmPlots, nowMs);
+    this.viewport.notifyPlayerAction();
+    const plantSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onPlantSfx',
+      'sfx_sembrar'
+    );
+    if (plantSfx) getAudioEngine().playSfx(plantSfx);
+
+    const center = this.viewport.getObjectWorldCenter(object);
+    this.spawnFloatingFeedback(center.x, 0.85, center.z, `🌱 ${seedDef.name}`, 'farm');
+    this.showToast(`🌱 Plantaste ${seedDef.name}. ¡Regala (💧) para iniciar su crecimiento!`);
+    void this.triggerEventAutoSave();
+  }
+
+  private executeWaterCrop(object: PlacedObject): void {
+    const plotKey = makeFarmPlotKey(object.x, object.y);
+    const existing = this.farmPlots.get(plotKey);
+    if (!existing) return;
+
+    const nowMs = Date.now();
+    const watered = waterFarmPlot(existing, nowMs);
+    this.farmPlots.set(plotKey, watered);
+    this.viewport.syncFarmPlots(this.farmPlots, nowMs);
+    this.viewport.notifyPlayerAction();
+    const waterSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onWaterSfx',
+      'sfx_regar'
+    );
+    if (waterSfx) getAudioEngine().playSfx(waterSfx);
+
+    const center = this.viewport.getObjectWorldCenter(object);
+    this.viewport.triggerObjectHitFeedback(object.uid, center.x, center.z);
+    this.spawnFloatingFeedback(center.x, 0.9, center.z, '💧 Regado', 'water');
+    this.showToast('💧 Parcela regada. El cultivo está creciendo.');
+    void this.triggerEventAutoSave();
+  }
+
+  private executeHarvestCrop(object: PlacedObject): void {
+    const plotKey = makeFarmPlotKey(object.x, object.y);
+    const existing = this.farmPlots.get(plotKey);
+    if (!existing) return;
+
+    const nowMs = Date.now();
+    const result = harvestFarmPlot(existing, nowMs);
+    if (!result) {
+      this.showToast('El cultivo todavía no está listo para cosechar.', 'warning');
+      return;
+    }
+
+    const added = addItemToBag(this.equipmentState, result.itemId, result.qty);
+    if (added.added === 0) {
+      this.showToast(added.message ?? 'Tu bolsa está llena.', 'warning');
+      return;
+    }
+
+    this.commitEquipmentState(added.state);
+    if (result.nextPlot) {
+      this.farmPlots.set(plotKey, result.nextPlot);
+    } else {
+      this.farmPlots.delete(plotKey);
+    }
+    this.viewport.syncFarmPlots(this.farmPlots, nowMs);
+    this.viewport.notifyPlayerAction();
+    const harvestSfx = resolveObjectActionSfx(
+      getObjectInteractivityConfig(object.assetId),
+      'onHarvestSfx',
+      'sfx_cosechar'
+    );
+    if (harvestSfx) getAudioEngine().playSfx(harvestSfx);
+
+    const center = this.viewport.getObjectWorldCenter(object);
+    const lootText = `+${added.added} ${result.itemIcon} ${result.itemName}`;
+    this.spawnFloatingFeedback(center.x, 1.05, center.z, lootText, 'loot');
+    this.showToast(
+      result.regrew
+        ? `🧺 Cosechaste ${lootText} (la planta rebrotará al regarla).`
+        : `🧺 Cosechaste ${lootText}.`
+    );
+    void this.triggerEventAutoSave();
+  }
+
+  private executeClearCrop(object: PlacedObject): void {
+    const plotKey = makeFarmPlotKey(object.x, object.y);
+    if (!this.farmPlots.delete(plotKey)) return;
+    this.viewport.syncFarmPlots(this.farmPlots, Date.now());
+    this.showToast('🗑 Cultivo retirado. La parcela volvió a quedar libre.');
+    void this.triggerEventAutoSave();
+  }
+
+  /**
+   * Reloj unificado de entidades con estado temporal (`WorldClock`):
+   * actualiza determinísticamente cultivos, rebrotes de árboles y cualquier futura entidad
+   * basada en tiempo real (`Date.now()`), sincronizando capas 3D y colisiones en vivo.
+   */
+  private stepLiveWorldEntities(nowMs: number = Date.now()): void {
+    if (this.disposed) return;
+
+    if (this.farmPlots.size > 0) {
+      for (const [key, plot] of this.farmPlots.entries()) {
+        this.farmPlots.set(key, advanceFarmPlot(plot, nowMs));
+      }
+      this.viewport.syncFarmPlots(this.farmPlots, nowMs);
+    }
+
+    if (this.regrowingNodes.size > 0) {
+      const maturedEntries: RegrowingObjectRuntimeState[] = [];
+      for (const entry of this.regrowingNodes.values()) {
+        const info = inspectRegrowingObject(entry, nowMs);
+        if (info.stage === 'adult') {
+          maturedEntries.push(entry);
+        }
+      }
+
+      if (maturedEntries.length > 0) {
+        for (const entry of maturedEntries) {
+          this.regrowingNodes.delete(entry.placeholderUid);
+          this.removedObjectIds.delete(entry.originalUid);
+          this.placedReplacementObjects = this.placedReplacementObjects.filter(
+            (o) => o.id !== entry.placeholderUid
+          );
+          this.viewport.restoreRegrownObjectToScene(entry);
+        }
+        void this.triggerEventAutoSave();
+      }
+      this.viewport.syncRegrowingNodes(this.regrowingNodes, nowMs);
+    }
+  }
+
+  private spawnFloatingFeedback(
+    worldX: number,
+    worldY: number,
+    worldZ: number,
+    text: string,
+    tone: 'damage' | 'loot' | 'water' | 'farm'
+  ): void {
+    const screen = this.viewport.projectWorldToScreen(worldX, worldY, worldZ);
+    if (!screen.visible) return;
+    const el = document.createElement('div');
+    el.className = `world-floating-text is-${tone}`;
+    el.textContent = text;
+    el.style.left = `${Math.round(screen.x)}px`;
+    el.style.top = `${Math.round(screen.y)}px`;
+    this.floatingFeedbackLayerEl.appendChild(el);
+    window.setTimeout(() => {
+      el.remove();
+    }, 1150);
+  }
+
+  private hasExternalModalOpen(): boolean {
+    const modals = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
+    for (const modal of modals) {
+      if (!this.root.contains(modal) && !modal.classList.contains('hidden')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private handleBookOrOverlayToggle(source: 'escape' | 'tab'): void {
+    if (this.disposed || this.hasExternalModalOpen()) return;
+
+    if (this.authRequiredModal.isOpen()) {
+      if (source === 'escape') {
+        this.authRequiredModal.close();
+      }
+      return;
+    }
+    if (this.connectionHealthModal.isOpen()) {
+      if (source === 'escape') {
+        this.connectionHealthModal.close();
+      }
+      return;
+    }
+    if (this.chestModal.isOpen()) {
+      if (source === 'escape') {
+        this.chestModal.close(true);
+      }
+      return;
+    }
+    if (this.gameMenu.handleEscape()) {
+      return;
+    }
+    if (this.radialMenu.isOpen()) {
+      this.hideInteractionMenu();
+      return;
+    }
+    if (this.profileDrawer.isOpen()) {
+      this.profileDrawer.close();
+      return;
+    }
+    this.gameMenu.open('hub');
+  }
+
+  private readonly handleGlobalKeyDown = (event: KeyboardEvent): void => {
+    if (this.disposed || this.hasExternalModalOpen()) return;
     const target = event.target as HTMLElement | null;
     if (
       target &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      (target.isContentEditable ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT')
     ) {
       return;
     }
+
+    const bookToggleKey = resolveBookToggleKey(event);
+    if (bookToggleKey === 'tab') {
+      if (
+        this.authRequiredModal.isOpen() ||
+        this.connectionHealthModal.isOpen() ||
+        this.chestModal.isOpen()
+      ) {
+        return;
+      }
+      event.preventDefault();
+      this.handleBookOrOverlayToggle('tab');
+      return;
+    }
+
+    if (this.chestModal.isOpen()) {
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     const key = event.key.toLowerCase();

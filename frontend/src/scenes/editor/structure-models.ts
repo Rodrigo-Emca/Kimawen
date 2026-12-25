@@ -6,9 +6,11 @@ import { buildPlantModel, PLANT_3D_IDS } from './plant-models';
 export const SUPPORTED_STRUCTURE_IDS = [
   'struct-cabin-ruined',
   'struct-cabin-ruined-alt',
+  'struct-chest-wood-mossy',
   'dock-fishing',
   'dock-trade',
   'bridge-wood',
+  'bridge-wood-broken',
   'struct-fence-wood',
   'struct-fence-broken',
   'res-crate-wood',
@@ -120,16 +122,17 @@ function buildTradeDock(palette: PixelMaterialPalette): THREE.Group {
 function buildWoodBridge(palette: PixelMaterialPalette): THREE.Group {
   const group = new THREE.Group();
 
-  // Tablones suavemente arqueados sobre el arroyo (footprint 2×1)
+  // Tablones suavemente arqueados sobre el arroyo (footprint 2×1) — altura calibrada debajo de DECK_ELEVATION (0.24)
+  // para que el personaje camine encima sin recortarse mientras pasa entre la baranda trasera y la delantera.
   const plankCount = 7;
   for (let i = 0; i < plankCount; i += 1) {
     const t = i / (plankCount - 1); // 0..1
     const x = -0.96 + t * 1.92;
     const arch = Math.sin(t * Math.PI);
-    const y = 0.06 + arch * 0.19;
-    const slope = Math.cos(t * Math.PI) * 0.24;
+    const y = 0.06 + arch * 0.13;
+    const slope = Math.cos(t * Math.PI) * 0.18;
     const mat = i % 2 === 0 ? palette.woodWarm : palette.woodPlanks;
-    addBox(group, 0.28, 0.09, 0.94, mat, x, y, 0, 0, 0, slope);
+    addBox(group, 0.28, 0.08, 0.94, mat, x, y, 0, 0, 0, slope);
   }
 
   // Barandas y postes en ambos lados del puente
@@ -141,6 +144,44 @@ function buildWoodBridge(palette: PixelMaterialPalette): THREE.Group {
     addBox(group, 1.0, 0.09, 0.08, palette.woodPlanks, -0.46, 0.64, sz, 0, 0, 0.2);
     addBox(group, 1.0, 0.09, 0.08, palette.woodPlanks, 0.46, 0.64, sz, 0, 0, -0.2);
   }
+
+  enableShadows(group);
+  return group;
+}
+
+function buildBrokenWoodBridge(palette: PixelMaterialPalette): THREE.Group {
+  const group = new THREE.Group();
+
+  // Dos extremos rotos de puente 4×2 sobre el río ancho con hueco central infranqueable
+  // Extremo oeste (x = -1.9 .. -0.65)
+  for (let i = 0; i < 4; i += 1) {
+    const x = -1.78 + i * 0.34;
+    const mat = i % 2 === 0 ? palette.woodWarm : palette.woodPlanks;
+    const tilt = i === 3 ? -0.22 : 0.04;
+    addBox(group, 0.3, 0.09, 1.56, mat, x, 0.14 - (i === 3 ? 0.05 : 0), 0, 0, i === 3 ? 0.12 : 0, tilt);
+  }
+  // Extremo este (x = +0.65 .. +1.9)
+  for (let i = 0; i < 4; i += 1) {
+    const x = 0.76 + i * 0.34;
+    const mat = i % 2 === 0 ? palette.woodPlanks : palette.woodWarm;
+    const tilt = i === 0 ? 0.24 : -0.04;
+    addBox(group, 0.3, 0.09, 1.56, mat, x, 0.14 - (i === 0 ? 0.06 : 0), 0, 0, i === 0 ? -0.14 : 0, tilt);
+  }
+
+  // Pilotes y barandas rotas en ambos extremos
+  for (const sz of [-0.74, 0.74]) {
+    addBox(group, 0.14, 1.05, 0.14, palette.woodDark, -1.82, 0.12, sz);
+    addBox(group, 0.14, 0.92, 0.14, palette.woodDark, -0.78, 0.04, sz, 0, 0, -0.14);
+    addBox(group, 0.14, 0.9, 0.14, palette.woodDark, 0.82, 0.04, sz, 0, 0, 0.16);
+    addBox(group, 0.14, 1.05, 0.14, palette.woodDark, 1.82, 0.12, sz);
+
+    addBox(group, 1.15, 0.09, 0.08, palette.woodPlanks, -1.3, 0.56, sz, 0, 0, -0.06);
+    addBox(group, 1.1, 0.09, 0.08, palette.woodPlanks, 1.32, 0.55, sz, 0, 0, 0.08);
+  }
+
+  // Tablones caídos flotando en el centro del río
+  addBox(group, 0.58, 0.06, 0.22, palette.woodDark, -0.12, -0.18, 0.24, 0.06, 0.45, 0.05);
+  addBox(group, 0.46, 0.06, 0.2, palette.woodWarm, 0.22, -0.19, -0.28, -0.04, -0.62, -0.04);
 
   enableShadows(group);
   return group;
@@ -170,6 +211,41 @@ function buildWoodCrate(palette: PixelMaterialPalette): THREE.Group {
   addBox(group, 0.68, 0.68, 0.68, palette.crate, 0, 0.34, 0);
   // Tapa superior ligeramente realzada
   addBox(group, 0.72, 0.06, 0.72, palette.woodDark, 0, 0.69, 0);
+  enableShadows(group);
+  return group;
+}
+
+function buildMossyWoodChest(palette: PixelMaterialPalette): THREE.Group {
+  const group = new THREE.Group();
+
+  // Cuerpo principal de tablones de cedro (2x1 tiles: ancho 1.66, profundidad 0.78)
+  addBox(group, 1.64, 0.52, 0.76, palette.woodPlanks, 0, 0.27, 0);
+  // Zócalo oscuro en la base
+  addBox(group, 1.68, 0.07, 0.8, palette.woodDark, 0, 0.035, 0);
+
+  // Tapa abovedada en 2 niveles para simular arco suave HD-2D
+  addBox(group, 1.7, 0.16, 0.82, palette.woodWarm, 0, 0.61, 0);
+  addBox(group, 1.66, 0.12, 0.6, palette.woodWarm, 0, 0.74, 0);
+  addBox(group, 1.64, 0.06, 0.34, palette.woodPlanks, 0, 0.82, 0);
+
+  // Flejes de hierro forjado rodeando la tapa y costados
+  for (const bx of [-0.78, -0.26, 0.26, 0.78]) {
+    addBox(group, 0.08, 0.56, 0.8, palette.ironForged, bx, 0.29, 0);
+    addBox(group, 0.09, 0.19, 0.85, palette.ironForged, bx, 0.62, 0);
+    addBox(group, 0.09, 0.14, 0.63, palette.ironForged, bx, 0.75, 0);
+    addBox(group, 0.09, 0.07, 0.37, palette.ironForged, bx, 0.83, 0);
+  }
+
+  // Esquineros inferiores de hierro y cerradura frontal central (+Z)
+  addBox(group, 0.16, 0.24, 0.07, palette.ironForged, 0, 0.5, 0.42);
+  addBox(group, 0.1, 0.14, 0.06, palette.woodDark, 0, 0.46, 0.445);
+
+  // Parches orgánicos de musgo verde oliva sobre esquina superior y borde inferior frontal
+  addBox(group, 0.34, 0.07, 0.24, palette.mossAccent, 0.54, 0.79, -0.1, 0.08, -0.12, -0.05);
+  addBox(group, 0.22, 0.06, 0.16, palette.mossAccent, 0.62, 0.69, 0.26, 0.15, 0.1, 0);
+  addBox(group, 0.32, 0.08, 0.09, palette.mossAccent, -0.36, 0.09, 0.39, 0, 0.05, 0.06);
+  addBox(group, 0.26, 0.07, 0.08, palette.mossAccent, 0.42, 0.11, 0.39, 0, -0.04, -0.04);
+
   enableShadows(group);
   return group;
 }
@@ -283,12 +359,16 @@ export function buildStructureModel(
       return buildRuinedCabinModel(palette, 'A');
     case 'struct-cabin-ruined-alt':
       return buildRuinedCabinModel(palette, 'B');
+    case 'struct-chest-wood-mossy':
+      return buildMossyWoodChest(palette);
     case 'dock-fishing':
       return buildFishingDock(palette);
     case 'dock-trade':
       return buildTradeDock(palette);
     case 'bridge-wood':
       return buildWoodBridge(palette);
+    case 'bridge-wood-broken':
+      return buildBrokenWoodBridge(palette);
     case 'struct-fence-wood':
       return buildFence(palette, false);
     case 'struct-fence-broken':
