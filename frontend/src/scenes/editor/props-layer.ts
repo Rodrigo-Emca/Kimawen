@@ -543,7 +543,7 @@ export class PropsRenderLayer {
           side: THREE.DoubleSide,
         });
         const fireMesh = new THREE.Mesh(this.uprightGeometry, fireMat);
-        fireMesh.position.set(spriteX, baseY + 0.016, spriteZ);
+        fireMesh.position.set(spriteX, baseY + 0.01, spriteZ);
         fireMesh.scale.set(spec.width, spec.height, 1);
         fireMesh.rotation.y = this.currentCameraYaw;
         fireMesh.userData.placedUid = placed.uid;
@@ -551,20 +551,24 @@ export class PropsRenderLayer {
         fireMesh.userData.isGenerousPick = true;
         fireMesh.userData.ownedAmbientMaterial = true;
 
+        // Centramos la luz y el halo justo en el corazón del anillo de piedras (evitando el efecto flotante)
+        const fireCoreX = spriteX - sinYaw * 0.26;
+        const fireCoreZ = spriteZ - cosYaw * 0.26;
+
         const haloMat = new THREE.MeshBasicMaterial({
           map: this.warmHaloTexture,
           color: 0xffa94d,
           transparent: true,
-          opacity: 0.2,
+          opacity: 0.14,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         });
         const haloMesh = new THREE.Mesh(this.flatGeometry, haloMat);
-        haloMesh.position.set(center.x, baseY + 0.024, center.z);
-        haloMesh.scale.set(3.4, 1, 3.4);
+        haloMesh.position.set(fireCoreX, baseY + 0.018, fireCoreZ);
+        haloMesh.scale.set(3.2, 1, 3.2);
 
-        const fireLight = new THREE.PointLight(0xff9f43, 2.2, 8.5, 1.5);
-        fireLight.position.set(center.x, baseY + 0.55, center.z);
+        const fireLight = new THREE.PointLight(0xff9f43, 2.0, 8.0, 1.5);
+        fireLight.position.set(fireCoreX, baseY + 0.48, fireCoreZ);
 
         this.ambientLightsGroup.add(haloMesh, fireLight);
         this.objectsGroup.add(fireMesh);
@@ -708,9 +712,9 @@ export class PropsRenderLayer {
 
       const t = elapsedSec + cf.phaseOffset;
       const flicker = Math.sin(t * 7.3) * 0.14 + Math.sin(t * 13.1) * 0.09;
-      cf.light.intensity = Math.max(1.3, cf.baseIntensity + flicker * 1.4);
-      cf.haloMat.opacity = Math.max(0.11, 0.19 + flicker * 0.16);
-      const pulseScale = 3.4 + flicker * 0.28;
+      cf.light.intensity = Math.max(1.2, cf.baseIntensity + flicker * 1.15);
+      cf.haloMat.opacity = Math.max(0.08, 0.13 + flicker * 0.1);
+      const pulseScale = 3.2 + flicker * 0.22;
       cf.haloMesh.scale.set(pulseScale, 1, pulseScale);
     }
 
@@ -1594,7 +1598,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: true,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: span.width * 1.18,
           shadowScaleZ: span.height * 1.05,
         };
@@ -1602,11 +1606,11 @@ export class PropsRenderLayer {
         return {
           width: 1.48,
           height: 1.48,
-          forwardBias: 0.1,
+          forwardBias: 0,
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 1.15,
           shadowScaleZ: 0.95,
         };
@@ -1618,7 +1622,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.62,
           shadowScaleZ: 0.56,
         };
@@ -1630,7 +1634,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.9,
           shadowScaleZ: 0.78,
         };
@@ -1642,7 +1646,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.86,
           shadowScaleZ: 0.72,
         };
@@ -1655,7 +1659,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: true,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: span.width * 0.92,
           shadowScaleZ: span.height * 0.88,
         };
@@ -1667,7 +1671,7 @@ export class PropsRenderLayer {
           flipX: rotation === 0 || rotation === 90,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: span.width * 0.8,
           shadowScaleZ: span.height * 0.72,
         };
@@ -1679,7 +1683,7 @@ export class PropsRenderLayer {
           flipX: rotation === 90 || rotation === 270,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: span.width * 0.8,
           shadowScaleZ: span.height * 0.68,
         };
@@ -1691,7 +1695,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.82,
           shadowScaleZ: 0.76,
         };
@@ -1703,7 +1707,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.9,
           shadowScaleZ: 0.78,
         };
@@ -1715,7 +1719,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.82,
           shadowScaleZ: 0.72,
         };
@@ -1729,7 +1733,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.92,
           shadowScaleZ: 0.8,
         };
@@ -1789,7 +1793,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: 0.48,
           shadowScaleZ: 0.44,
         };
@@ -1802,7 +1806,7 @@ export class PropsRenderLayer {
           flipX: false,
           canOcclude: (asset.heightTiles ?? 0) >= 1.5,
           sitsOnWater: false,
-          showGroundShadow: true,
+          showGroundShadow: false,
           shadowScaleX: span.width * 0.84,
           shadowScaleZ: span.height * 0.72,
         };
