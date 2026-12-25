@@ -32,15 +32,13 @@ export interface IsometricCameraOptions {
 }
 
 const KEY_PAN_SPEED_MULTIPLIER = 1.45;
-const KEY_ROTATE_SPEED_RAD = 1.65;
 const SMOOTH_FACTOR = 14;
 const GROUND_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /**
- * Cámara ortográfica HD-2D isométrica para mapas amplios (80×80 o más):
- * - Ángulo vertical fijo (sin inclinación libre con el mouse).
- * - Rotación horizontal fluida con Q / E (estilo Los Sims 4).
- * - Paneo relativo a la cámara con WASD / flechas / arrastre del mouse.
+ * Cámara ortográfica HD-2D isométrica diagonal fija para mapas amplios (80×80 o más):
+ * - Ángulo vertical (~35.264°) y ángulo horizontal diagonal (45°) fijos sin rotación Q/E.
+ * - Paneo alineado a la pantalla con WASD / flechas / arrastre del mouse.
  * - Zoom suave con rueda o botones.
  */
 export class IsometricCameraController {
@@ -64,8 +62,7 @@ export class IsometricCameraController {
   private desiredTargetX: number;
   private desiredTargetZ: number;
 
-  private yawRad = DEFAULT_YAW_RAD;
-  private desiredYawRad = DEFAULT_YAW_RAD;
+  private readonly yawRad = DEFAULT_YAW_RAD;
 
   private halfHeight = DEFAULT_VIEW_HALF_HEIGHT;
   private desiredHalfHeight = DEFAULT_VIEW_HALF_HEIGHT;
@@ -120,8 +117,9 @@ export class IsometricCameraController {
     this.updateProjection();
   }
 
-  public rotateByDegrees(deltaDeg: number): void {
-    this.desiredYawRad += (deltaDeg * Math.PI) / 180;
+  /** @deprecated Cámara isométrica diagonal fija: se mantiene como no-op por compatibilidad. */
+  public rotateByDegrees(_deltaDeg: number): void {
+    // Rotación horizontal deshabilitada para mantener paridad con el mapa jugable.
   }
 
   public zoomByFactor(factor: number): void {
@@ -131,7 +129,6 @@ export class IsometricCameraController {
   public resetView(): void {
     this.desiredTargetX = this.mapWidth / 2;
     this.desiredTargetZ = this.mapHeight / 2;
-    this.desiredYawRad = DEFAULT_YAW_RAD;
     this.desiredHalfHeight = DEFAULT_VIEW_HALF_HEIGHT;
   }
 
@@ -181,18 +178,15 @@ export class IsometricCameraController {
     const alpha = 1 - Math.exp(-SMOOTH_FACTOR * clampedDt);
     const prevX = this.targetX;
     const prevZ = this.targetZ;
-    const prevYaw = this.yawRad;
     const prevHalf = this.halfHeight;
 
     this.targetX += (this.desiredTargetX - this.targetX) * alpha;
     this.targetZ += (this.desiredTargetZ - this.targetZ) * alpha;
-    this.yawRad += (this.desiredYawRad - this.yawRad) * alpha;
     this.halfHeight += (this.desiredHalfHeight - this.halfHeight) * alpha;
 
     const moved =
       Math.abs(this.targetX - prevX) > 1e-4 ||
       Math.abs(this.targetZ - prevZ) > 1e-4 ||
-      Math.abs(this.yawRad - prevYaw) > 1e-4 ||
       Math.abs(this.halfHeight - prevHalf) > 1e-4;
 
     if (moved) {
@@ -240,14 +234,6 @@ export class IsometricCameraController {
       this.desiredTargetX = clamped.x;
       this.desiredTargetZ = clamped.z;
     }
-
-    // Rotación horizontal estilo Los Sims 4: Q gira a la izquierda, E a la derecha
-    if (this.pressedKeys.has('KeyQ')) {
-      this.desiredYawRad -= KEY_ROTATE_SPEED_RAD * dt;
-    }
-    if (this.pressedKeys.has('KeyE')) {
-      this.desiredYawRad += KEY_ROTATE_SPEED_RAD * dt;
-    }
   }
 
   private applyCameraTransform(): void {
@@ -293,8 +279,6 @@ export class IsometricCameraController {
       event.code === 'KeyA' ||
       event.code === 'KeyS' ||
       event.code === 'KeyD' ||
-      event.code === 'KeyQ' ||
-      event.code === 'KeyE' ||
       event.code === 'ArrowUp' ||
       event.code === 'ArrowDown' ||
       event.code === 'ArrowLeft' ||

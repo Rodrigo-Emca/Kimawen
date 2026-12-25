@@ -36,6 +36,19 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-24',
+    kind: 'MINOR',
+    title: 'Audio Completo, Vista Isométrica Fija 2D y El Claro del Árbol-Refugio',
+    summary:
+      '¡El valle cobra vida con música, ambiente y un nuevo inicio! Sumamos sistema híbrido de audio en 3 canales, cámara isométrica diagonal fija con sprites 2D pixel art y el rediseño hexagonal de «El Claro del Árbol-Refugio» con relieve real.',
+    highlights: [
+      'Música, ambiente y efectos (SFX): nueva banda sonora cálida en portada, Test del Viajero, Libro y valle; ambiente natural de viento y pájaros; 26 efectos de pasos, tala, cultivo, cofre y UI; y 3 controles independientes en Ajustes (Música, Ambiente y Efectos).',
+      'Cámara isométrica diagonal fija (45°) y arte 2D pixel art: conservamos el zoom 125%–250% y sumamos sombras reales por silueta, iluminación dinámica, transparencia suave (~0.4) al pasar detrás de árboles o estructuras y rediseño completo de arbustos, cercas y flora.',
+      'Nuevo escenario inicial hexagonal «El Claro del Árbol-Refugio» (80×80): terreno orgánico sin bordes cuadrados, sistema de relieve 3D con riscos y rampas caminables, inicio dentro del Cráter de Caída, Gran Árbol-Refugio ancestral, fogata animada con luz cálida y río ancho con puente roto hacia la cabaña de la orilla opuesta.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-17',
     kind: 'MINOR',

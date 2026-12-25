@@ -18,6 +18,7 @@ import {
   type GameMenuTransitionKind,
   type PublishedMapEntry,
 } from '../../core/world';
+import { getAudioEngine } from '../../platform/audio';
 import { renderMapBookFrame } from './game-menu-book';
 import { CharacterSpritePreview } from '../character-creator/sprite-preview';
 import {
@@ -133,7 +134,10 @@ export class GameMenuView {
       this.host.classList.remove('hidden');
       this.mountShell();
       window.addEventListener('keydown', this.handleKeyDown);
+      getAudioEngine().playSfx('sfx_libro_abrir');
       this.options.onVisibilityChange(true);
+    } else if (prevMode !== target) {
+      getAudioEngine().playSfx('sfx_libro_pagina');
     }
 
     this.renderCurrentMode();
@@ -152,6 +156,9 @@ export class GameMenuView {
     this.mapHostEl = null;
     this.worldMap?.dispose();
     this.worldMap = null;
+    if (!this.disposed) {
+      getAudioEngine().playSfx('sfx_libro_cerrar');
+    }
     this.options.onVisibilityChange(false);
   }
 
@@ -189,7 +196,7 @@ export class GameMenuView {
     if (!this.opened || this.mode !== 'ajustes') return;
     const angleEl = this.host.querySelector<HTMLElement>('[data-gmenu-cam-angle]');
     const zoomEl = this.host.querySelector<HTMLElement>('[data-gmenu-cam-zoom]');
-    if (angleEl) angleEl.textContent = `${angleDeg}°`;
+    if (angleEl) angleEl.textContent = `Iso ${angleDeg}°`;
     if (zoomEl) zoomEl.textContent = `${zoomPercent}%`;
   }
 
@@ -334,6 +341,7 @@ export class GameMenuView {
     if (next === this.mode) return;
     this.pendingTransition = resolveMenuTransition(this.mode, next, explicitDirection);
     this.mode = next;
+    getAudioEngine().playSfx('sfx_libro_pagina');
     this.renderCurrentMode();
   }
 
@@ -543,12 +551,6 @@ export class GameMenuView {
           this.navigateToMode(cycleGameMenuSection(this.mode, 1), 1);
         }
         break;
-      case 'rot-left':
-        this.options.onRotateCamera(-45);
-        break;
-      case 'rot-right':
-        this.options.onRotateCamera(45);
-        break;
       case 'zoom-in':
         this.options.onZoomCamera('in');
         break;
@@ -581,19 +583,24 @@ export class GameMenuView {
     if (!target) return;
 
     const audioKey = target.dataset.gmenuAudio;
-    if (audioKey === 'music' || audioKey === 'sfx') {
+    if (audioKey === 'music' || audioKey === 'ambient' || audioKey === 'sfx') {
       const pct = Number(target.value);
       const val = pct / 100;
-      this.options.onUpdateAudio(audioKey === 'music' ? { musicVolume: val } : { sfxVolume: val });
+      this.options.onUpdateAudio(
+        audioKey === 'music'
+          ? { musicVolume: val }
+          : audioKey === 'ambient'
+            ? { ambientVolume: val }
+            : { sfxVolume: val }
+      );
       const label = this.host.querySelector<HTMLElement>(`[data-gmenu-audio-val="${audioKey}"]`);
       if (label) label.textContent = `${Math.round(pct)}%`;
       return;
     }
 
     const camKey = target.dataset.gmenuCam;
-    if (camKey === 'rotation' || camKey === 'pan' || camKey === 'zoom') {
+    if (camKey === 'pan' || camKey === 'zoom') {
       const num = Number(target.value);
-      if (camKey === 'rotation') this.options.onUpdateCameraSettings({ rotationSpeed: num });
       if (camKey === 'pan') this.options.onUpdateCameraSettings({ panSpeed: num });
       if (camKey === 'zoom') this.options.onUpdateCameraSettings({ zoomSpeed: num });
       const label = this.host.querySelector<HTMLElement>(`[data-gmenu-cam-val="${camKey}"]`);
@@ -608,6 +615,11 @@ export class GameMenuView {
     if (target instanceof HTMLSelectElement && target.hasAttribute('data-gmenu-map-select')) {
       this.close();
       this.options.onSwitchMap(target.value);
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.gmenuAudio === 'sfx') {
+      getAudioEngine().playSfx('sfx_ui_click');
       return;
     }
 

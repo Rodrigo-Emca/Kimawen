@@ -1,4 +1,5 @@
 import { getAssetById, type AssetDefinition } from '../../assets/library';
+import { resolveHarvestHitSfxId } from '../../core/audio';
 import { getDefaultPlayableCharacter } from '../../core/characters';
 import {
   advanceFarmPlot,
@@ -8,6 +9,7 @@ import {
   formatRarityStars,
   harvestFarmPlot,
   inspectFarmPlot,
+  resolveObjectActionSfx,
   rollObjectDrops,
   waterFarmPlot,
   type FarmPlotRuntimeState,
@@ -15,6 +17,7 @@ import {
   type GameplayItemDefinition,
   type ObjectInteractivityConfig,
 } from '../../core/gameplay';
+import { getAudioEngine } from '../../platform/audio';
 
 export interface DevInteractionSimulatorOptions {
   host: HTMLElement;
@@ -217,8 +220,17 @@ export class DevInteractionSimulator {
     this.isSwinging = true;
     this.lastFloatText = `-${tool.damage} PS`;
 
+    const hitSfx = resolveObjectActionSfx(
+      this.config,
+      'onHitSfx',
+      resolveHarvestHitSfxId(this.asset.id, this.config.requiredToolKind)
+    );
+    if (hitSfx) getAudioEngine().playSfx(hitSfx);
+
     if (this.currentHp <= 0) {
       this.isPlaying = false;
+      const destroySfx = resolveObjectActionSfx(this.config, 'onDestroySfx', 'sfx_tala_caida');
+      if (destroySfx) getAudioEngine().playSfx(destroySfx);
       const drops = rollObjectDrops(this.config.drops);
       this.lootSummary =
         drops.length > 0
@@ -279,6 +291,8 @@ export class DevInteractionSimulator {
     this.simNowMs = Date.now();
     this.farmPlot = createPlantedFarmPlot(0, 0, this.selectedSeedId, this.simNowMs);
     this.isPlaying = true;
+    const plantSfx = resolveObjectActionSfx(this.config, 'onPlantSfx', 'sfx_sembrar');
+    if (plantSfx) getAudioEngine().playSfx(plantSfx);
     this.lastLog = '🌱 Semilla plantada en tierra fértil. Pulsá «💧 Regar» para activar crecimiento.';
 
     this.farmTickId = window.setInterval(() => {
@@ -301,6 +315,8 @@ export class DevInteractionSimulator {
   private waterSimPlot(): void {
     if (!this.farmPlot) return;
     this.farmPlot = waterFarmPlot(this.farmPlot, this.simNowMs);
+    const waterSfx = resolveObjectActionSfx(this.config, 'onWaterSfx', 'sfx_regar');
+    if (waterSfx) getAudioEngine().playSfx(waterSfx);
     this.lastFloatText = '💧 Regado';
     this.lastLog = '💧 Parcela regada. El crecimiento continúa.';
     this.render();
@@ -311,6 +327,8 @@ export class DevInteractionSimulator {
     const res = harvestFarmPlot(this.farmPlot, this.simNowMs);
     if (!res) return;
     this.farmPlot = res.nextPlot;
+    const harvestSfx = resolveObjectActionSfx(this.config, 'onHarvestSfx', 'sfx_cosechar');
+    if (harvestSfx) getAudioEngine().playSfx(harvestSfx);
     this.lootSummary = `+${res.qty} ${res.itemIcon} ${res.itemName}`;
     this.lastFloatText = this.lootSummary;
     this.lastLog = res.regrew

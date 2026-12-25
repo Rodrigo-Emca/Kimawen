@@ -6,6 +6,13 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada en espejo con `Kimawen-Frontend v0.6.0` (compatible con `public.saves` JSONB sin migraciones SQL adicionales).
+
+### Cambiado
+- Sincronización de versión `0.6.0` con las actualizaciones de audio híbrido (`#023`), cámara isométrica diagonal fija con sprites 2D (`#024`) y mapa hexagonal con relieve y «El Claro del Árbol-Refugio» (`#025`) de `Kimawen-Frontend`.
+
 ## [0.5.0] - 2026-12-17
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada en espejo con `Kimawen-Frontend v0.5.0` (compatible con `public.saves` JSONB para cofres y posiciones `gridX`/`gridY` sin migraciones SQL adicionales).

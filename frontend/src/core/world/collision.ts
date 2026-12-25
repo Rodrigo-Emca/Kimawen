@@ -1,10 +1,14 @@
 import { getAssetById } from '../../assets/library/catalog';
 import {
+  ELEVATION_STEP_Y,
+  getElevationAt,
   getRotatedFootprint,
   getTerrainAt,
   isInBounds,
+  isTileInsideMapShape,
   type DiagonalTileOverlay,
   type MapDocument,
+  type RampDirection,
   type TileSplitCorner,
 } from '../map-editor';
 
@@ -20,8 +24,12 @@ export interface WorldCollisionMap {
   readonly height: number;
   /** 1 = transitable en base a terreno/muelle/objetos de tile completo, 0 = bloqueado. */
   readonly tileWalkable: Uint8Array;
-  /** Elevación de superficie por tile (0 en suelo, >0 en puentes/muelles transitables). */
+  /** Nivel entero discreto de elevación por tile (0 valle, -1 cráter, +1/+2 riscos). */
+  readonly elevationLevels: Int8Array;
+  /** Elevación base en unidades Three.js (nivel * ELEVATION_STEP_Y + cubierta de puente/muelle). */
   readonly tileElevation: Float32Array;
+  /** Rampas caminables indexadas por celda `y * width + x`. */
+  readonly rampsByCell: ReadonlyMap<number, RampDirection>;
   /** Cajas sólidas sub-tile (ej. troncos centrados de árboles 2×2 para permitir pasar bajo la copa). */
   readonly subTileColliders: readonly SolidBox[];
   /** Tiles con división diagonal donde solo una mitad triangular es agua (sin puente encima). */
@@ -68,26 +76,40 @@ function isPointInsideCornerTriangle(fx: number, fz: number, corner: TileSplitCo
 export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
   const totalCells = map.width * map.height;
   const tileWalkable = new Uint8Array(totalCells);
+  const elevationLevels = new Int8Array(totalCells);
   const tileElevation = new Float32Array(totalCells);
   const deckOverride = new Uint8Array(totalCells);
+  const rampsByCell = new Map<number, RampDirection>();
   const subTileColliders: SolidBox[] = [];
   const diagonalWaterByCell = new Map<
     number,
     { waterCorner: TileSplitCorner; isBaseWater: boolean }
   >();
 
-  // 1. Terreno base
+  // 1. Terreno base, silueta hexagonal y niveles de relieve
   for (let y = 0; y < map.height; y += 1) {
     for (let x = 0; x < map.width; x += 1) {
       const idx = y * map.width + x;
+      const elev = getElevationAt(map, x, y);
+      elevationLevels[idx] = elev;
+      tileElevation[idx] = elev * ELEVATION_STEP_Y;
+      if (!isTileInsideMapShape(map, x, y)) {
+        tileWalkable[idx] = 0;
+        continue;
+      }
       const terrainId = getTerrainAt(map, x, y);
       tileWalkable[idx] = isWalkableTerrainId(terrainId) ? 1 : 0;
     }
   }
 
+  for (const ramp of map.ramps ?? []) {
+    if (!isTileInsideMapShape(map, ramp.x, ramp.y)) continue;
+    rampsByCell.set(ramp.y * map.width + ramp.x, ramp.upDir);
+  }
+
   // 2. Diagonales de costa (mitad tierra / mitad agua)
   for (const diag of map.diagonalTiles ?? []) {
-    if (!isInBounds(map, diag.x, diag.y)) continue;
+    if (!isTileInsideMapShape(map, diag.x, diag.y)) continue;
     const idx = diag.y * map.width + diag.x;
     const baseWalkable = isWalkableTerrainId(getTerrainAt(map, diag.x, diag.y));
     const overlayWalkable = isWalkableTerrainId(diag.terrainId);
@@ -120,7 +142,10 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
         const idx = ty * map.width + tx;
         tileWalkable[idx] = 1;
         deckOverride[idx] = 1;
-        tileElevation[idx] = Math.max(tileElevation[idx], deckHeight);
+        tileElevation[idx] = Math.max(
+          tileElevation[idx],
+          elevationLevels[idx] * ELEVATION_STEP_Y + deckHeight
+        );
         diagonalWaterByCell.delete(idx);
       }
     }
@@ -134,7 +159,12 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
     const span = getRotatedFootprint(asset.footprint, obj.rotation);
 
     // Árboles billboard grandes (2×2+): colisionador centrado en el tronco (permite rodear la copa)
-    if (asset.renderStyle === 'billboard' && span.width >= 2 && span.height >= 2) {
+    if (
+      asset.category === 'arboles' &&
+      asset.renderStyle === 'billboard' &&
+      span.width >= 2 &&
+      span.height >= 2
+    ) {
       const cx = obj.x + span.width / 2;
       const cz = obj.y + span.height / 2;
       const halfTrunk = 0.42;
@@ -166,10 +196,68 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
     width: map.width,
     height: map.height,
     tileWalkable,
+    elevationLevels,
     tileElevation,
+    rampsByCell,
     subTileColliders,
     diagonalWaterByCell,
   };
+}
+
+function getRampDirVector(dir: RampDirection): [number, number] {
+  switch (dir) {
+    case 'n':
+      return [0, -1];
+    case 's':
+      return [0, 1];
+    case 'e':
+      return [1, 0];
+    case 'w':
+      return [-1, 0];
+  }
+}
+
+/**
+ * Comprueba si el personaje puede pasar directamente entre dos tiles adyacentes `(ax, ay) <-> (bx, by)`
+ * respetando desniveles de relieve (riscos bloquean, rampas conectan `h` con `h + 1`).
+ */
+export function canStepBetweenTiles(
+  collision: WorldCollisionMap,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): boolean {
+  if (
+    ax < 0 ||
+    ay < 0 ||
+    bx < 0 ||
+    by < 0 ||
+    ax >= collision.width ||
+    ay >= collision.height ||
+    bx >= collision.width ||
+    by >= collision.height
+  ) {
+    return false;
+  }
+  const idxA = ay * collision.width + ax;
+  const idxB = by * collision.width + bx;
+  const hA = collision.elevationLevels[idxA];
+  const hB = collision.elevationLevels[idxB];
+  if (hA === hB) return true;
+  if (Math.abs(hA - hB) > 1) return false;
+
+  // Subiendo de nivel h -> h+1: el tile inferior debe ser rampa apuntando hacia el superior
+  const lowIdx = hA < hB ? idxA : idxB;
+  const lowX = hA < hB ? ax : bx;
+  const lowY = hA < hB ? ay : by;
+  const highX = hA < hB ? bx : ax;
+  const highY = hA < hB ? by : ay;
+
+  const rampDir = collision.rampsByCell.get(lowIdx);
+  if (!rampDir) return false;
+  const [rx, ry] = getRampDirVector(rampDir);
+  return (highX - lowX) * rx + (highY - lowY) * ry > 0;
 }
 
 /**
@@ -218,7 +306,16 @@ export function getSurfaceElevationAt(
   const tx = Math.floor(x);
   const ty = Math.floor(z);
   if (tx < 0 || ty < 0 || tx >= collision.width || ty >= collision.height) return 0;
-  return collision.tileElevation[ty * collision.width + tx];
+  const idx = ty * collision.width + tx;
+  const rampDir = collision.rampsByCell.get(idx);
+  if (rampDir) {
+    const fx = Math.max(0, Math.min(1, x - tx));
+    const fz = Math.max(0, Math.min(1, z - ty));
+    const t =
+      rampDir === 'n' ? 1 - fz : rampDir === 's' ? fz : rampDir === 'e' ? fx : 1 - fx;
+    return (collision.elevationLevels[idx] + t) * ELEVATION_STEP_Y;
+  }
+  return collision.tileElevation[idx];
 }
 
 function pushCircleOutOfBox(
@@ -275,11 +372,19 @@ function resolveSingleStep(
   const minTy = Math.max(0, Math.floor(z - radius) - 1);
   const maxTy = Math.min(collision.height - 1, Math.floor(z + radius) + 1);
 
-  // Dos pasadas garantizan deslizamiento limpio en esquinas en L
+  const originTx = Math.max(0, Math.min(collision.width - 1, Math.floor(fromX)));
+  const originTy = Math.max(0, Math.min(collision.height - 1, Math.floor(fromZ)));
+
+  // Dos pasadas garantizan deslizamiento limpio en esquinas en L y bordes de riscos
   for (let pass = 0; pass < 2; pass += 1) {
     for (let ty = minTy; ty <= maxTy; ty += 1) {
       for (let tx = minTx; tx <= maxTx; tx += 1) {
-        if (collision.tileWalkable[ty * collision.width + tx] === 0) {
+        const blockedByTile = collision.tileWalkable[ty * collision.width + tx] === 0;
+        const blockedByCliff =
+          !blockedByTile &&
+          (tx !== originTx || ty !== originTy) &&
+          !canStepBetweenTiles(collision, originTx, originTy, tx, ty);
+        if (blockedByTile || blockedByCliff) {
           const resolved = pushCircleOutOfBox(x, z, radius, {
             minX: tx,
             maxX: tx + 1,

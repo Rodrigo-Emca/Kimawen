@@ -36,9 +36,15 @@ import {
   type MaintenanceStatusEvaluation,
 } from './core/services/release-status';
 import {
+  DEV_QUICK_START_CHARACTER_NAME,
+  DevSettingsStore,
+  createDevQuickStartProfile,
+} from './core/services/dev-settings';
+import {
   computeTitleMenuButtonsState,
   type TitleMenuPlayButtonModel,
 } from './core/services/title-menu-state';
+import { getAudioEngine } from './platform/audio';
 import { KimawenTitleScene } from './scenes/title';
 import type { CharacterOnboardingController } from './ui/character-creator/character-onboarding.controller';
 import { mountGlobalFullscreenButton } from './ui/common/global-fullscreen-button';
@@ -88,6 +94,7 @@ function bootstrap(): void {
   const saveManager = getSaveManager();
   const releaseSeenStore = new ReleaseNotesSeenStore();
   const authService = getAuthService();
+  const audioEngine = getAudioEngine();
   const newAdventureConfirmModal = new NewAdventureConfirmModal();
   const saveConflictModal = new SaveConflictModal();
   const releaseNotesModal = new ReleaseNotesModal();
@@ -122,6 +129,9 @@ function bootstrap(): void {
   let isLoadingWorld = false;
   let disposeDevViewsRef: () => void = () => {};
   let openDevLauncherRef: (() => void) | undefined;
+  let getDevOnboardingEnabledRef: (() => boolean) | undefined;
+  let onToggleDevOnboardingRef: ((enabled: boolean) => void) | undefined;
+  let startDevQuickAdventureRef: (() => void) | undefined;
   let titleSettingsModal: TitleSettingsModal | null = null;
 
   const getDevSimulatedMaintenance = (): ScheduledMaintenanceWindow | null => {
@@ -162,6 +172,7 @@ function bootstrap(): void {
   };
 
   const openReleaseNotesModal = (): void => {
+    audioEngine.playSfx('sfx_notif_suave');
     releaseNotesModal.open({
       notes: releaseManifest.notes,
       maintenance: maintenanceEvaluation,
@@ -622,6 +633,8 @@ function bootstrap(): void {
       syncReleaseNotificationUi();
       syncTitleSavedProfileUi();
       titleScene?.start();
+      audioEngine.setBgm('bgm_menu_atardecer');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       if (
         window.location.hash === '#dev' ||
@@ -673,6 +686,8 @@ function bootstrap(): void {
       loadingOverlay.append(titleSpan, subSpan);
       worldRoot.replaceChildren(loadingOverlay);
       activeView = 'world';
+      audioEngine.setBgm('bgm_valle_dia');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       try {
         await import('./styles/world-hud.css');
@@ -777,6 +792,8 @@ function bootstrap(): void {
       devEditorRoot?.classList.add('hidden');
       characterCreatorRoot.classList.remove('hidden');
       activeView = 'character-creator';
+      audioEngine.setBgm('bgm_test_viajero');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
 
       try {
         await import('./styles/character-creator.css');
@@ -845,6 +862,19 @@ function bootstrap(): void {
     }
   };
 
+  const startNewAdventureFlow = (): void => {
+    if (
+      import.meta.env.DEV &&
+      getDevOnboardingEnabledRef &&
+      !getDevOnboardingEnabledRef() &&
+      startDevQuickAdventureRef
+    ) {
+      startDevQuickAdventureRef();
+      return;
+    }
+    void showCharacterCreatorView();
+  };
+
   titleMenuHandle = initTitleMenu({
     isActive: () =>
       activeView === 'title' &&
@@ -868,13 +898,13 @@ function bootstrap(): void {
             onConfirmDelete: () => {
               void saveManager.deleteSave(authService.getState(), saved).finally(() => {
                 syncTitleSavedProfileUi();
-                void showCharacterCreatorView();
+                startNewAdventureFlow();
               });
             },
           });
           return true;
         }
-        void showCharacterCreatorView();
+        startNewAdventureFlow();
         return true;
       }
       if (action === 'continuar') {
@@ -899,6 +929,9 @@ function bootstrap(): void {
         if (!titleSettingsModal) {
           titleSettingsModal = new TitleSettingsModal({
             onOpenDevMode: openDevLauncherRef,
+            getDevOnboardingEnabled: getDevOnboardingEnabledRef,
+            onToggleDevOnboarding: onToggleDevOnboardingRef,
+            devQuickStartName: import.meta.env.DEV ? DEV_QUICK_START_CHARACTER_NAME : undefined,
             onNotify: (msg) => titleMenuHandle?.showToast(msg),
           });
         }
@@ -912,6 +945,26 @@ function bootstrap(): void {
   // El Modo Desarrollador / Editor de Mapas es EXCLUSIVO de desarrollo (import.meta.env.DEV).
   // En compilaciones de Producción, Vite elimina completamente esta rama y sus chunks del bundle.
   if (import.meta.env.DEV) {
+    // Si alguien entra a una ruta vieja de subcarpeta con hash #dev* (ej. /concepts/library.html#dev-interactions),
+    // redirigimos a la raíz `/` para que todas las rutas relativas `./assets/...` resuelvan correctamente.
+    if (
+      window.location.pathname !== '/' &&
+      window.location.pathname !== '/index.html' &&
+      window.location.hash.startsWith('#dev')
+    ) {
+      window.location.replace(`/${window.location.search}${window.location.hash}`);
+      return;
+    }
+
+    const devSettingsStore = new DevSettingsStore();
+    getDevOnboardingEnabledRef = () => devSettingsStore.getSettings().enableOnboardingFlow;
+    onToggleDevOnboardingRef = (enabled) => {
+      devSettingsStore.setEnableOnboardingFlow(enabled);
+    };
+    startDevQuickAdventureRef = () => {
+      const quickProfile = createDevQuickStartProfile();
+      void showWorldView(quickProfile);
+    };
     let devLauncherView: DevLauncherView | null = null;
     let devEditorView: DevEditorView | null = null;
     let devCharactersView: DevCharactersView | null = null;
@@ -957,6 +1010,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -988,6 +1042,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1038,6 +1093,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1084,6 +1140,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1124,6 +1181,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1176,6 +1234,7 @@ function bootstrap(): void {
       disposeCharacterCreatorView();
       disposeWorldView();
       disposeDevViews();
+      audioEngine.stopSceneAudio();
       titleScene?.stop();
       titleScreen?.classList.add('hidden');
       devEditorRoot.classList.remove('hidden');
@@ -1246,6 +1305,8 @@ function bootstrap(): void {
       void showDevLauncherView('overview');
     } else {
       titleScene?.start();
+      audioEngine.setBgm('bgm_menu_atardecer');
+      audioEngine.setAmbient('amb_viento_y_pajaros');
     }
     return;
   }
@@ -1263,6 +1324,8 @@ function bootstrap(): void {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   titleScene?.start();
+  audioEngine.setBgm('bgm_menu_atardecer');
+  audioEngine.setAmbient('amb_viento_y_pajaros');
 }
 
 bootstrap();

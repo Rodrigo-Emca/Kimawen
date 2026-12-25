@@ -40,7 +40,8 @@ function shortestAngleDelta(fromRad: number, toRad: number): number {
 
 /**
  * Busca el punto de aparición más seguro y acogedor para el personaje:
- * - Si el mapa tiene una cabaña, prioriza un tile transitable frente a su fachada.
+ * - Si el mapa define `spawnPoint` (ej. Cráter de Caída en El Claro del Árbol-Refugio), nace allí.
+ * - Si tiene un Árbol-Refugio o cabaña, prioriza un tile transitable frente a su fachada.
  * - En caso contrario, busca en espiral desde el centro del mapa el primer tile libre.
  */
 export function findSafeSpawnPoint(
@@ -50,14 +51,25 @@ export function findSafeSpawnPoint(
   let anchorTx = Math.floor(map.width / 2);
   let anchorTy = Math.floor(map.height / 2);
 
-  const cabin = map.objects.find(
-    (obj) => obj.assetId === 'struct-cabin-ruined' || obj.assetId === 'struct-cabin-ruined-alt'
-  );
-  if (cabin) {
-    const asset = getAssetById(cabin.assetId);
-    const span = asset ? getRotatedFootprint(asset.footprint, cabin.rotation) : { width: 4, height: 3 };
-    anchorTx = Math.floor(cabin.x + span.width / 2);
-    anchorTy = Math.min(map.height - 2, cabin.y + span.height + 1);
+  if (map.spawnPoint) {
+    anchorTx = map.spawnPoint.x;
+    anchorTy = map.spawnPoint.y;
+  } else {
+    const landmark = map.objects.find(
+      (obj) =>
+        obj.assetId === 'struct-tree-refuge-abandoned' ||
+        obj.assetId === 'struct-tree-refuge-repaired' ||
+        obj.assetId === 'struct-cabin-ruined' ||
+        obj.assetId === 'struct-cabin-ruined-alt'
+    );
+    if (landmark) {
+      const asset = getAssetById(landmark.assetId);
+      const span = asset
+        ? getRotatedFootprint(asset.footprint, landmark.rotation)
+        : { width: 4, height: 3 };
+      anchorTx = Math.floor(landmark.x + span.width / 2);
+      anchorTy = Math.min(map.height - 2, landmark.y + span.height + 1);
+    }
   }
 
   const maxRadius = Math.max(map.width, map.height);

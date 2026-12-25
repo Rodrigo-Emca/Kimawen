@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { MapShape } from '../../core/map-editor';
 import {
   DEFAULT_CAMERA_SETTINGS,
   type WorldCameraSettings,
@@ -32,9 +33,7 @@ const ELASTIC_ZOOM_SPRING_RATE = 7.5;
 export const MAX_CAMERA_PEEK_RADIUS = 7.5;
 
 const FOLLOW_LERP_RATE = 8.5;
-const ROTATION_LERP_RATE = 10;
-const BASE_KEY_ROTATE_SPEED = 1.1; // rad/seg base con Q/E (calibrado más suave)
-const BASE_MIDDLE_DRAG_ROTATE_SENSITIVITY = 0.0045; // rad/px base con clic en rueda
+const ZOOM_LERP_RATE = 10;
 const BASE_WHEEL_ZOOM_STEP = 0.115;
 const BASE_BUTTON_ZOOM_STEP = 0.16;
 
@@ -47,14 +46,15 @@ export interface FollowCameraOptions {
   domElement: HTMLElement;
   mapWidth: number;
   mapHeight: number;
+  mapShape?: MapShape;
   settings?: Readonly<WorldCameraSettings>;
   onCameraChange?: (snapshot: WorldCameraSnapshot) => void;
 }
 
 /**
- * Cámara ortográfica HD-2D con pitch isométrico fijo (~35.264°) que sigue suavemente
- * al personaje por el mapa:
- * - Girar mapa: teclas `Q`/`E` o clic en la rueda del mouse (botón central) + arrastrar a los lados.
+ * Cámara ortográfica HD-2D con ángulo isométrico diagonal fijo (pitch ~35.264°, yaw 45°)
+ * que sigue suavemente al personaje por el mapa:
+ * - Vista isométrica diagonal fija sin rotación horizontal 360°.
  * - Ojeada/paneo suave sin mover al personaje: clic derecho + arrastrar (vuelve al personaje al caminar o pulsar R).
  * - Zoom: rueda del mouse o botones `+/-`, acotado para acercar bien al personaje sin mostrar el mapa entero.
  */
@@ -70,6 +70,7 @@ export class WorldFollowCamera {
 
   private mapWidth: number;
   private mapHeight: number;
+  private mapShape: MapShape;
   private aspect = 16 / 9;
 
   private playerTargetX = 0;
@@ -80,16 +81,13 @@ export class WorldFollowCamera {
   private currentTargetX = 0;
   private currentTargetZ = 0;
 
-  private yawRad = DEFAULT_YAW_RAD;
-  private targetYawRad = DEFAULT_YAW_RAD;
+  private readonly yawRad = DEFAULT_YAW_RAD;
   private halfHeight = WORLD_INITIAL_HALF_HEIGHT;
   private targetHalfHeight = WORLD_INITIAL_HALF_HEIGHT;
   private elasticZoomHoldSec = 0;
 
-  private rotateLeftHeld = false;
-  private rotateRightHeld = false;
   private settings: WorldCameraSettings;
-  private activeDragMode: 'rotate' | 'pan' | null = null;
+  private activeDragMode: 'pan' | null = null;
   private activeDragPointerId: number | null = null;
   private lastDragX = 0;
   private lastDragY = 0;
@@ -99,6 +97,7 @@ export class WorldFollowCamera {
     this.domElement = options.domElement;
     this.mapWidth = options.mapWidth;
     this.mapHeight = options.mapHeight;
+    this.mapShape = options.mapShape ?? 'rect';
     this.settings = { ...(options.settings ?? DEFAULT_CAMERA_SETTINGS) };
     this.onCameraChange = options.onCameraChange;
 
@@ -107,9 +106,10 @@ export class WorldFollowCamera {
     this.applyCameraTransform(true);
   }
 
-  public setMapBounds(width: number, height: number): void {
+  public setMapBounds(width: number, height: number, shape: MapShape = 'rect'): void {
     this.mapWidth = width;
     this.mapHeight = height;
+    this.mapShape = shape;
   }
 
   public setAspect(width: number, height: number): void {
@@ -119,7 +119,7 @@ export class WorldFollowCamera {
   }
 
   public snapTo(x: number, z: number): void {
-    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight);
+    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight, this.mapShape);
     this.playerTargetX = clamped.x;
     this.playerTargetZ = clamped.z;
     this.peekOffsetX = 0;
@@ -130,7 +130,7 @@ export class WorldFollowCamera {
   }
 
   public setFollowTarget(x: number, z: number): void {
-    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight);
+    const clamped = clampTargetToMap(x, z, this.mapWidth, this.mapHeight, this.mapShape);
     this.playerTargetX = clamped.x;
     this.playerTargetZ = clamped.z;
   }
@@ -145,8 +145,6 @@ export class WorldFollowCamera {
   }
 
   public cancelInteractions(): void {
-    this.rotateLeftHeld = false;
-    this.rotateRightHeld = false;
     this.endDrag();
   }
 
@@ -158,17 +156,17 @@ export class WorldFollowCamera {
     return { ...this.settings };
   }
 
-  public setRotationKeys(leftHeld: boolean, rightHeld: boolean): void {
-    this.rotateLeftHeld = leftHeld;
-    this.rotateRightHeld = rightHeld;
+  /** @deprecated Cámara isométrica diagonal fija: se mantiene como no-op por compatibilidad. */
+  public setRotationKeys(_leftHeld: boolean, _rightHeld: boolean): void {
+    // Rotación horizontal deshabilitada en cámara isométrica diagonal fija.
   }
 
-  public rotateByStep(deltaDeg: number): void {
-    this.targetYawRad += (deltaDeg * Math.PI) / 180;
+  /** @deprecated Cámara isométrica diagonal fija: se mantiene como no-op por compatibilidad. */
+  public rotateByStep(_deltaDeg: number): void {
+    // Rotación horizontal deshabilitada en cámara isométrica diagonal fija.
   }
 
   public resetView(): void {
-    this.targetYawRad = DEFAULT_YAW_RAD;
     this.targetHalfHeight = WORLD_INITIAL_HALF_HEIGHT;
     this.elasticZoomHoldSec = 0;
     this.peekOffsetX = 0;
@@ -235,27 +233,20 @@ export class WorldFollowCamera {
   public update(dtSec: number): boolean {
     const safeDt = Math.max(0, Math.min(dtSec, 0.1));
 
-    if (this.rotateLeftHeld) {
-      this.targetYawRad -= BASE_KEY_ROTATE_SPEED * this.settings.rotationSpeed * safeDt;
-    }
-    if (this.rotateRightHeld) {
-      this.targetYawRad += BASE_KEY_ROTATE_SPEED * this.settings.rotationSpeed * safeDt;
-    }
-
     const desired = clampTargetToMap(
       this.playerTargetX + this.peekOffsetX,
       this.playerTargetZ + this.peekOffsetZ,
       this.mapWidth,
-      this.mapHeight
+      this.mapHeight,
+      this.mapShape
     );
 
     const followAlpha = 1 - Math.exp(-FOLLOW_LERP_RATE * safeDt);
-    const rotAlpha = 1 - Math.exp(-ROTATION_LERP_RATE * safeDt);
+    const zoomAlpha = 1 - Math.exp(-ZOOM_LERP_RATE * safeDt);
 
     this.currentTargetX += (desired.x - this.currentTargetX) * followAlpha;
     this.currentTargetZ += (desired.z - this.currentTargetZ) * followAlpha;
 
-    const prevYaw = this.yawRad;
     if (this.targetHalfHeight > WORLD_MAX_HALF_HEIGHT) {
       if (this.elasticZoomHoldSec > 0) {
         this.elasticZoomHoldSec = Math.max(0, this.elasticZoomHoldSec - safeDt);
@@ -268,13 +259,12 @@ export class WorldFollowCamera {
       }
     }
 
-    this.yawRad += (this.targetYawRad - this.yawRad) * rotAlpha;
-    this.halfHeight += (this.targetHalfHeight - this.halfHeight) * rotAlpha;
+    this.halfHeight += (this.targetHalfHeight - this.halfHeight) * zoomAlpha;
 
     this.updateFrustum();
     this.applyCameraTransform(false);
 
-    return Math.abs(this.yawRad - prevYaw) > 0.0001;
+    return false;
   }
 
   public dispose(): void {
@@ -324,13 +314,8 @@ export class WorldFollowCamera {
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
     if (event.button === 1) {
-      // Clic en la rueda + mover a los costados: rotar el mapa horizontalmente
+      // Clic en la rueda deshabilitado para rotación (cámara isométrica diagonal fija)
       event.preventDefault();
-      this.activeDragMode = 'rotate';
-      this.activeDragPointerId = event.pointerId;
-      this.lastDragX = event.clientX;
-      this.lastDragY = event.clientY;
-      this.domElement.style.cursor = 'ew-resize';
       return;
     }
 
@@ -353,12 +338,7 @@ export class WorldFollowCamera {
     this.lastDragX = event.clientX;
     this.lastDragY = event.clientY;
 
-    if (this.activeDragMode === 'rotate') {
-      this.targetYawRad -= dx * BASE_MIDDLE_DRAG_ROTATE_SENSITIVITY * this.settings.rotationSpeed;
-      return;
-    }
-
-    // Paneo de cámara con clic derecho relativo al ángulo actual y escala de zoom
+    // Paneo de cámara con clic derecho relativo al ángulo isométrico fijo y escala de zoom
     const viewportHeight = Math.max(1, this.domElement.clientHeight);
     const unitsPerPixel = ((this.halfHeight * 2) / viewportHeight) * this.settings.panSpeed;
     const basis = getCameraPanBasis(this.yawRad);

@@ -6,6 +6,28 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.6.0`.
+
+### Agregado
+- **Sistema híbrido de audio (BGM, Ambiente y SFX) y Estudio de Audio Dev (`#023`, `T-050`, `docs/23 - Sistema Híbrido de Audio, Música (BGM), Ambiente y SFX.md`):**
+  - Motor Web Audio híbrido (`KimawenAudioEngine`) con música cálida, ambientes naturales y 26 efectos SFX listos de fábrica más soporte *plug-and-play* de pistas `.ogg`/`.mp3` desde `public/audio/manifest.json`.
+  - Ajustes de audio ampliados a **3 canales independientes en tiempo real** (*Música*, *Ambiente* y *Efectos SFX*) en portada y en la Guía del Viajero.
+  - Sonidos configurables por objeto y pestaña `🎵 Música y Sonidos` dentro de `#dev-interactions` (solo `DEV`).
+- **Mapa hexagonal, terreno orgánico, sistema de relieve 3D y «El Claro del Árbol-Refugio» (`#025`, `docs/25 - Mapa Hexagonal, Terreno Orgánico, Relieve 3D y El Claro del Árbol-Refugio.md`):**
+  - Silueta externa **hexagonal (`shape: 'hex'`)** alineada a la cámara isométrica `45°` manteniendo grilla interna cuadrada + triángulos y base de diorama hexagonal.
+  - **Terreno orgánico sin bordes cuadrados en L** mediante *Pixel-Quantized Terrain Splatting* en shader sobre `MeshLambertMaterial` (1 draw call terrestre, nitidez pixel art, iluminación dinámica y sombras suaves).
+  - **Sistema de relieve (`elevationCells` + `ramps`)** con riscos rocosos automáticos (`cliffRock`), colisiones/A\* que bloquean acantilados sin rampa, interpolación continua sobre rampas y herramienta **⛰ Relieve** en `#dev-maps`.
+  - Rediseño completo del mapa inicial `80×80` **«El Claro del Árbol-Refugio»**: spawn dentro del **Cráter de Caída** (`nivel -1`) con rampa de salida, **Gran Árbol-Refugio** (`5×4`, oclusión `0.4`), **fogata animada** a ~7 FPS con `PointLight` parpadeante y halo cálido, cofre con musgo, huerta `4×4`, tocón con hacha, riscos perimetrales y río ancho con **puente roto** hacia la cabaña y el farol de la orilla opuesta.
+- **Toggle exclusivo DEV de inicio rápido (`#024`):** en `⚙ Ajustes → Modo Desarrollador` (eliminado en Producción), permite saltar el Test del Viajero y creación de personaje para entrar directo al mapa con el viajero de prueba `Kaelo`.
+
+### Cambiado
+- **Migración del mapa jugable a cámara isométrica diagonal fija (`#024`, `docs/24 - Migración a Cámara Isométrica Diagonal Fija y Sprites 2D Pixel Art.md`):**
+  - Eliminada la rotación horizontal 360° (`Q`/`E` y clic de rueda) en el mapa jugable y Editor de Mapas jugables *(sin alterar el Mapamundi / Atlas)*, manteniendo intactos el zoom `125%–250%` con rebote elástico y el paneo con clic derecho.
+  - Migrados 17 activos a sprites 2D Soft Pixel Art con iluminación dinámica de Three.js, sombras reales unificadas por silueta (sin óvalos planos falsos) y transparencia automática por oclusión (`~0.4`) al caminar detrás de árboles o estructuras altas.
+  - Regenerados 10 sprites en estilo *hi-bit Sea of Stars* (rediseño completo de los 3 arbustos, cercas, estaca, brotes, juncos, nenúfares y flores silvestres).
+
 ## [0.5.0] - 2026-12-17
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.5.0`.

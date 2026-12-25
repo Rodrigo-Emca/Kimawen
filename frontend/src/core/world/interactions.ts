@@ -447,6 +447,148 @@ export function buildObjectInteractionMenu(
     };
   }
 
+  if (asset.id === 'struct-tree-refuge-abandoned' || asset.id === 'struct-tree-refuge-repaired') {
+    const repaired = asset.id === 'struct-tree-refuge-repaired';
+    return {
+      object,
+      asset,
+      title: repaired ? 'Gran Árbol-Refugio' : 'Árbol-Refugio Ancestral',
+      subtitle: repaired
+        ? '🌳 Tu hogar acogedor en las alturas'
+        : '🌿 Madera antigua asoma entre sus ramas',
+      icon: '🌳',
+      actions: [
+        walkAction,
+        {
+          id: 'inspect-tree-refuge',
+          label: 'Examinar la hendidura',
+          icon: '👁',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage: repaired
+            ? 'La cálida luz del hogar brilla entre las ramas del Árbol-Refugio. Pronto podrás entrar al interior.'
+            : 'Una antigua abertura orgánica entre las raíces lleva hacia plataformas y una casa abandonada en la copa. Pronto podrás explorarlo y restaurarlo.',
+        },
+        {
+          id: 'rest-tree-refuge',
+          label: 'Descansar',
+          icon: '🕯',
+          kind: 'placeholder',
+          placeholderMessage: 'Pronto podrás descansar y organizar tu taller dentro del Árbol-Refugio.',
+        },
+      ],
+    };
+  }
+
+  if (asset.id === 'prop-campfire') {
+    return {
+      object,
+      asset,
+      title: 'Fogata del Claro',
+      subtitle: '🔥 Brasas cálidas bajo el Árbol-Refugio',
+      icon: '🔥',
+      actions: [
+        walkAction,
+        {
+          id: 'warm-campfire',
+          label: 'Descansar junto al fuego',
+          icon: '✨',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage:
+            'El calor de las brasas reconforta el cuerpo. Pronto podrás cocinar recetas y recuperar Energía aquí.',
+        },
+      ],
+    };
+  }
+
+  if (asset.id === 'bridge-wood-broken') {
+    return {
+      object,
+      asset,
+      title: 'Puente de Madera Roto',
+      subtitle: '🪵 Bloquea el paso hacia el pueblo',
+      icon: '🌉',
+      actions: [
+        walkAction,
+        {
+          id: 'inspect-broken-bridge',
+          label: 'Examinar puente',
+          icon: '🔨',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage:
+            'Los tablones centrales cedieron hace tiempo. Pronto podrás reunir madera, cuerda y piedras para repararlo y cruzar hacia la cabaña y el Pueblo Principal.',
+        },
+      ],
+    };
+  }
+
+  if (asset.id === 'res-stump-axe') {
+    return {
+      object,
+      asset,
+      title: 'Tocón con Hacha',
+      subtitle: '🪓 Una herramienta dejada hace tiempo',
+      icon: '🪓',
+      actions: [
+        walkAction,
+        {
+          id: 'inspect-stump-axe',
+          label: 'Examinar hacha',
+          icon: '👁',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage:
+            'Un viejo hacha de leñador clavado en el tocón, listo para despejar troncos caídos y árboles del claro.',
+        },
+      ],
+    };
+  }
+
+  if (asset.id === 'res-meteor-pebbles') {
+    return {
+      object,
+      asset,
+      title: 'Piedras del Cráter Estelar',
+      subtitle: '✨ Tienen motas minerales tibias',
+      icon: '☄',
+      actions: [
+        walkAction,
+        {
+          id: 'inspect-meteor',
+          label: 'Observar',
+          icon: '👁',
+          kind: 'inspect',
+          primary: true,
+          placeholderMessage:
+            'Pequeñas rocas oscuras con destellos dorados dejadas alrededor del cráter de caída.',
+        },
+      ],
+    };
+  }
+
+  if (asset.id === 'prop-lantern-post') {
+    return {
+      object,
+      asset,
+      title: 'Farol de Sendero',
+      subtitle: '🏮 Guía el camino hacia el valle',
+      icon: '🏮',
+      actions: [
+        walkAction,
+        {
+          id: 'inspect-lantern',
+          label: 'Observar',
+          icon: '👁',
+          kind: 'inspect',
+          placeholderMessage:
+            'Un farol artesanal ilumina suavemente el sendero de la orilla opuesta.',
+        },
+      ],
+    };
+  }
+
   if (asset.id === 'dock-fishing') {
     return {
       object,

@@ -9,10 +9,10 @@ export type AssetCategoryId =
 export type AssetKind = 'terrain' | 'prop';
 
 /**
- * Estrategia de renderizado HD-2D en Three.js:
- * - tile: celda plana en la grilla del terreno
- * - billboard: sprite Soft Pixel Art que acompaña la rotación horizontal de la cámara
- * - structure: volumen 3D simple texturizado en Soft Pixel Art visible desde 360°
+ * Estrategia de renderizado HD-2D en Three.js (cámara isométrica diagonal fija 45°):
+ * - tile: celda plana en la grilla del terreno o parcela de cultivo
+ * - billboard: sprite 2D Soft Pixel Art en vista isométrica diagonal fija (árboles, plantas, rocas, cabañas, cofres, cercas)
+ * - structure: estructura multicapa transitable sobre agua (muelles y puentes) con plataforma + barandas en profundidad real
  */
 export type RenderStyle3D = 'tile' | 'billboard' | 'structure';
 

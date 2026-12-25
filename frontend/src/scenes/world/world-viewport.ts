@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getAssetById, type AssetDefinition } from '../../assets/library';
+import { pickFootstepSfxId, resolveFootstepSurface } from '../../core/audio';
 import type { CharacterFaceRig } from '../../core/characters';
 import type {
   FarmPlotRuntimeState,
@@ -32,6 +33,7 @@ import {
   stepPlayerState,
   triggerPlayerJump,
   type ActiveIdleEmoteKind,
+  type IdleEmoteKind,
   type ObjectInteractionMenu,
   type PlayerIdleEmoteState,
   type PlayerJumpState,
@@ -39,6 +41,7 @@ import {
   type Waypoint,
   type WorldCollisionMap,
 } from '../../core/world';
+import { getAudioEngine } from '../../platform/audio';
 import { PixelMaterialPalette } from '../editor/pixel-textures';
 import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
@@ -133,6 +136,9 @@ export class WorldViewport {
   private jumpState: PlayerJumpState = createInitialJumpState();
   private idleEmoteState: PlayerIdleEmoteState = createInitialIdleEmoteState();
   private sprintDustTimer = 0;
+  private footstepTimer = 0;
+  private footstepIndex = 0;
+  private lastEmoteSoundKind: IdleEmoteKind = 'none';
 
   private readonly keysPressed = new Set<string>();
   private joystickVector: Vector2 = { x: 0, y: 0 };
@@ -293,6 +299,7 @@ export class WorldViewport {
       domElement: this.renderer.domElement,
       mapWidth: this.map.width,
       mapHeight: this.map.height,
+      mapShape: this.map.shape,
       settings: options.cameraSettings,
       onCameraChange: options.onCameraChange,
     });
@@ -327,7 +334,7 @@ export class WorldViewport {
     this.playerState = createInitialPlayerState(map, this.collisionMap);
     this.jumpState = createInitialJumpState();
     this.idleEmoteState = createInitialIdleEmoteState();
-    this.followCamera.setMapBounds(map.width, map.height);
+    this.followCamera.setMapBounds(map.width, map.height, map.shape);
     this.rebuildSceneForCurrentMap();
   }
 
@@ -394,6 +401,10 @@ export class WorldViewport {
       emoteDurationSec: 7.5,
       lastEmote: kind,
     };
+    this.lastEmoteSoundKind = kind;
+    if (kind === 'whistle') {
+      getAudioEngine().playSfx('sfx_emote_silbido');
+    }
   }
 
   /**
@@ -406,6 +417,7 @@ export class WorldViewport {
     if (next.justJumped) {
       this.jumpState = next;
       this.dustParticles.emitTakeoffPuff(this.playerState.x, this.playerState.y, this.playerState.z);
+      getAudioEngine().playSfx('sfx_salto');
     }
   }
 
@@ -1053,14 +1065,11 @@ export class WorldViewport {
       code === 'ArrowDown' ||
       code === 'ArrowLeft' ||
       code === 'ArrowRight' ||
-      code === 'KeyQ' ||
-      code === 'KeyE' ||
       code === 'ShiftLeft' ||
       code === 'ShiftRight'
     ) {
       event.preventDefault();
       this.keysPressed.add(code);
-      this.syncCameraRotationKeys();
       return;
     }
 
@@ -1072,17 +1081,8 @@ export class WorldViewport {
   };
 
   private readonly handleKeyUp = (event: KeyboardEvent): void => {
-    if (this.keysPressed.delete(event.code)) {
-      this.syncCameraRotationKeys();
-    }
+    this.keysPressed.delete(event.code);
   };
-
-  private syncCameraRotationKeys(): void {
-    this.followCamera.setRotationKeys(
-      this.keysPressed.has('KeyQ'),
-      this.keysPressed.has('KeyE')
-    );
-  }
 
   private readManualMovementInput(): { forward: number; right: number; sprint: boolean } {
     let forward = 0;
@@ -1276,6 +1276,18 @@ export class WorldViewport {
             this.playerState.y,
             this.playerState.z
           );
+          getAudioEngine().playSfx('sfx_aterrizaje');
+        }
+
+        if (this.playerState.isMoving && !this.jumpState.isJumping) {
+          const stepIntervalSec = this.playerState.isSprinting ? 0.27 : 0.39;
+          this.footstepTimer += dtSec;
+          if (this.footstepTimer >= stepIntervalSec) {
+            this.footstepTimer = 0;
+            this.playFootstepForCurrentTile();
+          }
+        } else {
+          this.footstepTimer = 0.22;
         }
 
         if (this.playerState.isSprinting && !this.jumpState.isJumping) {
@@ -1300,6 +1312,12 @@ export class WorldViewport {
           this.autoPath.length > 0 ||
           Boolean(this.leftPointerDown);
         this.idleEmoteState = stepIdleEmoteState(this.idleEmoteState, dtSec, isPlayerActive);
+        if (this.idleEmoteState.activeEmote !== this.lastEmoteSoundKind) {
+          this.lastEmoteSoundKind = this.idleEmoteState.activeEmote;
+          if (this.idleEmoteState.activeEmote === 'whistle') {
+            getAudioEngine().playSfx('sfx_emote_silbido');
+          }
+        }
 
         const activeYaw = this.followCamera.getYawRad();
         this.playerMesh.syncFromState(
@@ -1325,12 +1343,15 @@ export class WorldViewport {
         this.destinationOuterRing.scale.setScalar(pulse);
       }
 
-      const yawChanged = this.followCamera.update(dtSec);
-      if (yawChanged) {
-        const yawRad = this.followCamera.getYawRad();
-        this.propsLayer.updateCameraYaw(yawRad);
-        this.playerMesh.updateCameraYaw(yawRad, this.playerState);
-      }
+      this.followCamera.update(dtSec);
+      this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
+      this.propsLayer.updatePlayerOcclusion(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z,
+        this.followCamera.camera,
+        dtSec
+      );
       this.syncSunShadowFocus();
 
       // Reloj unificado de entidades con estado temporal: sincroniza antes de renderizar (incluso en pausa)
@@ -1347,6 +1368,21 @@ export class WorldViewport {
     };
 
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private playFootstepForCurrentTile(): void {
+    const tileX = Math.max(0, Math.min(this.map.width - 1, Math.floor(this.playerState.x)));
+    const tileY = Math.max(0, Math.min(this.map.height - 1, Math.floor(this.playerState.z)));
+    const paletteIdx = this.map.terrainCells[tileY * this.map.width + tileX] ?? 0;
+    const terrainId = this.map.terrainPalette[paletteIdx] ?? null;
+    const objectsAtTile = findObjectsAt(this.map, tileX, tileY);
+    const hasTilledSoil = objectsAtTile.some((o) => o.assetId === 'terrain-soil-tilled');
+    const surface = resolveFootstepSurface(terrainId, this.playerState.y, hasTilledSoil);
+    const sfxId = pickFootstepSfxId(surface, this.footstepIndex);
+    this.footstepIndex += 1;
+    getAudioEngine().playSfx(sfxId, {
+      volumeScale: this.playerState.isSprinting ? 1.15 : 0.9,
+    });
   }
 
   private stepPlayerSwingAnim(dtSec: number): void {

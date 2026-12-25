@@ -1220,6 +1220,10 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.musicVolume * 100)}" data-gmenu-audio="music" />
       </label>
       <label class="gmenu-slider-row">
+        <div><span>Ambiente</span><strong data-gmenu-audio-val="ambient">${Math.round(ctx.audioSettings.ambientVolume * 100)}%</strong></div>
+        <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.ambientVolume * 100)}" data-gmenu-audio="ambient" />
+      </label>
+      <label class="gmenu-slider-row">
         <div><span>Efectos (SFX)</span><strong data-gmenu-audio-val="sfx">${Math.round(ctx.audioSettings.sfxVolume * 100)}%</strong></div>
         <input type="range" min="0" max="100" step="5" value="${Math.round(ctx.audioSettings.sfxVolume * 100)}" data-gmenu-audio="sfx" />
       </label>
@@ -1240,17 +1244,15 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
       <div>
         <span class="gmenu-page-kicker">CONTROL DE CÁMARA HD-2D</span>
         <h2>🎥 Cámara y Zoom</h2>
-        <p class="gmenu-page-sub">Gira con <kbd>Q</kbd>/<kbd>E</kbd> o rueda · Paneo con clic derecho</p>
+        <p class="gmenu-page-sub">Vista isométrica diagonal fija · Paneo con clic derecho</p>
       </div>
     </div>
 
     <div class="gmenu-cam-steppers">
       <div class="gmenu-cam-box">
-        <span>Ángulo actual</span>
+        <span>Perspectiva</span>
         <div class="gmenu-stepper">
-          <button type="button" class="gmenu-mini-parchment-btn" data-gmenu-action="rot-left">↺</button>
-          <strong data-gmenu-cam-angle>${ctx.cameraAngleDeg}°</strong>
-          <button type="button" class="gmenu-mini-parchment-btn" data-gmenu-action="rot-right">↻</button>
+          <strong data-gmenu-cam-angle>Iso ${ctx.cameraAngleDeg}°</strong>
         </div>
       </div>
       <div class="gmenu-cam-box">
@@ -1264,10 +1266,6 @@ export function renderSettingsPage(ctx: GameMenuRenderContext): string {
     </div>
 
     <div class="gmenu-setting-group">
-      <label class="gmenu-slider-row">
-        <div><span>Velocidad de rotación</span><strong data-gmenu-cam-val="rotation">${ctx.cameraSettings.rotationSpeed.toFixed(1)}×</strong></div>
-        <input type="range" min="${MIN_CAMERA_SPEED}" max="${MAX_CAMERA_SPEED}" step="0.1" value="${ctx.cameraSettings.rotationSpeed.toFixed(1)}" data-gmenu-cam="rotation" />
-      </label>
       <label class="gmenu-slider-row">
         <div><span>Movimiento de cámara</span><strong data-gmenu-cam-val="pan">${ctx.cameraSettings.panSpeed.toFixed(1)}×</strong></div>
         <input type="range" min="${MIN_CAMERA_SPEED}" max="${MAX_CAMERA_SPEED}" step="0.1" value="${ctx.cameraSettings.panSpeed.toFixed(1)}" data-gmenu-cam="pan" />

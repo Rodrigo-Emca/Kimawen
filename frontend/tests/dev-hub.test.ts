@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_DEV_SETTINGS,
+  DEV_QUICK_START_CHARACTER_NAME,
+  DevSettingsStore,
+  createDevQuickStartProfile,
+} from '../src/core/services/dev-settings';
+import {
   TOTAL_SPECIES_MATRIX_SLOTS,
   buildDevHubModuleCards,
   isDevLocationHash,
@@ -92,5 +98,30 @@ describe('dev-hub-model (Centro de Desarrollador)', () => {
       worldRegionCount: null,
     });
     expect(pluralCards[0].metricBadge).toBe('3 mapas');
+  });
+
+  it('persiste la preferencia DEV de activar/desactivar Test y creación de personaje y genera perfil rápido', () => {
+    const memory = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => memory.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        memory.set(k, v);
+      },
+    };
+
+    const store = new DevSettingsStore(storage);
+    expect(store.getSettings()).toEqual(DEFAULT_DEV_SETTINGS);
+    expect(store.getSettings().enableOnboardingFlow).toBe(true);
+
+    store.setEnableOnboardingFlow(false);
+    expect(store.getSettings().enableOnboardingFlow).toBe(false);
+
+    const reloaded = new DevSettingsStore(storage);
+    expect(reloaded.getSettings().enableOnboardingFlow).toBe(false);
+
+    const quickProfile = createDevQuickStartProfile();
+    expect(quickProfile.name).toBe(DEV_QUICK_START_CHARACTER_NAME);
+    expect(quickProfile.spriteSheetUrl).toBeTruthy();
+    expect(quickProfile.portraitUrl).toBeTruthy();
   });
 });

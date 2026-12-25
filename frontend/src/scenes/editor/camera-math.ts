@@ -1,15 +1,21 @@
-import type { TileCoord, TileSplitCorner } from '../../core/map-editor';
+import {
+  clampPointToMapShape,
+  type MapShape,
+  type TileCoord,
+  type TileSplitCorner,
+} from '../../core/map-editor';
 
 export interface TileCornerHit extends TileCoord {
   corner: TileSplitCorner;
 }
 
 /**
- * Ángulo vertical fijo isométrico clásico (~35.264° = arctan(1 / √2)).
- * Nunca se modifica con el mouse: solo rota horizontalmente con Q/E (estilo Los Sims 4).
+ * Ángulo vertical fijo isométrico clásico (~35.264° = arctan(1 / √2))
+ * y ángulo horizontal diagonal fijo (45° = π/4) sin rotación 360° (cámara fija estilo Sea of Stars / HD-2D).
  */
 export const ISO_PITCH_RAD = Math.atan(1 / Math.sqrt(2));
-export const DEFAULT_YAW_RAD = Math.PI / 4; // 45° isométrico cálido clásico
+export const DEFAULT_YAW_RAD = Math.PI / 4; // 45° isométrico diagonal fijo
+export const FIXED_ISOMETRIC_YAW_RAD = DEFAULT_YAW_RAD;
 export const CAMERA_ORBIT_DISTANCE = 120;
 
 export const MIN_VIEW_HALF_HEIGHT = 4.5;
@@ -78,12 +84,10 @@ export function clampTargetToMap(
   targetX: number,
   targetZ: number,
   mapWidth: number,
-  mapHeight: number
+  mapHeight: number,
+  shape: MapShape = 'rect'
 ): { x: number; z: number } {
-  return {
-    x: clamp(targetX, 0, mapWidth),
-    z: clamp(targetZ, 0, mapHeight),
-  };
+  return clampPointToMapShape(targetX, targetZ, mapWidth, mapHeight, shape);
 }
 
 export function clampZoomHalfHeight(halfHeight: number): number {

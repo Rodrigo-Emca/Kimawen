@@ -1,11 +1,12 @@
 import '../../styles/title-settings-modal.css';
-import { AudioSettingsStore } from '../../core/services/audio-settings';
+import { getAudioSettingsStore } from '../../core/services/audio-settings';
 import {
   CameraSettingsStore,
   MAX_CAMERA_SPEED,
   MIN_CAMERA_SPEED,
 } from '../../core/services/camera-settings';
 import { WorldUiSettingsStore } from '../../core/services/world-ui-settings';
+import { getAudioEngine } from '../../platform/audio';
 import {
   isFullscreenActive,
   isFullscreenSupported,
@@ -20,6 +21,12 @@ export interface TitleSettingsModalOptions {
    * nunca se renderiza ni importa ningún módulo dev (`T-036`).
    */
   onOpenDevMode?: () => void;
+  /** Solo DEV: indica si «Iniciar aventura» muestra el Test del Viajero y creación de personaje. */
+  getDevOnboardingEnabled?: () => boolean;
+  /** Solo DEV: activa o desactiva el Test del Viajero y creación de personaje al iniciar aventura. */
+  onToggleDevOnboarding?: (enabled: boolean) => void;
+  /** Solo DEV: nombre del personaje de prueba usado cuando se salta la etapa de creación. */
+  devQuickStartName?: string;
   onNotify?: (message: string) => void;
 }
 
@@ -30,8 +37,11 @@ export interface TitleSettingsModalOptions {
  */
 export class TitleSettingsModal {
   private readonly onOpenDevMode?: () => void;
+  private readonly getDevOnboardingEnabled?: () => boolean;
+  private readonly onToggleDevOnboarding?: (enabled: boolean) => void;
+  private readonly devQuickStartName: string;
   private readonly onNotify?: (message: string) => void;
-  private readonly audioStore = new AudioSettingsStore();
+  private readonly audioStore = getAudioSettingsStore();
   private readonly cameraStore = new CameraSettingsStore();
   private readonly worldUiStore = new WorldUiSettingsStore();
 
@@ -41,6 +51,9 @@ export class TitleSettingsModal {
 
   constructor(options: TitleSettingsModalOptions = {}) {
     this.onOpenDevMode = options.onOpenDevMode;
+    this.getDevOnboardingEnabled = options.getDevOnboardingEnabled;
+    this.onToggleDevOnboarding = options.onToggleDevOnboarding;
+    this.devQuickStartName = options.devQuickStartName ?? 'Kaelo';
     this.onNotify = options.onNotify;
   }
 
@@ -59,10 +72,20 @@ export class TitleSettingsModal {
     backdrop.setAttribute('aria-label', 'Ajustes de Kimawen');
 
     const audio = this.audioStore.getSettings();
+    const audioCredits = getAudioEngine().getActiveCredits();
+    const audioCreditsHtml =
+      audioCredits.length > 0
+        ? `<p class="kimawen-settings-note">Créditos de audio: ${audioCredits.join(' · ')}</p>`
+        : '';
     const camera = this.cameraStore.getSettings();
     const worldUi = this.worldUiStore.getSettings();
     const fsSupported = isFullscreenSupported();
     const fsActive = isFullscreenActive();
+
+    const devOnboardingEnabled =
+      import.meta.env.DEV && this.getDevOnboardingEnabled
+        ? this.getDevOnboardingEnabled()
+        : true;
 
     const devSectionHtml =
       import.meta.env.DEV && this.onOpenDevMode
@@ -72,8 +95,16 @@ export class TitleSettingsModal {
             <h3>🛠 Modo Desarrollador</h3>
             <span class="kimawen-settings-dev-badge">Solo local DEV</span>
           </div>
+          <label class="kimawen-settings-toggle">
+            <input
+              type="checkbox"
+              data-settings-dev-onboarding
+              ${devOnboardingEnabled ? 'checked' : ''}
+            />
+            <span>Activar Test del Viajero y creación de personaje</span>
+          </label>
           <p class="kimawen-settings-note">
-            Centro de herramientas para Escenarios 3D, Atlas del Mundo, Personajes y Test del Viajero. Excluido de Producción.
+            Desactivado: «Iniciar aventura» entra directo al mapa jugable con el personaje de prueba <code>${this.devQuickStartName}</code>.
           </p>
           <button
             type="button"
@@ -117,10 +148,10 @@ export class TitleSettingsModal {
               </button>
             </div>
 
-            <div class="kimawen-settings-grid-2">
+            <div class="kimawen-settings-grid-3">
               <label class="kimawen-settings-slider-row">
                 <div class="kimawen-settings-slider-top">
-                  <span>Volumen de música</span>
+                  <span>Música</span>
                   <strong data-settings-audio-value="music">${Math.round(audio.musicVolume * 100)}%</strong>
                 </div>
                 <input
@@ -130,6 +161,21 @@ export class TitleSettingsModal {
                   step="5"
                   value="${Math.round(audio.musicVolume * 100)}"
                   data-settings-audio="music"
+                />
+              </label>
+
+              <label class="kimawen-settings-slider-row">
+                <div class="kimawen-settings-slider-top">
+                  <span>Ambiente</span>
+                  <strong data-settings-audio-value="ambient">${Math.round(audio.ambientVolume * 100)}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="${Math.round(audio.ambientVolume * 100)}"
+                  data-settings-audio="ambient"
                 />
               </label>
 
@@ -148,6 +194,7 @@ export class TitleSettingsModal {
                 />
               </label>
             </div>
+            ${audioCreditsHtml}
           </section>
 
           <section class="kimawen-settings-section">
@@ -157,21 +204,6 @@ export class TitleSettingsModal {
                 Restaurar
               </button>
             </div>
-
-            <label class="kimawen-settings-slider-row">
-              <div class="kimawen-settings-slider-top">
-                <span>Velocidad de rotación (Q/E y rueda)</span>
-                <strong data-settings-cam-value="rotation">${camera.rotationSpeed.toFixed(1)}×</strong>
-              </div>
-              <input
-                type="range"
-                min="${MIN_CAMERA_SPEED}"
-                max="${MAX_CAMERA_SPEED}"
-                step="0.1"
-                value="${camera.rotationSpeed.toFixed(1)}"
-                data-settings-cam="rotation"
-              />
-            </label>
 
             <label class="kimawen-settings-slider-row">
               <div class="kimawen-settings-slider-top">
@@ -267,11 +299,17 @@ export class TitleSettingsModal {
         void toggleFullscreen(document.documentElement, document, false);
       } else if (action === 'reset-audio') {
         const defaults = this.audioStore.resetDefaults();
-        this.syncAudioInputs(backdrop, defaults.musicVolume, defaults.sfxVolume);
+        this.syncAudioInputs(
+          backdrop,
+          defaults.musicVolume,
+          defaults.ambientVolume,
+          defaults.sfxVolume
+        );
+        getAudioEngine().playSfx('sfx_ui_click');
         this.onNotify?.('Audio restaurado a los valores iniciales');
       } else if (action === 'reset-camera') {
         const defaults = this.cameraStore.resetDefaults();
-        this.syncCameraInputs(backdrop, defaults.rotationSpeed, defaults.panSpeed, defaults.zoomSpeed);
+        this.syncCameraInputs(backdrop, defaults.panSpeed, defaults.zoomSpeed);
         this.onNotify?.('Velocidades de cámara restauradas');
       } else if (action === 'open-dev-mode' && this.onOpenDevMode) {
         const openDev = this.onOpenDevMode;
@@ -285,34 +323,53 @@ export class TitleSettingsModal {
       if (!target) return;
 
       const audioKey = target.dataset.settingsAudio;
-      if (audioKey === 'music' || audioKey === 'sfx') {
+      if (audioKey === 'music' || audioKey === 'ambient' || audioKey === 'sfx') {
         const val = Number(target.value) / 100;
         const updated =
           audioKey === 'music'
             ? this.audioStore.setMusicVolume(val)
-            : this.audioStore.setSfxVolume(val);
-        this.syncAudioInputs(backdrop, updated.musicVolume, updated.sfxVolume);
+            : audioKey === 'ambient'
+              ? this.audioStore.setAmbientVolume(val)
+              : this.audioStore.setSfxVolume(val);
+        this.syncAudioInputs(
+          backdrop,
+          updated.musicVolume,
+          updated.ambientVolume,
+          updated.sfxVolume
+        );
         return;
       }
 
       const camKey = target.dataset.settingsCam;
-      if (camKey === 'rotation' || camKey === 'pan' || camKey === 'zoom') {
-        const rotEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="rotation"]');
+      if (camKey === 'pan' || camKey === 'zoom') {
         const panEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="pan"]');
         const zoomEl = backdrop.querySelector<HTMLInputElement>('[data-settings-cam="zoom"]');
         const updated = this.cameraStore.update({
-          rotationSpeed: Number(rotEl?.value ?? 1),
           panSpeed: Number(panEl?.value ?? 1),
           zoomSpeed: Number(zoomEl?.value ?? 1),
         });
-        this.syncCameraInputs(backdrop, updated.rotationSpeed, updated.panSpeed, updated.zoomSpeed);
+        this.syncCameraInputs(backdrop, updated.panSpeed, updated.zoomSpeed);
       }
     });
 
     backdrop.addEventListener('change', (event) => {
       const target = event.target as HTMLInputElement | null;
-      if (target?.hasAttribute('data-settings-nameplate')) {
+      if (!target) return;
+      if (target.dataset.settingsAudio === 'sfx') {
+        getAudioEngine().playSfx('sfx_ui_click');
+        return;
+      }
+      if (target.hasAttribute('data-settings-nameplate')) {
         this.worldUiStore.setShowPlayerNameplate(target.checked);
+        return;
+      }
+      if (import.meta.env.DEV && target.hasAttribute('data-settings-dev-onboarding')) {
+        this.onToggleDevOnboarding?.(target.checked);
+        this.onNotify?.(
+          target.checked
+            ? '🛠 Test y creación de personaje activados'
+            : `🛠 Inicio rápido DEV activo: «Iniciar aventura» entra directo como ${this.devQuickStartName}`
+        );
       }
     });
 
@@ -349,20 +406,28 @@ export class TitleSettingsModal {
     }
   };
 
-  private syncAudioInputs(root: HTMLElement, musicVolume: number, sfxVolume: number): void {
+  private syncAudioInputs(
+    root: HTMLElement,
+    musicVolume: number,
+    ambientVolume: number,
+    sfxVolume: number
+  ): void {
     const musicInput = root.querySelector<HTMLInputElement>('[data-settings-audio="music"]');
+    const ambientInput = root.querySelector<HTMLInputElement>('[data-settings-audio="ambient"]');
     const sfxInput = root.querySelector<HTMLInputElement>('[data-settings-audio="sfx"]');
     const musicVal = root.querySelector<HTMLElement>('[data-settings-audio-value="music"]');
+    const ambientVal = root.querySelector<HTMLElement>('[data-settings-audio-value="ambient"]');
     const sfxVal = root.querySelector<HTMLElement>('[data-settings-audio-value="sfx"]');
     if (musicInput) musicInput.value = String(Math.round(musicVolume * 100));
+    if (ambientInput) ambientInput.value = String(Math.round(ambientVolume * 100));
     if (sfxInput) sfxInput.value = String(Math.round(sfxVolume * 100));
     if (musicVal) musicVal.textContent = `${Math.round(musicVolume * 100)}%`;
+    if (ambientVal) ambientVal.textContent = `${Math.round(ambientVolume * 100)}%`;
     if (sfxVal) sfxVal.textContent = `${Math.round(sfxVolume * 100)}%`;
   }
 
   private syncCameraInputs(
     root: HTMLElement,
-    rotationSpeed: number,
     panSpeed: number,
     zoomSpeed: number
   ): void {
@@ -372,7 +437,6 @@ export class TitleSettingsModal {
       if (input) input.value = val.toFixed(1);
       if (readout) readout.textContent = `${val.toFixed(1)}×`;
     };
-    setPair('rotation', rotationSpeed);
     setPair('pan', panSpeed);
     setPair('zoom', zoomSpeed);
   }

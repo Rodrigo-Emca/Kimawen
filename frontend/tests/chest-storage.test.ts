@@ -67,11 +67,11 @@ describe('Sistema de almacenamiento espacial (Cofre 12×8 + Mochila 4 bolsillos)
     expect(cfg?.storage?.gridRows).toBe(DEFAULT_CHEST_GRID_ROWS);
 
     const starterMap = createStarterValleyMap();
-    const cabin = starterMap.objects.find((o) => o.assetId === 'struct-cabin-ruined');
+    const treeRefuge = starterMap.objects.find((o) => o.assetId === 'struct-tree-refuge-abandoned');
     const chest = starterMap.objects.find((o) => o.assetId === 'struct-chest-wood-mossy');
-    expect(cabin).toBeDefined();
+    expect(treeRefuge).toBeDefined();
     expect(chest).toBeDefined();
-    expect(chest!.x).toBe(cabin!.x + 4);
+    expect(Math.hypot(chest!.x - treeRefuge!.x, chest!.y - treeRefuge!.y)).toBeLessThanOrEqual(10);
     expect(chest!.footprint).toEqual({ width: 2, height: 1 });
 
     // Verificar existencia real de las imágenes ilustradas del bolso, cofre, decoración botánica y libro

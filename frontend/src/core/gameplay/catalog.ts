@@ -1,10 +1,12 @@
 import rawGameplayData from './gameplay-data.json';
 import { getAssetById } from '../../assets/library';
+import { AUDIO_CATALOG, type SfxId } from '../audio';
 import type {
   GameplayConfigDocument,
   GameplayItemDefinition,
   GameplayToolKind,
   GameplayValidationResult,
+  ObjectAudioActionKey,
   ObjectInteractivityConfig,
   RarityTier,
 } from './types';
@@ -54,7 +56,29 @@ function cloneObjectConfig(cfg: ObjectInteractivityConfig): ObjectInteractivityC
     ...(cfg.regrowth ? { regrowth: { ...cfg.regrowth } } : {}),
     ...(cfg.farmPlot ? { farmPlot: { ...cfg.farmPlot } } : {}),
     ...(cfg.storage ? { storage: { ...cfg.storage } } : {}),
+    ...(cfg.sounds ? { sounds: { ...cfg.sounds } } : {}),
   };
+}
+
+/**
+ * Resuelve qué SFX debe sonar para una acción sobre un objeto dado:
+ * - Si el desarrollador configuró `'none'`, retorna `null` (silencio explícito).
+ * - Si configuró un `SfxId` válido del catálogo, retorna ese ID.
+ * - Si no configuró nada, retorna `fallback`.
+ */
+export function resolveObjectActionSfx(
+  config: ObjectInteractivityConfig | null | undefined,
+  action: ObjectAudioActionKey,
+  fallback: SfxId | null
+): SfxId | null {
+  const configured = config?.sounds?.[action];
+  if (configured === 'none') {
+    return null;
+  }
+  if (configured && configured in AUDIO_CATALOG && AUDIO_CATALOG[configured].channel === 'sfx') {
+    return configured;
+  }
+  return fallback;
 }
 
 export function cloneGameplayConfig(doc: GameplayConfigDocument): GameplayConfigDocument {

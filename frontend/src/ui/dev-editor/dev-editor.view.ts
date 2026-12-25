@@ -3,10 +3,14 @@ import {
   createStarterValleyMap,
   findObjectAt,
   getDiagonalTileAt,
+  getElevationAt,
+  getRampAt,
   getRotatedFootprint,
   getTerrainAt,
+  isTileInsideMapShape,
   type BrushSize,
   type MapDocument,
+  type RampDirection,
   type TileSplitCorner,
 } from '../../core/map-editor';
 import {
@@ -17,7 +21,12 @@ import {
 } from '../../scenes/editor';
 import { ConfirmModal } from './confirm-modal';
 import { DevMapRepository } from './dev-map-repository';
-import { MapEditorState, type EditorTool, type PaintMode } from './editor-state';
+import {
+  MapEditorState,
+  type EditorTool,
+  type ElevationToolMode,
+  type PaintMode,
+} from './editor-state';
 import { LibraryPanel } from './library-panel';
 import { MapsModal } from './maps-modal';
 import { NewMapModal } from './new-map-modal';
@@ -40,10 +49,20 @@ const CORNER_BADGES: Record<TileSplitCorner, string> = {
 const TOOL_LABELS: Record<EditorTool, string> = {
   move: 'Seleccionar',
   paint: 'Pintar',
+  elevate: 'Relieve',
   place: 'Colocar objeto',
   erase: 'Borrador',
   eyedropper: 'Copiar',
 };
+
+const ELEVATION_MODE_LABELS: Record<ElevationToolMode, string> = {
+  raise: 'Subir (+1)',
+  lower: 'Bajar (−1)',
+  ramp: 'Rampa',
+  'clear-ramp': 'Quitar rampa',
+};
+
+const RAMP_DIRS: readonly RampDirection[] = ['n', 'e', 's', 'w'];
 
 const PAINT_MODE_LABELS: Record<PaintMode, string> = {
   brush: 'Pintar',
@@ -422,6 +441,10 @@ export class DevEditorView {
               </div>
             </div>
 
+            <button type="button" class="dev-hud-btn" data-dev-tool="elevate" title="Esculpir relieve: clic repetido alterna Subir / Bajar / Rampa / Quitar rampa (6)">
+              <span aria-hidden="true">⛰</span>
+              <span class="dev-btn-text" data-dev-elev-label>Relieve</span>
+            </button>
             <button type="button" class="dev-hud-btn" data-dev-tool="place" title="Colocar objeto de la biblioteca (3)">
               <span aria-hidden="true">🏡</span>
               <span class="dev-btn-text">Colocar</span>
@@ -459,9 +482,6 @@ export class DevEditorView {
               ↻ 0°
             </button>
             <div class="dev-dock-group" role="group" aria-label="Cámara">
-              <button type="button" class="dev-hud-btn" data-dev-action="rotate-left" title="Rotar cámara izquierda (Q)">⟲ Q</button>
-              <button type="button" class="dev-hud-btn" data-dev-action="rotate-right" title="Rotar cámara derecha (E)">E ⟳</button>
-              <span class="dev-toolbar-sep" aria-hidden="true"></span>
               <button type="button" class="dev-hud-btn" data-dev-action="zoom-out" title="Alejar zoom (-)" aria-label="Alejar zoom">−</button>
               <button type="button" class="dev-hud-btn" data-dev-action="zoom-in" title="Acercar zoom (+)" aria-label="Acercar zoom">+</button>
               <button type="button" class="dev-hud-btn" data-dev-action="reset-camera" title="Centrar cámara (C)" aria-label="Centrar cámara">⌖</button>
@@ -483,7 +503,7 @@ export class DevEditorView {
               Seleccionar
             </div>
             <div class="dev-hud-pill dev-hud-pill-muted" data-dev-camera-stat>
-              Ángulo 45° · Zoom 100%
+              Iso 45° · Zoom 100%
             </div>
           </div>
 
@@ -491,8 +511,7 @@ export class DevEditorView {
             <span>
               <strong>Clic der.</strong> paneo ·
               <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover ·
-              <kbd>Q</kbd>/<kbd>E</kbd> cámara ·
-              <kbd>R</kbd> girar 45° ·
+              <kbd>R</kbd> girar objeto 45° ·
               <kbd>Esc</kbd> cancelar ·
               <kbd>Ctrl+Z</kbd>/<kbd>Y</kbd>
             </span>
@@ -521,6 +540,17 @@ export class DevEditorView {
       btn.addEventListener('click', () => {
         const tool = btn.dataset.devTool as EditorTool | undefined;
         if (!tool) return;
+        if (tool === 'elevate' && this.state.activeTool === 'elevate') {
+          const modes: ElevationToolMode[] = ['raise', 'lower', 'ramp', 'clear-ramp'];
+          const nextIdx = (modes.indexOf(this.state.elevationMode) + 1) % modes.length;
+          this.state.elevationMode = modes[nextIdx];
+          if (this.state.elevationMode === 'ramp') {
+            const dirIdx = (RAMP_DIRS.indexOf(this.state.rampDirection) + 1) % RAMP_DIRS.length;
+            this.state.rampDirection = RAMP_DIRS[dirIdx];
+          }
+          this.syncToolUI();
+          return;
+        }
         this.selectToolFromToolbar(tool);
       });
     });
@@ -568,10 +598,6 @@ export class DevEditorView {
           this.performUndo();
         } else if (action === 'redo') {
           this.performRedo();
-        } else if (action === 'rotate-left') {
-          this.viewport.rotateCamera(-45);
-        } else if (action === 'rotate-right') {
-          this.viewport.rotateCamera(45);
         } else if (action === 'zoom-in') {
           this.viewport.zoomCamera(0.84);
         } else if (action === 'zoom-out') {
@@ -871,6 +897,16 @@ export class DevEditorView {
     });
     this.syncPaintPopoverUI();
 
+    const elevLabelEl = this.root.querySelector<HTMLElement>('[data-dev-elev-label]');
+    if (elevLabelEl) {
+      elevLabelEl.textContent =
+        tool === 'elevate'
+          ? this.state.elevationMode === 'ramp'
+            ? `Rampa ${this.state.rampDirection.toUpperCase()}`
+            : ELEVATION_MODE_LABELS[this.state.elevationMode]
+          : 'Relieve';
+    }
+
     const showRotate = (tool === 'place' && this.state.selectedPropId !== null) || isCarrying;
     this.rotateBtn.classList.toggle('hidden', !showRotate);
     this.rotateBtn.textContent = `↻ ${this.state.getActiveRotation()}°`;
@@ -900,6 +936,12 @@ export class DevEditorView {
       } else {
         this.activeToolLabelEl.textContent = `Pintar (${modeLabel}) · ${selected?.name ?? ''}`;
       }
+    } else if (tool === 'elevate') {
+      const modeText =
+        this.state.elevationMode === 'ramp'
+          ? `Rampa hacia ${this.state.rampDirection.toUpperCase()} (clic en Relieve para cambiar)`
+          : `${ELEVATION_MODE_LABELS[this.state.elevationMode]} (clic en Relieve para alternar)`;
+      this.activeToolLabelEl.textContent = `Relieve · ${modeText}`;
     } else if (tool === 'place' && !this.state.selectedPropId) {
       this.activeToolLabelEl.textContent = 'Colocar · Elige un objeto en la Biblioteca (Esc cancelar)';
     } else if (tool === 'place') {
@@ -1001,6 +1043,21 @@ export class DevEditorView {
       return;
     }
 
+    if (tool === 'elevate') {
+      const valid = isTileInsideMapShape(this.state.getMap(), hit.x, hit.y);
+      const size =
+        this.state.elevationMode === 'raise' || this.state.elevationMode === 'lower'
+          ? this.state.brushSize
+          : 1;
+      const offset = Math.floor(size / 2);
+      this.viewport.setCursorSquare(
+        { x: hit.x - offset, y: hit.y - offset },
+        { width: size, height: size },
+        valid
+      );
+      return;
+    }
+
     if (tool === 'erase') {
       const obj = findObjectAt(this.state.getMap(), hit.x, hit.y);
       if (obj) {
@@ -1037,7 +1094,8 @@ export class DevEditorView {
   private syncMapBadge(): void {
     const map = this.state.getMap();
     this.mapNameEl.textContent = map.name;
-    this.mapMetaEl.textContent = `${map.width}×${map.height} · ${map.objects.length} obj.`;
+    const shapeGlyph = map.shape === 'hex' ? '⬡ ' : '';
+    this.mapMetaEl.textContent = `${shapeGlyph}${map.width}×${map.height} · ${map.objects.length} obj.`;
   }
 
   private updateHoverReadout(hit: TileCornerHit | null): void {
@@ -1048,8 +1106,22 @@ export class DevEditorView {
     }
 
     const map = this.state.getMap();
+    if (!isTileInsideMapShape(map, hit.x, hit.y)) {
+      this.coordXyEl.textContent = `(${hit.x}, ${hit.y})`;
+      this.coordDetailEl.textContent = 'Fuera del hexágono del valle';
+      return;
+    }
+
     const cornerLabel = this.viewport.isTriangleMode() ? ` ${CORNER_BADGES[hit.corner]}` : '';
-    this.coordXyEl.textContent = `(${hit.x}, ${hit.y})${cornerLabel}`;
+    const elev = getElevationAt(map, hit.x, hit.y);
+    const ramp = getRampAt(map, hit.x, hit.y);
+    const elevBadge =
+      ramp !== null
+        ? ` · Nv ${elev} ⟋${ramp.upDir.toUpperCase()}`
+        : elev !== 0
+          ? ` · Nv ${elev > 0 ? `+${elev}` : elev}`
+          : '';
+    this.coordXyEl.textContent = `(${hit.x}, ${hit.y})${cornerLabel}${elevBadge}`;
 
     const terrainId = getTerrainAt(map, hit.x, hit.y);
     const terrainName = terrainId ? (getAssetById(terrainId)?.name ?? terrainId) : 'Sin terreno';
@@ -1068,7 +1140,7 @@ export class DevEditorView {
   }
 
   private updateCameraReadout(snapshot: CameraSnapshot): void {
-    this.cameraStatEl.textContent = `Ángulo ${snapshot.yawDeg}° · Zoom ${snapshot.zoomPercent}%`;
+    this.cameraStatEl.textContent = `Iso ${snapshot.yawDeg}° · Zoom ${snapshot.zoomPercent}%`;
   }
 
   private syncGridButton(visible: boolean): void {
