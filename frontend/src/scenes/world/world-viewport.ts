@@ -52,7 +52,7 @@ import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
 import { TreeRegrowthRenderLayer } from './tree-regrowth-layer';
 
-const SUN_OFFSET = new THREE.Vector3(22, 32, 16);
+const SUN_OFFSET = new THREE.Vector3(27, 26, 5);
 const CLICK_MAX_DRAG_PX = 6;
 const HOLD_MOVE_DELAY_MS = 170;
 const HOLD_STOP_RADIUS = 0.24;
@@ -201,12 +201,12 @@ export class WorldViewport {
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2f2538);
+    this.scene.background = new THREE.Color(0x241e26);
 
-    const hemiLight = new THREE.HemisphereLight(0xffe9c8, 0x675472, 0.88);
+    const hemiLight = new THREE.HemisphereLight(0xffe8c4, 0x62506c, 0.78);
     this.scene.add(hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xffd79e, 0.64);
+    this.sunLight = new THREE.DirectionalLight(0xffd79e, 0.78);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
@@ -216,8 +216,8 @@ export class WorldViewport {
     this.sunLight.shadow.camera.right = shadowExtent;
     this.sunLight.shadow.camera.top = shadowExtent;
     this.sunLight.shadow.camera.bottom = -shadowExtent;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.bias = -0.0003;
+    this.sunLight.shadow.normalBias = 0.012;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -1344,7 +1344,12 @@ export class WorldViewport {
       }
 
       this.followCamera.update(dtSec);
-      this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
+      this.propsLayer.updateAmbientProps(
+        this.elapsedSec,
+        dtSec,
+        this.playerState.x,
+        this.playerState.z
+      );
       const playerDepthNudge = this.propsLayer.resolveElongatedPropDepthBias(
         this.playerState.x,
         this.playerState.y,

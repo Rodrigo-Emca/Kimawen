@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getAssetById } from '../src/assets/library/catalog';
 import {
   createMapDocument,
+  isTileInsideMapShape,
   paintTerrainTile,
   paintTerrainTriangle,
   placeObject,
@@ -547,5 +548,32 @@ describe('Colisión circular del Gran Árbol-Refugio (#026)', () => {
       const distToRoot = Math.hypot(moved.x - circle.cx, moved.z - circle.cz);
       expect(distToRoot).toBeGreaterThanOrEqual(circle.radius + 0.32 - 1e-3);
     }
+  });
+
+  it('protege el anillo exterior de 1 tile en mapas hexagonales grandes (#027)', () => {
+    const hexMap = createMapDocument({
+      name: 'Hex Borde',
+      width: 24,
+      height: 24,
+      baseTerrainId: 'terrain-grass-warm',
+      shape: 'hex',
+    });
+    const collision = buildWorldCollisionMap(hexMap);
+    // El centro es caminable
+    expect(isTileWalkable(collision, 12, 12)).toBe(true);
+    // Buscar un tile exactamente sobre el perímetro interior del hexágono (con vecino fuera)
+    let foundRim = false;
+    for (let y = 1; y < hexMap.height - 1 && !foundRim; y += 1) {
+      for (let x = 1; x < hexMap.width - 1 && !foundRim; x += 1) {
+        if (
+          isTileInsideMapShape(hexMap, x, y) &&
+          !isTileInsideMapShape(hexMap, x - 1, y)
+        ) {
+          expect(isTileWalkable(collision, x, y)).toBe(false);
+          foundRim = true;
+        }
+      }
+    }
+    expect(foundRim).toBe(true);
   });
 });

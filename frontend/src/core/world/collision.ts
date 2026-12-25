@@ -96,6 +96,7 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
   >();
 
   // 1. Terreno base, silueta hexagonal y niveles de relieve
+  const protectHexRim = map.shape === 'hex' && map.width >= 20 && map.height >= 20;
   for (let y = 0; y < map.height; y += 1) {
     for (let x = 0; x < map.width; x += 1) {
       const idx = y * map.width + x;
@@ -105,6 +106,21 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
       if (!isTileInsideMapShape(map, x, y)) {
         tileWalkable[idx] = 0;
         continue;
+      }
+      if (protectHexRim) {
+        const isOnOuterRim =
+          !isTileInsideMapShape(map, x - 1, y) ||
+          !isTileInsideMapShape(map, x + 1, y) ||
+          !isTileInsideMapShape(map, x, y - 1) ||
+          !isTileInsideMapShape(map, x, y + 1) ||
+          !isTileInsideMapShape(map, x - 1, y - 1) ||
+          !isTileInsideMapShape(map, x + 1, y - 1) ||
+          !isTileInsideMapShape(map, x - 1, y + 1) ||
+          !isTileInsideMapShape(map, x + 1, y + 1);
+        if (isOnOuterRim) {
+          tileWalkable[idx] = 0;
+          continue;
+        }
       }
       const terrainId = getTerrainAt(map, x, y);
       tileWalkable[idx] = isWalkableTerrainId(terrainId) ? 1 : 0;

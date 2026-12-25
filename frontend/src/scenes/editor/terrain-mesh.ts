@@ -17,6 +17,8 @@ import { CORNER_TRIANGLES_LOCAL } from './triangle-geometry';
 
 export const WATER_SURFACE_Y = -0.22;
 const LAND_BLOCK_HEIGHT = 0.28;
+const DIORAMA_SKIRT_DEPTH = 1.65;
+const WATER_EDGE_DEPTH = 0.34;
 
 export function isWaterTerrainId(terrainId: string | null | undefined): boolean {
   return terrainId === 'terrain-water-pond' || terrainId === 'terrain-water-river';
@@ -277,8 +279,9 @@ export class TerrainMeshLayer {
     this.clearDynamicMeshes();
     const minElevLevel = this.computeMinElevationLevel(map);
     const minWorldBottomY = minElevLevel * ELEVATION_STEP_Y - LAND_BLOCK_HEIGHT;
-    this.buildTerrainMeshes(map, minWorldBottomY);
-    this.buildDioramaBase(map, minWorldBottomY);
+    const skirtBottomY = minWorldBottomY - DIORAMA_SKIRT_DEPTH;
+    this.buildTerrainMeshes(map, skirtBottomY);
+    this.buildDioramaBase(map, minWorldBottomY, skirtBottomY);
     this.buildGridLines(map);
     this.syncGridVisibility();
   }
@@ -583,6 +586,7 @@ diffuseColor.rgb *= chosenCol;
 
     const landAccum = createAccumulator();
     const waterAccums = new Map<string, MeshAccumulator>();
+    const waterSideAccum = createAccumulator();
     const bankAccum = createAccumulator();
     const cliffAccum = createAccumulator();
 
@@ -714,6 +718,19 @@ diffuseColor.rgb *= chosenCol;
           const uvSpan = getWorldUvSpan(baseTerrainId);
           pushTriangle3D(acc, x, h.nw, y, x, h.sw, y + 1, x + 1, h.ne, y, uvSpan);
           pushTriangle3D(acc, x + 1, h.se, y + 1, x + 1, h.ne, y, x, h.sw, y + 1, uvSpan);
+
+          // Sellar el borde exterior del mapa donde el agua llega al perímetro (corte limpio de diorama)
+          const waterCutBottom = h.nw - WATER_EDGE_DEPTH;
+          const emitWaterPerimeterWall = (px: number, pz: number, qx: number, qz: number): void => {
+            pushWallQuad(waterSideAccum, px, pz, qx, qz, h.nw, h.nw, waterCutBottom, waterCutBottom, 1);
+            if (waterCutBottom - minWorldBottomY > 0.05) {
+              pushWallQuad(cliffAccum, px, pz, qx, qz, waterCutBottom, waterCutBottom, minWorldBottomY, minWorldBottomY, 1);
+            }
+          };
+          if (!isTileInsideMapShape(map, x - 1, y)) emitWaterPerimeterWall(x, y, x, y + 1);
+          if (!isTileInsideMapShape(map, x + 1, y)) emitWaterPerimeterWall(x + 1, y + 1, x + 1, y);
+          if (!isTileInsideMapShape(map, x, y - 1)) emitWaterPerimeterWall(x + 1, y, x, y);
+          if (!isTileInsideMapShape(map, x, y + 1)) emitWaterPerimeterWall(x, y + 1, x + 1, y + 1);
           continue;
         }
 
@@ -762,6 +779,19 @@ diffuseColor.rgb *= chosenCol;
       this.terrainGroup.add(mesh);
     }
 
+    // 2b. Corte lateral de agua en bordes exteriores del mapa (cierra el río/estanque sin huecos)
+    if (waterSideAccum.positions.length > 0) {
+      const waterSideGeo = buildBufferGeometry(waterSideAccum);
+      this.ownedGeometries.push(waterSideGeo);
+      const waterSideMat = new THREE.MeshLambertMaterial({
+        color: 0x366d77,
+      });
+      this.ownedMaterials.push(waterSideMat);
+      const waterSideMesh = new THREE.Mesh(waterSideGeo, waterSideMat);
+      waterSideMesh.receiveShadow = true;
+      this.terrainGroup.add(waterSideMesh);
+    }
+
     // 3. Taludes de orilla baja (tierra junto al agua)
     if (bankAccum.positions.length > 0) {
       const bankGeo = buildBufferGeometry(bankAccum);
@@ -782,67 +812,46 @@ diffuseColor.rgb *= chosenCol;
     }
   }
 
-  private buildDioramaBase(map: MapDocument, minWorldBottomY: number): void {
-    const thickness = 1.85;
-    const baseMat = new THREE.MeshLambertMaterial({ color: 0x3b2a21 });
+  private buildDioramaBase(
+    map: MapDocument,
+    minWorldBottomY: number,
+    skirtBottomY: number
+  ): void {
+    const baseMat = new THREE.MeshLambertMaterial({ color: 0x2b201b });
     this.ownedMaterials.push(baseMat);
 
-    const borderMat = new THREE.LineBasicMaterial({
-      color: 0xf3c784,
-      transparent: true,
-      opacity: 0.42,
-    });
-    this.ownedMaterials.push(borderMat);
-
     if (map.shape === 'hex') {
-      const verts = getHexPolygonVerticesXZ(map.width, map.height, -0.45);
+      // Tapa inferior interior (remetida hacia adentro para sellar el fondo sin sobresalir ni crear grietas)
+      const verts = getHexPolygonVerticesXZ(map.width, map.height, 0.85);
       const shape = new THREE.Shape();
-      // Shape en plano XY; luego rotamos X +90° para mapear (x, y) -> (x, 0, y)
       shape.moveTo(verts[0].x, verts[0].z);
       for (let i = 1; i < verts.length; i += 1) {
         shape.lineTo(verts[i].x, verts[i].z);
       }
       shape.closePath();
 
+      const capThickness = Math.max(0.35, minWorldBottomY - skirtBottomY);
       const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: thickness,
+        depth: capThickness,
         bevelEnabled: false,
       });
       extrudeGeo.rotateX(Math.PI / 2);
       this.ownedGeometries.push(extrudeGeo);
 
       const baseMesh = new THREE.Mesh(extrudeGeo, baseMat);
-      baseMesh.position.y = minWorldBottomY;
+      baseMesh.position.y = minWorldBottomY - 0.04;
       baseMesh.receiveShadow = true;
       this.frameGroup.add(baseMesh);
-
-      const borderPoints = [
-        ...verts.map((v) => new THREE.Vector3(v.x, minWorldBottomY + 0.04, v.z)),
-        new THREE.Vector3(verts[0].x, minWorldBottomY + 0.04, verts[0].z),
-      ];
-      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints);
-      this.ownedGeometries.push(borderGeo);
-      this.frameGroup.add(new THREE.Line(borderGeo, borderMat));
       return;
     }
 
-    const baseGeo = new THREE.BoxGeometry(map.width + 0.36, thickness, map.height + 0.36);
+    const thickness = Math.max(0.4, minWorldBottomY - skirtBottomY);
+    const baseGeo = new THREE.BoxGeometry(map.width, thickness, map.height);
     this.ownedGeometries.push(baseGeo);
     const baseMesh = new THREE.Mesh(baseGeo, baseMat);
     baseMesh.position.set(map.width / 2, minWorldBottomY - thickness / 2, map.height / 2);
     baseMesh.receiveShadow = true;
     this.frameGroup.add(baseMesh);
-
-    const borderPoints = [
-      new THREE.Vector3(0, 0.015, 0),
-      new THREE.Vector3(map.width, 0.015, 0),
-      new THREE.Vector3(map.width, 0.015, map.height),
-      new THREE.Vector3(0, 0.015, map.height),
-      new THREE.Vector3(0, 0.015, 0),
-    ];
-    const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints);
-    this.ownedGeometries.push(borderGeo);
-    this.frameGroup.add(new THREE.Line(borderGeo, borderMat));
   }
 
   private buildGridLines(map: MapDocument): void {

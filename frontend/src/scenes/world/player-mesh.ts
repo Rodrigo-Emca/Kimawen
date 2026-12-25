@@ -79,9 +79,12 @@ export class PlayerCharacterMesh {
   private readonly billboardPivot = new THREE.Group();
   private readonly spriteMesh: THREE.Mesh;
   private readonly hitColliderMesh: THREE.Mesh;
-  private readonly spriteMaterial: THREE.MeshBasicMaterial;
+  private readonly spriteMaterial: THREE.MeshLambertMaterial;
+  private readonly spriteDepthMaterial: THREE.MeshDepthMaterial;
+  private readonly spriteDistanceMaterial: THREE.MeshDistanceMaterial;
   private readonly shadowMesh: THREE.Mesh;
   private readonly shadowMaterial: THREE.MeshBasicMaterial;
+  private readonly shadowTexture: THREE.CanvasTexture;
   private readonly emoteVisuals: PlayerEmoteVisuals;
   private readonly nameplate: PlayerNameplate;
   private readonly textureLoader = new THREE.TextureLoader();
@@ -113,37 +116,63 @@ export class PlayerCharacterMesh {
     this.baseHeight = sizeTiles * FORESHORTEN_COMPENSATION;
     this.groundOffsetY = -this.baseHeight * GROUND_BASELINE_OFFSET_RATIO;
 
-    // Sombra suave de contacto pegada al suelo/puente
-    const shadowGeo = new THREE.CircleGeometry(0.4, 20);
+    // Sombra sutil de contacto suavizada bajo las botas (acompaña la sombra real por silueta)
+    this.shadowTexture = this.createSoftContactShadowTexture();
+    const shadowGeo = new THREE.PlaneGeometry(0.62, 0.62);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x1b1114,
+      map: this.shadowTexture,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.18,
       depthWrite: false,
     });
     this.ownedGeometries.push(shadowGeo);
     this.ownedMaterials.push(shadowMat);
     this.shadowMaterial = shadowMat;
     this.shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-    this.shadowMesh.position.y = 0.025;
+    this.shadowMesh.position.y = 0.02;
     this.group.add(this.shadowMesh);
 
-    // Plano anclado en base-centro (y = 0 en los pies)
+    // Plano anclado en base-centro (y = 0 en los pies) con normales HD-2D inclinadas
     const planeGeo = new THREE.PlaneGeometry(1, 1);
     planeGeo.translate(0, 0.5, 0);
+    const normalAttr = planeGeo.getAttribute('normal');
+    const tiltedNormal = new THREE.Vector3(0, 0.72, 0.69).normalize();
+    for (let i = 0; i < normalAttr.count; i += 1) {
+      normalAttr.setXYZ(i, tiltedNormal.x, tiltedNormal.y, tiltedNormal.z);
+    }
+    normalAttr.needsUpdate = true;
     this.ownedGeometries.push(planeGeo);
 
-    this.spriteMaterial = new THREE.MeshBasicMaterial({
+    this.spriteMaterial = new THREE.MeshLambertMaterial({
       color: 0xffffff,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.46,
       alphaTest: 0.35,
       side: THREE.DoubleSide,
     });
-    this.ownedMaterials.push(this.spriteMaterial);
+    this.spriteDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+    });
+    this.spriteDistanceMaterial = new THREE.MeshDistanceMaterial({
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+    });
+    this.ownedMaterials.push(
+      this.spriteMaterial,
+      this.spriteDepthMaterial,
+      this.spriteDistanceMaterial
+    );
 
     this.spriteMesh = new THREE.Mesh(planeGeo, this.spriteMaterial);
     this.spriteMesh.scale.set(this.baseWidth, this.baseHeight, 1);
     this.spriteMesh.position.y = this.groundOffsetY;
+    this.spriteMesh.castShadow = true;
+    this.spriteMesh.receiveShadow = false;
+    this.spriteMesh.customDepthMaterial = this.spriteDepthMaterial;
+    this.spriteMesh.customDistanceMaterial = this.spriteDistanceMaterial;
     this.spriteMesh.renderOrder = 2;
 
     // Hitbox ovalado invisible ceñido únicamente al centro de cabeza y torso (B-011)
@@ -236,8 +265,7 @@ export class PlayerCharacterMesh {
     texture.offset.set(0, (SHEET_ROWS - 1) / SHEET_ROWS);
 
     this.spriteTexture = texture;
-    this.spriteMaterial.map = texture;
-    this.spriteMaterial.needsUpdate = true;
+    this.syncActiveSpriteTexture(texture);
     this.lastAppliedRow = -1;
     this.lastAppliedCol = -1;
 
@@ -287,7 +315,7 @@ export class PlayerCharacterMesh {
     let scaleXFactor = 1;
     let scaleYFactor = 1;
     let shadowScale = 1;
-    let shadowOpacity = 0.34;
+    let shadowOpacity = 0.18;
 
     if (isJumping) {
       // Arco vertical cosmético: ligero estiramiento al subir y sombra que se reduce en el suelo
@@ -296,7 +324,7 @@ export class PlayerCharacterMesh {
       scaleXFactor = 1 - Math.max(0, velFactor) * 0.055;
       scaleYFactor = 1 + Math.max(0, velFactor) * 0.085;
       shadowScale = Math.max(0.54, 1 - jumpHeight * 0.65);
-      shadowOpacity = Math.max(0.14, 0.34 * (1 - jumpHeight * 0.52));
+      shadowOpacity = Math.max(0.08, 0.18 * (1 - jumpHeight * 0.52));
 
       const sideLean =
         pose.row === 'side' ? (pose.flipX ? 1 : -1) * (state.isMoving ? 0.04 : 0.015) : 0;
@@ -376,6 +404,7 @@ export class PlayerCharacterMesh {
     this.disposed = true;
     this.emoteVisuals.dispose();
     this.nameplate.dispose();
+    this.shadowTexture.dispose();
     if (this.spriteTexture) {
       this.spriteTexture.dispose();
       this.spriteTexture = null;
@@ -417,8 +446,7 @@ export class PlayerCharacterMesh {
       const exprCol = EXPRESSION_COL_INDEX[activeEmote];
       const exprRow = pose.row === 'front' ? 0 : 1;
       if (!this.usingExpressionMap) {
-        this.spriteMaterial.map = this.expressionTexture;
-        this.spriteMaterial.needsUpdate = true;
+        this.syncActiveSpriteTexture(this.expressionTexture);
         this.usingExpressionMap = true;
         this.lastExpressionCol = -1;
         this.lastExpressionRow = -1;
@@ -430,8 +458,7 @@ export class PlayerCharacterMesh {
       }
     } else {
       if (this.usingExpressionMap && this.spriteTexture) {
-        this.spriteMaterial.map = this.spriteTexture;
-        this.spriteMaterial.needsUpdate = true;
+        this.syncActiveSpriteTexture(this.spriteTexture);
         this.usingExpressionMap = false;
         this.lastAppliedRow = -1;
         this.lastAppliedCol = -1;
@@ -456,5 +483,42 @@ export class PlayerCharacterMesh {
     }
 
     return pose;
+  }
+
+  private syncActiveSpriteTexture(texture: THREE.Texture): void {
+    this.spriteMaterial.map = texture;
+    this.spriteMaterial.emissiveMap = texture;
+    this.spriteMaterial.needsUpdate = true;
+    this.spriteDepthMaterial.map = texture;
+    this.spriteDepthMaterial.needsUpdate = true;
+    this.spriteDistanceMaterial.map = texture;
+    this.spriteDistanceMaterial.needsUpdate = true;
+  }
+
+  private createSoftContactShadowTexture(): THREE.CanvasTexture {
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(
+        size / 2,
+        size / 2,
+        4,
+        size / 2,
+        size / 2,
+        size / 2
+      );
+      grad.addColorStop(0, 'rgba(27, 17, 20, 0.95)');
+      grad.addColorStop(0.55, 'rgba(27, 17, 20, 0.48)');
+      grad.addColorStop(1, 'rgba(27, 17, 20, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
   }
 }
