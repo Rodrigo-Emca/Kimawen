@@ -2087,3 +2087,178 @@
     max-height: 56%;
   }
 }
+
+/* ── Escenas interiores del Gran Árbol-Refugio y transición difuminada (#029) ── */
+.world-interior-host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #2b1e1b;
+}
+
+.world-interior-host.hidden {
+  display: none;
+}
+
+.world-portal-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px));
+  transform: translateX(-50%);
+  z-index: 9;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.5px solid #e5b567;
+  background: rgba(58, 35, 20, 0.92);
+  color: #efe2c6;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 22px rgba(43, 30, 27, 0.55);
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.world-portal-prompt:hover {
+  transform: translateX(-50%) translateY(-2px);
+  background: rgba(92, 59, 36, 0.96);
+  border-color: #f3cf88;
+}
+
+.world-portal-prompt.hidden {
+  display: none;
+}
+
+.world-scene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: #1b120e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.27s ease-in-out;
+}
+
+.world-scene-fade.is-opaque {
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* ── Modal de confirmación de portal (Estilo Madera y Pergamino) ── */
+.world-portal-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(43, 30, 27, 0.58);
+  backdrop-filter: blur(2px);
+}
+
+.world-portal-modal-backdrop.hidden {
+  display: none;
+}
+
+.world-portal-modal-card {
+  width: min(390px, 100%);
+  border-radius: 14px;
+  border: 3px solid #5c3b24;
+  box-shadow:
+    inset 0 0 0 2px #e5b567,
+    0 14px 36px rgba(43, 30, 27, 0.56);
+  background: linear-gradient(180deg, #efe2c6 0%, #dfcca6 100%);
+  color: #3a2314;
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.world-portal-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid rgba(92, 59, 36, 0.28);
+}
+
+.world-portal-modal-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #5c3b24;
+  border: 1.5px solid #e5b567;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.world-portal-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #3a2314;
+}
+
+.world-portal-modal-message {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.94rem;
+  line-height: 1.48;
+  color: #2b1e1b;
+}
+
+.world-portal-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.world-portal-modal-btn {
+  padding: 9px 18px;
+  border-radius: 9px;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.world-portal-modal-btn:hover {
+  transform: translateY(-1px);
+}
+
+.world-portal-modal-btn.is-secondary {
+  border: 1.5px solid #7a5134;
+  background: #e2ceab;
+  color: #3a2314;
+}
+
+.world-portal-modal-btn.is-secondary:hover {
+  background: #d8c096;
+}
+
+.world-portal-modal-btn.is-primary {
+  border: 1.5px solid #e5b567;
+  background: linear-gradient(180deg, #7a5134 0%, #5c3b24 100%);
+  color: #efe2c6;
+  box-shadow: 0 3px 10px rgba(58, 35, 20, 0.34);
+}
+
+.world-portal-modal-btn.is-primary:hover {
+  background: linear-gradient(180deg, #8c5e3c 0%, #6a4429 100%);
+  border-color: #f3cf88;
+}

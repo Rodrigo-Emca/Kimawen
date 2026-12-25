@@ -25,8 +25,12 @@ import {
   findFrontApproachForObject,
   findWorldPath,
   getSurfaceElevationAt,
+  getValleyBoundaryMessage,
   isInteractiveWorldAsset,
+  isPushingAgainstValleyBoundary,
   isTileWalkable,
+  PLAYER_RUN_SPEED,
+  PLAYER_WALK_SPEED,
   resetIdleEmoteState,
   stepIdleEmoteState,
   stepPlayerJump,
@@ -42,6 +46,7 @@ import {
   type WorldCollisionMap,
 } from '../../core/world';
 import { getAudioEngine } from '../../platform/audio';
+import { getCameraPanBasis } from '../editor/camera-math';
 import { PixelMaterialPalette } from '../editor/pixel-textures';
 import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
@@ -51,8 +56,9 @@ import { FarmCropsRenderLayer } from './farm-crops-layer';
 import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
 import { TreeRegrowthRenderLayer } from './tree-regrowth-layer';
+import { WorldHorizonLayer } from './world-horizon-layer';
 
-const SUN_OFFSET = new THREE.Vector3(22, 32, 16);
+const SUN_OFFSET = new THREE.Vector3(27, 26, 5);
 const CLICK_MAX_DRAG_PX = 6;
 const HOLD_MOVE_DELAY_MS = 170;
 const HOLD_STOP_RADIUS = 0.24;
@@ -81,6 +87,10 @@ export interface WorldViewportOptions {
   onDismissInteraction?: () => void;
   onCancelPendingAction?: () => void;
   onNavigationBlocked?: (message: string) => void;
+  /** Se dispara cuando el jugador entra o sale del área cercana al hueco de entrada del Gran Árbol-Refugio. */
+  onTreeRefugeProximityChange?: (near: boolean, treeObject: PlacedObject | null) => void;
+  /** Se dispara cuando el jugador se acerca justo al umbral del hueco base del Gran Árbol-Refugio para preguntar si desea entrar. */
+  onTreeRefugeHollowEnter?: (treeObject: PlacedObject) => void;
   /**
    * Reloj unificado de entidades con estado temporal (cultivos, rebrotes de árboles, etc.):
    * se invoca desde el bucle de render cada ~250 ms reales sin quedar bloqueado por pausa.
@@ -102,6 +112,7 @@ export class WorldViewport {
   private readonly textureCache: EditorTextureCache;
   private readonly pixelPalette: PixelMaterialPalette;
   private readonly terrainLayer: TerrainMeshLayer;
+  private readonly horizonLayer: WorldHorizonLayer;
   private readonly propsLayer: PropsRenderLayer;
   private readonly farmCropsLayer: FarmCropsRenderLayer;
   private readonly treeRegrowthLayer: TreeRegrowthRenderLayer;
@@ -126,8 +137,16 @@ export class WorldViewport {
   private readonly onDismissInteraction?: () => void;
   private readonly onCancelPendingAction?: () => void;
   private readonly onNavigationBlocked?: (message: string) => void;
+  private readonly onTreeRefugeProximityChange?: (
+    near: boolean,
+    treeObject: PlacedObject | null
+  ) => void;
+  private readonly onTreeRefugeHollowEnter?: (treeObject: PlacedObject) => void;
   private readonly onWorldClockTick?: (nowMs: number) => void;
   private lastWorldClockTickMs = 0;
+  private nearTreeRefugeUid: string | null = null;
+  private suppressedHollowUid: string | null = null;
+  private hollowPushSec = 0;
 
   private map: MapDocument;
   private objectByUid = new Map<string, PlacedObject>();
@@ -158,6 +177,9 @@ export class WorldViewport {
   } | null = null;
   private lastAutoDist = Infinity;
   private autoStallTimer = 0;
+  private boundaryPushSec = 0;
+  private lastBoundaryWarningSec = -10;
+  private boundaryWarningIndex = 0;
 
   private leftPointerDown: {
     startX: number;
@@ -187,6 +209,8 @@ export class WorldViewport {
     this.onDismissInteraction = options.onDismissInteraction;
     this.onCancelPendingAction = options.onCancelPendingAction;
     this.onNavigationBlocked = options.onNavigationBlocked;
+    this.onTreeRefugeProximityChange = options.onTreeRefugeProximityChange;
+    this.onTreeRefugeHollowEnter = options.onTreeRefugeHollowEnter;
     this.onWorldClockTick = options.onWorldClockTick;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -201,12 +225,12 @@ export class WorldViewport {
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2f2538);
+    this.scene.background = new THREE.Color(0x4b6339);
 
-    const hemiLight = new THREE.HemisphereLight(0xffe9c8, 0x675472, 0.88);
+    const hemiLight = new THREE.HemisphereLight(0xffe8c4, 0x62506c, 0.78);
     this.scene.add(hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xffd79e, 0.64);
+    this.sunLight = new THREE.DirectionalLight(0xffd79e, 0.78);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
@@ -216,16 +240,19 @@ export class WorldViewport {
     this.sunLight.shadow.camera.right = shadowExtent;
     this.sunLight.shadow.camera.top = shadowExtent;
     this.sunLight.shadow.camera.bottom = -shadowExtent;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.bias = -0.0003;
+    this.sunLight.shadow.normalBias = 0.012;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
     this.textureCache = new EditorTextureCache(this.renderer.capabilities.getMaxAnisotropy());
     this.pixelPalette = new PixelMaterialPalette();
-    this.terrainLayer = new TerrainMeshLayer(this.textureCache, this.pixelPalette);
+    this.terrainLayer = new TerrainMeshLayer(this.textureCache, this.pixelPalette, {
+      hideOuterDioramaSkirt: true,
+    });
     this.terrainLayer.setGridVisible(false);
     this.terrainLayer.setTriangleGridVisible(false);
+    this.horizonLayer = new WorldHorizonLayer(this.textureCache, this.pixelPalette);
 
     this.propsLayer = new PropsRenderLayer(this.textureCache, this.pixelPalette);
     this.farmCropsLayer = new FarmCropsRenderLayer();
@@ -263,6 +290,7 @@ export class WorldViewport {
     this.destinationGroup.add(this.destinationOuterRing, this.destinationInnerDot);
     this.destinationGroup.visible = false;
 
+    this.scene.add(this.horizonLayer.group);
     this.scene.add(this.terrainLayer.group);
     this.scene.add(this.propsLayer.group);
     this.scene.add(this.farmCropsLayer.group);
@@ -352,6 +380,61 @@ export class WorldViewport {
 
   public isPaused(): boolean {
     return this.paused;
+  }
+
+  public setCanvasVisible(visible: boolean): void {
+    this.renderer.domElement.style.display = visible ? 'block' : 'none';
+  }
+
+  /**
+   * Coloca al personaje justo fuera del hueco base del Gran Árbol-Refugio al regresar al valle.
+   */
+  public placePlayerAtTreeRefugeExit(treeObject: PlacedObject | null): void {
+    const targetTree =
+      treeObject ??
+      this.map.objects.find(
+        (o) =>
+          o.assetId === 'struct-tree-refuge-abandoned' ||
+          o.assetId === 'struct-tree-refuge-repaired'
+      ) ??
+      null;
+    if (!targetTree) return;
+
+    const span = getRotatedFootprint(targetTree.footprint, targetTree.rotation);
+    const exitX = targetTree.x + span.width * 0.5 + 0.85;
+    const exitZ = targetTree.y + span.height * 0.5 + 0.85;
+    this.suppressedHollowUid = targetTree.uid;
+    this.hollowPushSec = 0;
+    if (isTileWalkable(this.collisionMap, Math.floor(exitX), Math.floor(exitZ))) {
+      this.cancelAutoWalk();
+      this.playerState = {
+        ...this.playerState,
+        x: exitX,
+        z: exitZ,
+        y: getSurfaceElevationAt(this.collisionMap, exitX, exitZ),
+        facingRad: Math.PI * 0.25,
+        isMoving: false,
+      };
+      this.followCamera.snapTo(exitX, exitZ);
+      this.playerMesh.syncFromState(
+        this.playerState,
+        0,
+        this.followCamera.getYawRad(),
+        this.jumpState,
+        this.idleEmoteState
+      );
+    }
+  }
+
+  public dismissTreeRefugeHollowPrompt(treeUid?: string): void {
+    if (treeUid) {
+      this.suppressedHollowUid = treeUid;
+    }
+    this.hollowPushSec = 0;
+    this.cancelAutoWalk();
+    this.keysPressed.clear();
+    this.joystickVector = { x: 0, y: 0 };
+    this.leftPointerDown = null;
   }
 
   public setJoystickVector(vector: Vector2): void {
@@ -789,6 +872,7 @@ export class WorldViewport {
     this.resizeObserver.disconnect();
     this.followCamera.dispose();
     this.terrainLayer.dispose();
+    this.horizonLayer.dispose();
     this.propsLayer.dispose();
     this.farmCropsLayer.dispose();
     this.treeRegrowthLayer.dispose();
@@ -806,6 +890,7 @@ export class WorldViewport {
     this.objectByUid = new Map(this.map.objects.map((obj) => [obj.uid, obj]));
     this.clearHoverHighlight();
     this.terrainLayer.rebuild(this.map);
+    this.horizonLayer.rebuild(this.map);
     this.propsLayer.rebuild(this.map);
     this.followCamera.snapTo(this.playerState.x, this.playerState.z);
     const yawRad = this.followCamera.getYawRad();
@@ -978,7 +1063,14 @@ export class WorldViewport {
 
     if (!result.ok) {
       this.cancelAutoWalk();
-      this.onNavigationBlocked?.(result.message);
+      if (result.obstacleLabel === 'Límite del valle') {
+        const msg = getValleyBoundaryMessage(this.boundaryWarningIndex);
+        this.boundaryWarningIndex += 1;
+        this.lastBoundaryWarningSec = this.elapsedSec;
+        this.onNavigationBlocked?.(msg);
+      } else {
+        this.onNavigationBlocked?.(result.message);
+      }
       return false;
     }
 
@@ -1208,6 +1300,85 @@ export class WorldViewport {
     this.sunLight.target.updateMatrixWorld();
   }
 
+  private checkTreeRefugeEntranceProximity(
+    wishDirX: number,
+    wishDirZ: number,
+    dtSec: number
+  ): void {
+    if (!this.onTreeRefugeProximityChange && !this.onTreeRefugeHollowEnter) return;
+    let matched: PlacedObject | null = null;
+    let matchedDist = Infinity;
+    let matchedTrunkX = 0;
+    let matchedTrunkZ = 0;
+    let suppressedDist = Infinity;
+
+    for (const obj of this.map.objects) {
+      if (
+        obj.assetId !== 'struct-tree-refuge-abandoned' &&
+        obj.assetId !== 'struct-tree-refuge-repaired'
+      ) {
+        continue;
+      }
+      const span = getRotatedFootprint(obj.footprint, obj.rotation);
+      const baseX = obj.x + span.width * 0.5;
+      const baseZ = obj.y + span.height * 0.5;
+      // Posición exacta justo frente al hueco oscuro de la base del árbol
+      const hollowX = baseX + 0.65;
+      const hollowZ = baseZ + 0.65;
+      const dist = Math.hypot(this.playerState.x - hollowX, this.playerState.z - hollowZ);
+      if (obj.uid === this.suppressedHollowUid) {
+        suppressedDist = dist;
+      }
+      if (dist <= 1.15 && dist < matchedDist) {
+        matched = obj;
+        matchedDist = dist;
+        matchedTrunkX = baseX - 0.55;
+        matchedTrunkZ = baseZ - 0.55;
+      }
+    }
+
+    if (this.suppressedHollowUid && suppressedDist > 1.05) {
+      this.suppressedHollowUid = null;
+    }
+
+    const nextUid = matched?.uid ?? null;
+    if (nextUid !== this.nearTreeRefugeUid) {
+      this.nearTreeRefugeUid = nextUid;
+      this.onTreeRefugeProximityChange?.(matched !== null, matched);
+    }
+
+    // Solo dispara el modal si el jugador está justo frente al agujero (`<= 0.62` tiles)
+    // e intenta avanzar activamente hacia adentro (con W/teclas o arrastrando con el mouse).
+    const wishLen = Math.hypot(wishDirX, wishDirZ);
+    if (
+      matched &&
+      matchedDist <= 0.62 &&
+      wishLen > 0.05 &&
+      this.onTreeRefugeHollowEnter &&
+      matched.uid !== this.suppressedHollowUid &&
+      !this.pendingArrivalAction
+    ) {
+      const toX = matchedTrunkX - this.playerState.x;
+      const toZ = matchedTrunkZ - this.playerState.z;
+      const toLen = Math.hypot(toX, toZ) || 1;
+      const pushDot = (wishDirX / wishLen) * (toX / toLen) + (wishDirZ / wishLen) * (toZ / toLen);
+      if (pushDot > 0.35) {
+        this.hollowPushSec += dtSec;
+        if (this.hollowPushSec >= 0.12) {
+          this.hollowPushSec = 0;
+          this.suppressedHollowUid = matched.uid;
+          this.cancelAutoWalk();
+          this.keysPressed.clear();
+          this.leftPointerDown = null;
+          this.onTreeRefugeHollowEnter(matched);
+        }
+        return;
+      }
+    }
+
+    this.hollowPushSec = 0;
+  }
+
   private resize(): void {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
@@ -1262,13 +1433,59 @@ export class WorldViewport {
           );
         }
 
+        const prevX = this.playerState.x;
+        const prevZ = this.playerState.z;
+        const moveYaw = this.followCamera.getYawRad();
+
         this.playerState = stepPlayerState(
           this.playerState,
           activeInput,
-          this.followCamera.getYawRad(),
+          moveYaw,
           dtSec,
           this.collisionMap
         );
+
+        // Dirección deseada en coordenadas de mundo (teclado, joystick o mouse)
+        const moveBasis = getCameraPanBasis(moveYaw);
+        const wishDirX =
+          moveBasis.forward.x * activeInput.forward + moveBasis.right.x * activeInput.right;
+        const wishDirZ =
+          moveBasis.forward.z * activeInput.forward + moveBasis.right.z * activeInput.right;
+
+        // Si el jugador empuja activamente contra el límite del valle, mostrar un aviso inmersivo
+        const isManualOrHold = hasManualMove || Boolean(this.leftPointerDown?.isHoldMoving);
+        if (isManualOrHold && (activeInput.forward !== 0 || activeInput.right !== 0)) {
+          const speed = activeInput.sprint ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+          const expectedDist = speed * Math.min(dtSec, 0.1);
+          if (
+            isPushingAgainstValleyBoundary(
+              this.map,
+              prevX,
+              prevZ,
+              wishDirX,
+              wishDirZ,
+              this.playerState.x,
+              this.playerState.z,
+              expectedDist
+            )
+          ) {
+            this.boundaryPushSec += dtSec;
+            if (
+              this.boundaryPushSec >= 0.16 &&
+              this.elapsedSec - this.lastBoundaryWarningSec >= 3.8
+            ) {
+              const msg = getValleyBoundaryMessage(this.boundaryWarningIndex);
+              this.boundaryWarningIndex += 1;
+              this.lastBoundaryWarningSec = this.elapsedSec;
+              this.boundaryPushSec = 0;
+              this.onNavigationBlocked?.(msg);
+            }
+          } else {
+            this.boundaryPushSec = 0;
+          }
+        } else {
+          this.boundaryPushSec = 0;
+        }
         this.jumpState = stepPlayerJump(this.jumpState, dtSec);
         if (this.jumpState.justLanded) {
           this.dustParticles.emitLandingPuff(
@@ -1336,6 +1553,7 @@ export class WorldViewport {
           this.followCamera.clearPeekOffset();
         }
         this.followCamera.setFollowTarget(this.playerState.x, this.playerState.z);
+        this.checkTreeRefugeEntranceProximity(wishDirX, wishDirZ, dtSec);
       }
 
       if (this.destinationGroup.visible) {
@@ -1344,7 +1562,18 @@ export class WorldViewport {
       }
 
       this.followCamera.update(dtSec);
-      this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
+      this.propsLayer.updateAmbientProps(
+        this.elapsedSec,
+        dtSec,
+        this.playerState.x,
+        this.playerState.z
+      );
+      const playerDepthNudge = this.propsLayer.resolveElongatedPropDepthBias(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z
+      );
+      this.playerMesh.setOrthoDepthNudge(playerDepthNudge);
       this.propsLayer.updatePlayerOcclusion(
         this.playerState.x,
         this.playerState.y,

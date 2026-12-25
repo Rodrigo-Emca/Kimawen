@@ -11,12 +11,19 @@ import {
   type RampDirection,
   type TileSplitCorner,
 } from '../map-editor';
+import { isOuterHexRimTile } from './valley-boundary';
 
 export interface SolidBox {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
+}
+
+export interface SolidCircle {
+  cx: number;
+  cz: number;
+  radius: number;
 }
 
 export interface WorldCollisionMap {
@@ -32,6 +39,8 @@ export interface WorldCollisionMap {
   readonly rampsByCell: ReadonlyMap<number, RampDirection>;
   /** Cajas sólidas sub-tile (ej. troncos centrados de árboles 2×2 para permitir pasar bajo la copa). */
   readonly subTileColliders: readonly SolidBox[];
+  /** Colisionadores circulares suaves (ej. tronco del Gran Árbol-Refugio sin esquinas invisibles). */
+  readonly subTileCircles: readonly SolidCircle[];
   /** Tiles con división diagonal donde solo una mitad triangular es agua (sin puente encima). */
   readonly diagonalWaterByCell: ReadonlyMap<number, { waterCorner: TileSplitCorner; isBaseWater: boolean }>;
 }
@@ -81,6 +90,7 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
   const deckOverride = new Uint8Array(totalCells);
   const rampsByCell = new Map<number, RampDirection>();
   const subTileColliders: SolidBox[] = [];
+  const subTileCircles: SolidCircle[] = [];
   const diagonalWaterByCell = new Map<
     number,
     { waterCorner: TileSplitCorner; isBaseWater: boolean }
@@ -93,7 +103,7 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
       const elev = getElevationAt(map, x, y);
       elevationLevels[idx] = elev;
       tileElevation[idx] = elev * ELEVATION_STEP_Y;
-      if (!isTileInsideMapShape(map, x, y)) {
+      if (!isTileInsideMapShape(map, x, y) || isOuterHexRimTile(map, x, y)) {
         tileWalkable[idx] = 0;
         continue;
       }
@@ -158,6 +168,22 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
 
     const span = getRotatedFootprint(asset.footprint, obj.rotation);
 
+    // Gran Árbol-Refugio (5×4): contorno orgánico de 3 círculos siguiendo el tronco y las raíces
+    // laterales izquierda/derecha, dejando libre el claro frontal entre las raíces y la fogata
+    if (
+      asset.id === 'struct-tree-refuge-abandoned' ||
+      asset.id === 'struct-tree-refuge-repaired'
+    ) {
+      const baseX = obj.x + span.width / 2;
+      const baseZ = obj.y + span.height / 2;
+      subTileCircles.push(
+        { cx: baseX - 0.55, cz: baseZ - 0.55, radius: 1.45 },
+        { cx: baseX - 1.55, cz: baseZ + 0.45, radius: 1.05 },
+        { cx: baseX + 0.45, cz: baseZ - 1.55, radius: 1.05 }
+      );
+      continue;
+    }
+
     // Árboles billboard grandes (2×2+): colisionador centrado en el tronco (permite rodear la copa)
     if (
       asset.category === 'arboles' &&
@@ -200,6 +226,7 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
     tileElevation,
     rampsByCell,
     subTileColliders,
+    subTileCircles,
     diagonalWaterByCell,
   };
 }
@@ -273,6 +300,13 @@ export function isTileWalkable(collision: WorldCollisionMap, tx: number, ty: num
   const cz = ty + 0.5;
   for (const box of collision.subTileColliders) {
     if (cx >= box.minX && cx <= box.maxX && cz >= box.minZ && cz <= box.maxZ) {
+      return false;
+    }
+  }
+  for (const circle of collision.subTileCircles) {
+    const dx = cx - circle.cx;
+    const dz = cz - circle.cz;
+    if (dx * dx + dz * dz < circle.radius * circle.radius) {
       return false;
     }
   }
@@ -356,6 +390,35 @@ function pushCircleOutOfBox(
   return { x: cx, z: box.maxZ + radius };
 }
 
+function pushCircleOutOfCircle(
+  cx: number,
+  cz: number,
+  radius: number,
+  obstacle: SolidCircle
+): { x: number; z: number } {
+  const dx = cx - obstacle.cx;
+  const dz = cz - obstacle.cz;
+  const minDist = radius + obstacle.radius;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq >= minDist * minDist) {
+    return { x: cx, z: cz };
+  }
+
+  if (distSq > 1e-8) {
+    const dist = Math.sqrt(distSq);
+    return {
+      x: obstacle.cx + (dx / dist) * minDist,
+      z: obstacle.cz + (dz / dist) * minDist,
+    };
+  }
+
+  return {
+    x: obstacle.cx + minDist * Math.SQRT1_2,
+    z: obstacle.cz + minDist * Math.SQRT1_2,
+  };
+}
+
 function resolveSingleStep(
   collision: WorldCollisionMap,
   fromX: number,
@@ -407,6 +470,16 @@ function resolveSingleStep(
         continue;
       }
       const resolved = pushCircleOutOfBox(x, z, radius, box);
+      x = resolved.x;
+      z = resolved.z;
+    }
+
+    for (const circle of collision.subTileCircles) {
+      const reach = radius + circle.radius;
+      if (Math.abs(x - circle.cx) > reach || Math.abs(z - circle.cz) > reach) {
+        continue;
+      }
+      const resolved = pushCircleOutOfCircle(x, z, radius, circle);
       x = resolved.x;
       z = resolved.z;
     }

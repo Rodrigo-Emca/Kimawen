@@ -1,10 +1,18 @@
 export {
+  VALLEY_BOUNDARY_MESSAGES,
+  getValleyBoundaryMessage,
+  isOuterHexRimTile,
+  isOutsidePlayableValley,
+  isPushingAgainstValleyBoundary,
+} from './valley-boundary';
+export {
   buildWorldCollisionMap,
   canStepBetweenTiles,
   getSurfaceElevationAt,
   isTileWalkable,
   resolveCircleMovement,
   type SolidBox,
+  type SolidCircle,
   type WorldCollisionMap,
 } from './collision';
 export {

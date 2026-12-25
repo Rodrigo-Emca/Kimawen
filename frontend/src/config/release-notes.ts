@@ -36,6 +36,20 @@ export interface ReleaseStatusManifest {
  */
 export const RELEASE_NOTES_CATALOG: readonly ReleaseNoteEntry[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-25',
+    kind: 'MINOR',
+    title: 'Interior del Gran Árbol-Refugio, Casa en el Árbol, Sombras Dinámicas y Horizonte Vivo',
+    summary:
+      '¡Ya podés entrar al Gran Árbol-Refugio y explorar sus copas hasta la Casa en el Árbol! Además sumamos un horizonte natural infinito alrededor del valle, sombras reales por silueta para sol y fogatas, y pulido de colisiones.',
+    highlights: [
+      'Acceso interior al Gran Árbol-Refugio y Casa en el Árbol: al avanzar hacia el hueco de la base del árbol podés confirmar tu ingreso y recorrer la plataforma inferior ampliada, la escalera colgante con balanceo, la plataforma superior despejada, el puente colgante, el porche y el interior de la casa con áreas listas para colocar objetos.',
+      'Modales de confirmación «Madera y Pergamino»: cada cruce (entrar al árbol, bajar al valle, entrar o salir de la casa) pregunta antes de cambiar de mapa para evitar salidas accidentales.',
+      'Horizonte natural continuo sin bordes negros: el valle se extiende visualmente 40 tiles más allá de sus fronteras con bosques y colinas vivas, y si intentás caminar fuera del borde límite tu viajero te lo advierte con mensajes inmersivos.',
+      'Sombras dinámicas por silueta y luz de fogata: nueva luz solar lateral con silueta animada de tu personaje, sombras radiales en tiempo real proyectadas por fogatas y faroles cercanos, bordes sellados en el mapa hexagonal y colisiones orgánicas ajustadas a las raíces del árbol, cofres y troncos.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-24',
     kind: 'MINOR',

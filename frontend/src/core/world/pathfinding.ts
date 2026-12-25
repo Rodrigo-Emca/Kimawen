@@ -5,11 +5,11 @@ import {
   getRotatedFootprint,
   getTerrainAt,
   isInBounds,
-  isTileInsideMapShape,
   type MapDocument,
   type PlacedObject,
 } from '../map-editor';
 import { canStepBetweenTiles, isTileWalkable, type WorldCollisionMap } from './collision';
+import { getValleyBoundaryMessage, isOutsidePlayableValley } from './valley-boundary';
 
 export interface Waypoint {
   x: number;
@@ -116,7 +116,7 @@ function octileHeuristic(ax: number, ay: number, bx: number, by: number): number
  * (ej. "Río", "Estanque", "Cerca", "Cabaña", "Árbol", "Roca").
  */
 export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number): string {
-  if (!isInBounds(map, tx, ty) || !isTileInsideMapShape(map, tx, ty)) {
+  if (isOutsidePlayableValley(map, tx, ty)) {
     return 'Límite del valle';
   }
 
@@ -156,6 +156,9 @@ export function describeObstacleAtTile(map: MapDocument, tx: number, ty: number)
 }
 
 function buildBlockedMessage(obstacleLabel: string): string {
+  if (obstacleLabel === 'Límite del valle') {
+    return getValleyBoundaryMessage(0);
+  }
   return `No es posible llegar ahí por ahora (Obstáculo: ${obstacleLabel})`;
 }
 
