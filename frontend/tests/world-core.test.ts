@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { getAssetById } from '../src/assets/library/catalog';
 import {
+  BORDER_TREE_IDS,
+  BORDER_UNDERGROWTH_IDS,
+} from '../src/scenes/world/world-horizon-layer';
+import {
   createMapDocument,
   isTileInsideMapShape,
   paintTerrainTile,
@@ -34,10 +38,14 @@ import {
   findSafeSpawnPoint,
   findWorldPath,
   getSurfaceElevationAt,
+  getValleyBoundaryMessage,
   isInteractiveWorldAsset,
+  isOutsidePlayableValley,
+  isPushingAgainstValleyBoundary,
   isTileWalkable,
   loadWorldMap,
   PLAYER_COLLISION_RADIUS,
+  VALLEY_BOUNDARY_MESSAGES,
   resetIdleEmoteState,
   stepIdleEmoteState,
   stepPlayerJump,
@@ -575,5 +583,76 @@ describe('Colisión circular del Gran Árbol-Refugio (#026)', () => {
       }
     }
     expect(foundRim).toBe(true);
+  });
+
+  it('muestra aviso cálido de límite del valle al intentar cruzar por clic o empuje manual (#028)', () => {
+    const hexMap = createMapDocument({
+      name: 'Hex Limite',
+      width: 24,
+      height: 24,
+      baseTerrainId: 'terrain-grass-warm',
+      shape: 'hex',
+    });
+    const collision = buildWorldCollisionMap(hexMap);
+
+    // Clic fuera del hexágono devuelve mensaje narrativo sin tecnicismos
+    const blocked = findWorldPath(hexMap, collision, 12.5, 12.5, 0.5, 0.5);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.obstacleLabel).toBe('Límite del valle');
+      expect(blocked.message).toContain('No podemos ir más allá');
+    }
+
+    // Encontrar un tile caminable adyacente al límite oeste del hexágono
+    let edgeX = -1;
+    let edgeY = -1;
+    for (let y = 4; y < hexMap.height - 4 && edgeX === -1; y += 1) {
+      for (let x = 2; x < hexMap.width - 2 && edgeX === -1; x += 1) {
+        if (isTileWalkable(collision, x, y) && isOutsidePlayableValley(hexMap, x - 1, y)) {
+          edgeX = x;
+          edgeY = y;
+        }
+      }
+    }
+    expect(edgeX).toBeGreaterThan(0);
+
+    // Empujando hacia afuera (-X) sin avanzar -> dispara aviso de límite
+    const pushed = isPushingAgainstValleyBoundary(
+      hexMap,
+      edgeX + 0.35,
+      edgeY + 0.5,
+      -1,
+      0,
+      edgeX + 0.33,
+      edgeY + 0.5,
+      0.15
+    );
+    expect(pushed).toBe(true);
+
+    // Caminando hacia adentro (+X) con avance normal -> no dispara aviso
+    const walkingInward = isPushingAgainstValleyBoundary(
+      hexMap,
+      edgeX + 0.35,
+      edgeY + 0.5,
+      1,
+      0,
+      edgeX + 0.5,
+      edgeY + 0.5,
+      0.15
+    );
+    expect(walkingInward).toBe(false);
+
+    expect(VALLEY_BOUNDARY_MESSAGES.length).toBeGreaterThanOrEqual(3);
+    expect(getValleyBoundaryMessage(0)).toBe(VALLEY_BOUNDARY_MESSAGES[0]);
+    expect(getValleyBoundaryMessage(VALLEY_BOUNDARY_MESSAGES.length)).toBe(
+      VALLEY_BOUNDARY_MESSAGES[0]
+    );
+
+    // Todos los sprites del bosque perimetral deben existir en el catálogo con textura válida
+    for (const id of [...BORDER_TREE_IDS, ...BORDER_UNDERGROWTH_IDS]) {
+      const asset = getAssetById(id);
+      expect(asset, `Asset de horizonte inexistente: ${id}`).toBeDefined();
+      expect(asset?.spriteUrl).toBeTruthy();
+    }
   });
 });

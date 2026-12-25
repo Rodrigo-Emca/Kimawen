@@ -25,8 +25,12 @@ import {
   findFrontApproachForObject,
   findWorldPath,
   getSurfaceElevationAt,
+  getValleyBoundaryMessage,
   isInteractiveWorldAsset,
+  isPushingAgainstValleyBoundary,
   isTileWalkable,
+  PLAYER_RUN_SPEED,
+  PLAYER_WALK_SPEED,
   resetIdleEmoteState,
   stepIdleEmoteState,
   stepPlayerJump,
@@ -42,6 +46,7 @@ import {
   type WorldCollisionMap,
 } from '../../core/world';
 import { getAudioEngine } from '../../platform/audio';
+import { getCameraPanBasis } from '../editor/camera-math';
 import { PixelMaterialPalette } from '../editor/pixel-textures';
 import { PropsRenderLayer } from '../editor/props-layer';
 import { TerrainMeshLayer } from '../editor/terrain-mesh';
@@ -51,6 +56,7 @@ import { FarmCropsRenderLayer } from './farm-crops-layer';
 import { WorldFollowCamera, type WorldCameraSnapshot } from './follow-camera';
 import { PlayerCharacterMesh } from './player-mesh';
 import { TreeRegrowthRenderLayer } from './tree-regrowth-layer';
+import { WorldHorizonLayer } from './world-horizon-layer';
 
 const SUN_OFFSET = new THREE.Vector3(27, 26, 5);
 const CLICK_MAX_DRAG_PX = 6;
@@ -102,6 +108,7 @@ export class WorldViewport {
   private readonly textureCache: EditorTextureCache;
   private readonly pixelPalette: PixelMaterialPalette;
   private readonly terrainLayer: TerrainMeshLayer;
+  private readonly horizonLayer: WorldHorizonLayer;
   private readonly propsLayer: PropsRenderLayer;
   private readonly farmCropsLayer: FarmCropsRenderLayer;
   private readonly treeRegrowthLayer: TreeRegrowthRenderLayer;
@@ -158,6 +165,9 @@ export class WorldViewport {
   } | null = null;
   private lastAutoDist = Infinity;
   private autoStallTimer = 0;
+  private boundaryPushSec = 0;
+  private lastBoundaryWarningSec = -10;
+  private boundaryWarningIndex = 0;
 
   private leftPointerDown: {
     startX: number;
@@ -201,7 +211,7 @@ export class WorldViewport {
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x241e26);
+    this.scene.background = new THREE.Color(0x4b6339);
 
     const hemiLight = new THREE.HemisphereLight(0xffe8c4, 0x62506c, 0.78);
     this.scene.add(hemiLight);
@@ -223,9 +233,12 @@ export class WorldViewport {
 
     this.textureCache = new EditorTextureCache(this.renderer.capabilities.getMaxAnisotropy());
     this.pixelPalette = new PixelMaterialPalette();
-    this.terrainLayer = new TerrainMeshLayer(this.textureCache, this.pixelPalette);
+    this.terrainLayer = new TerrainMeshLayer(this.textureCache, this.pixelPalette, {
+      hideOuterDioramaSkirt: true,
+    });
     this.terrainLayer.setGridVisible(false);
     this.terrainLayer.setTriangleGridVisible(false);
+    this.horizonLayer = new WorldHorizonLayer(this.textureCache, this.pixelPalette);
 
     this.propsLayer = new PropsRenderLayer(this.textureCache, this.pixelPalette);
     this.farmCropsLayer = new FarmCropsRenderLayer();
@@ -263,6 +276,7 @@ export class WorldViewport {
     this.destinationGroup.add(this.destinationOuterRing, this.destinationInnerDot);
     this.destinationGroup.visible = false;
 
+    this.scene.add(this.horizonLayer.group);
     this.scene.add(this.terrainLayer.group);
     this.scene.add(this.propsLayer.group);
     this.scene.add(this.farmCropsLayer.group);
@@ -789,6 +803,7 @@ export class WorldViewport {
     this.resizeObserver.disconnect();
     this.followCamera.dispose();
     this.terrainLayer.dispose();
+    this.horizonLayer.dispose();
     this.propsLayer.dispose();
     this.farmCropsLayer.dispose();
     this.treeRegrowthLayer.dispose();
@@ -806,6 +821,7 @@ export class WorldViewport {
     this.objectByUid = new Map(this.map.objects.map((obj) => [obj.uid, obj]));
     this.clearHoverHighlight();
     this.terrainLayer.rebuild(this.map);
+    this.horizonLayer.rebuild(this.map);
     this.propsLayer.rebuild(this.map);
     this.followCamera.snapTo(this.playerState.x, this.playerState.z);
     const yawRad = this.followCamera.getYawRad();
@@ -978,7 +994,14 @@ export class WorldViewport {
 
     if (!result.ok) {
       this.cancelAutoWalk();
-      this.onNavigationBlocked?.(result.message);
+      if (result.obstacleLabel === 'Límite del valle') {
+        const msg = getValleyBoundaryMessage(this.boundaryWarningIndex);
+        this.boundaryWarningIndex += 1;
+        this.lastBoundaryWarningSec = this.elapsedSec;
+        this.onNavigationBlocked?.(msg);
+      } else {
+        this.onNavigationBlocked?.(result.message);
+      }
       return false;
     }
 
@@ -1262,13 +1285,55 @@ export class WorldViewport {
           );
         }
 
+        const prevX = this.playerState.x;
+        const prevZ = this.playerState.z;
+        const moveYaw = this.followCamera.getYawRad();
+
         this.playerState = stepPlayerState(
           this.playerState,
           activeInput,
-          this.followCamera.getYawRad(),
+          moveYaw,
           dtSec,
           this.collisionMap
         );
+
+        // Si el jugador empuja activamente contra el límite del valle, mostrar un aviso inmersivo
+        const isManualOrHold = hasManualMove || Boolean(this.leftPointerDown?.isHoldMoving);
+        if (isManualOrHold && (activeInput.forward !== 0 || activeInput.right !== 0)) {
+          const basis = getCameraPanBasis(moveYaw);
+          const dirX = basis.forward.x * activeInput.forward + basis.right.x * activeInput.right;
+          const dirZ = basis.forward.z * activeInput.forward + basis.right.z * activeInput.right;
+          const speed = activeInput.sprint ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+          const expectedDist = speed * Math.min(dtSec, 0.1);
+          if (
+            isPushingAgainstValleyBoundary(
+              this.map,
+              prevX,
+              prevZ,
+              dirX,
+              dirZ,
+              this.playerState.x,
+              this.playerState.z,
+              expectedDist
+            )
+          ) {
+            this.boundaryPushSec += dtSec;
+            if (
+              this.boundaryPushSec >= 0.16 &&
+              this.elapsedSec - this.lastBoundaryWarningSec >= 3.8
+            ) {
+              const msg = getValleyBoundaryMessage(this.boundaryWarningIndex);
+              this.boundaryWarningIndex += 1;
+              this.lastBoundaryWarningSec = this.elapsedSec;
+              this.boundaryPushSec = 0;
+              this.onNavigationBlocked?.(msg);
+            }
+          } else {
+            this.boundaryPushSec = 0;
+          }
+        } else {
+          this.boundaryPushSec = 0;
+        }
         this.jumpState = stepPlayerJump(this.jumpState, dtSec);
         if (this.jumpState.justLanded) {
           this.dustParticles.emitLandingPuff(

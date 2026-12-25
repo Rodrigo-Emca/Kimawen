@@ -8,6 +8,7 @@ export {
   type WorldCameraSnapshot,
 } from './follow-camera';
 export { PlayerCharacterMesh } from './player-mesh';
+export { WorldHorizonLayer } from './world-horizon-layer';
 export {
   WorldViewport,
   type WorldObjectInteractEvent,

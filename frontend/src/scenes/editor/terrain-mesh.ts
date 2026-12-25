@@ -184,9 +184,13 @@ function getNeighborEdgeSurfaceHeights(
   nx: number,
   ny: number,
   sharedEdgeOnNeighbor: 'n' | 's' | 'w' | 'e',
-  minWorldBottomY: number
+  minWorldBottomY: number,
+  hideOuterDioramaSkirt = false
 ): { y0: number; y1: number; isWaterOrOutside: boolean } {
   if (!isTileInsideMapShape(map, nx, ny)) {
+    if (hideOuterDioramaSkirt) {
+      return { y0: Infinity, y1: Infinity, isWaterOrOutside: false };
+    }
     return { y0: minWorldBottomY, y1: minWorldBottomY, isWaterOrOutside: true };
   }
 
@@ -248,11 +252,17 @@ function encodeSplatChannel(terrainId: string): [number, number, number, number]
  *   depresiones (cráter/río) y rampas continuas transitables.
  * - Grilla de cuadrados (`G`) y subdivisión triangular (`T`) recortadas al polígono del mapa.
  */
+export interface TerrainMeshLayerOptions {
+  /** En la escena jugable el horizonte natural continuo rodea el mapa, sin falda de diorama ni caída al vacío. */
+  hideOuterDioramaSkirt?: boolean;
+}
+
 export class TerrainMeshLayer {
   public readonly group = new THREE.Group();
 
   private readonly textureCache: EditorTextureCache;
   private readonly pixelPalette: PixelMaterialPalette;
+  private readonly hideOuterDioramaSkirt: boolean;
 
   private readonly terrainGroup = new THREE.Group();
   private readonly squareGridGroup = new THREE.Group();
@@ -265,9 +275,14 @@ export class TerrainMeshLayer {
   private gridVisible = true;
   private triangleGridVisible = false;
 
-  constructor(textureCache: EditorTextureCache, pixelPalette: PixelMaterialPalette) {
+  constructor(
+    textureCache: EditorTextureCache,
+    pixelPalette: PixelMaterialPalette,
+    options: TerrainMeshLayerOptions = {}
+  ) {
     this.textureCache = textureCache;
     this.pixelPalette = pixelPalette;
+    this.hideOuterDioramaSkirt = Boolean(options.hideOuterDioramaSkirt);
 
     this.group.add(this.frameGroup);
     this.group.add(this.terrainGroup);
@@ -281,7 +296,9 @@ export class TerrainMeshLayer {
     const minWorldBottomY = minElevLevel * ELEVATION_STEP_Y - LAND_BLOCK_HEIGHT;
     const skirtBottomY = minWorldBottomY - DIORAMA_SKIRT_DEPTH;
     this.buildTerrainMeshes(map, skirtBottomY);
-    this.buildDioramaBase(map, minWorldBottomY, skirtBottomY);
+    if (!this.hideOuterDioramaSkirt) {
+      this.buildDioramaBase(map, minWorldBottomY, skirtBottomY);
+    }
     this.buildGridLines(map);
     this.syncGridVisibility();
   }
@@ -673,24 +690,24 @@ diffuseColor.rgb *= chosenCol;
 
       // Taludes o riscos en los dos catetos cardinales
       if (corner === 'nw') {
-        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY);
+        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y, x, y + 1, h.nw, h.sw, west.y0, west.y1);
-        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY);
+        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y, x, y, h.ne, h.nw, north.y0, north.y1);
       } else if (corner === 'se') {
-        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY);
+        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y + 1, x + 1, y, h.se, h.ne, east.y0, east.y1);
-        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY);
+        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y + 1, x + 1, y + 1, h.sw, h.se, south.y0, south.y1);
       } else if (corner === 'ne') {
-        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY);
+        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y, x, y, h.ne, h.nw, north.y0, north.y1);
-        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY);
+        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y + 1, x + 1, y, h.se, h.ne, east.y0, east.y1);
       } else {
-        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY);
+        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y + 1, x + 1, y + 1, h.sw, h.se, south.y0, south.y1);
-        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY);
+        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y, x, y + 1, h.nw, h.sw, west.y0, west.y1);
       }
     };
@@ -719,18 +736,20 @@ diffuseColor.rgb *= chosenCol;
           pushTriangle3D(acc, x, h.nw, y, x, h.sw, y + 1, x + 1, h.ne, y, uvSpan);
           pushTriangle3D(acc, x + 1, h.se, y + 1, x + 1, h.ne, y, x, h.sw, y + 1, uvSpan);
 
-          // Sellar el borde exterior del mapa donde el agua llega al perímetro (corte limpio de diorama)
-          const waterCutBottom = h.nw - WATER_EDGE_DEPTH;
-          const emitWaterPerimeterWall = (px: number, pz: number, qx: number, qz: number): void => {
-            pushWallQuad(waterSideAccum, px, pz, qx, qz, h.nw, h.nw, waterCutBottom, waterCutBottom, 1);
-            if (waterCutBottom - minWorldBottomY > 0.05) {
-              pushWallQuad(cliffAccum, px, pz, qx, qz, waterCutBottom, waterCutBottom, minWorldBottomY, minWorldBottomY, 1);
-            }
-          };
-          if (!isTileInsideMapShape(map, x - 1, y)) emitWaterPerimeterWall(x, y, x, y + 1);
-          if (!isTileInsideMapShape(map, x + 1, y)) emitWaterPerimeterWall(x + 1, y + 1, x + 1, y);
-          if (!isTileInsideMapShape(map, x, y - 1)) emitWaterPerimeterWall(x + 1, y, x, y);
-          if (!isTileInsideMapShape(map, x, y + 1)) emitWaterPerimeterWall(x, y + 1, x + 1, y + 1);
+          // Sellar el borde exterior del mapa donde el agua llega al perímetro (solo en modo diorama)
+          if (!this.hideOuterDioramaSkirt) {
+            const waterCutBottom = h.nw - WATER_EDGE_DEPTH;
+            const emitWaterPerimeterWall = (px: number, pz: number, qx: number, qz: number): void => {
+              pushWallQuad(waterSideAccum, px, pz, qx, qz, h.nw, h.nw, waterCutBottom, waterCutBottom, 1);
+              if (waterCutBottom - minWorldBottomY > 0.05) {
+                pushWallQuad(cliffAccum, px, pz, qx, qz, waterCutBottom, waterCutBottom, minWorldBottomY, minWorldBottomY, 1);
+              }
+            };
+            if (!isTileInsideMapShape(map, x - 1, y)) emitWaterPerimeterWall(x, y, x, y + 1);
+            if (!isTileInsideMapShape(map, x + 1, y)) emitWaterPerimeterWall(x + 1, y + 1, x + 1, y);
+            if (!isTileInsideMapShape(map, x, y - 1)) emitWaterPerimeterWall(x + 1, y, x, y);
+            if (!isTileInsideMapShape(map, x, y + 1)) emitWaterPerimeterWall(x, y + 1, x + 1, y + 1);
+          }
           continue;
         }
 
@@ -743,16 +762,16 @@ diffuseColor.rgb *= chosenCol;
         pushTriangle3D(landAccum, x + 1, h.ne, y, x, h.nw, y, mx, h.center, mz, 3.0);
 
         // Emitimos taludes / riscos laterales SOLO donde hay caída hacia vecino o borde del mapa
-        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY);
+        const west = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x - 1, y, 'e', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y, x, y + 1, h.nw, h.sw, west.y0, west.y1);
 
-        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY);
+        const east = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x + 1, y, 'w', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y + 1, x + 1, y, h.se, h.ne, east.y0, east.y1);
 
-        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY);
+        const north = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y - 1, 's', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x + 1, y, x, y, h.ne, h.nw, north.y0, north.y1);
 
-        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY);
+        const south = getNeighborEdgeSurfaceHeights(map, diagonalByCell, rampsByCell, x, y + 1, 'n', minWorldBottomY, this.hideOuterDioramaSkirt);
         emitEdgeWall(x, y + 1, x + 1, y + 1, h.sw, h.se, south.y0, south.y1);
       }
     }

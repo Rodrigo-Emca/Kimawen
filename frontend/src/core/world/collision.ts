@@ -11,6 +11,7 @@ import {
   type RampDirection,
   type TileSplitCorner,
 } from '../map-editor';
+import { isOuterHexRimTile } from './valley-boundary';
 
 export interface SolidBox {
   minX: number;
@@ -96,31 +97,15 @@ export function buildWorldCollisionMap(map: MapDocument): WorldCollisionMap {
   >();
 
   // 1. Terreno base, silueta hexagonal y niveles de relieve
-  const protectHexRim = map.shape === 'hex' && map.width >= 20 && map.height >= 20;
   for (let y = 0; y < map.height; y += 1) {
     for (let x = 0; x < map.width; x += 1) {
       const idx = y * map.width + x;
       const elev = getElevationAt(map, x, y);
       elevationLevels[idx] = elev;
       tileElevation[idx] = elev * ELEVATION_STEP_Y;
-      if (!isTileInsideMapShape(map, x, y)) {
+      if (!isTileInsideMapShape(map, x, y) || isOuterHexRimTile(map, x, y)) {
         tileWalkable[idx] = 0;
         continue;
-      }
-      if (protectHexRim) {
-        const isOnOuterRim =
-          !isTileInsideMapShape(map, x - 1, y) ||
-          !isTileInsideMapShape(map, x + 1, y) ||
-          !isTileInsideMapShape(map, x, y - 1) ||
-          !isTileInsideMapShape(map, x, y + 1) ||
-          !isTileInsideMapShape(map, x - 1, y - 1) ||
-          !isTileInsideMapShape(map, x + 1, y - 1) ||
-          !isTileInsideMapShape(map, x - 1, y + 1) ||
-          !isTileInsideMapShape(map, x + 1, y + 1);
-        if (isOnOuterRim) {
-          tileWalkable[idx] = 0;
-          continue;
-        }
       }
       const terrainId = getTerrainAt(map, x, y);
       tileWalkable[idx] = isWalkableTerrainId(terrainId) ? 1 : 0;

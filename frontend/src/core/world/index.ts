@@ -1,4 +1,11 @@
 export {
+  VALLEY_BOUNDARY_MESSAGES,
+  getValleyBoundaryMessage,
+  isOuterHexRimTile,
+  isOutsidePlayableValley,
+  isPushingAgainstValleyBoundary,
+} from './valley-boundary';
+export {
   buildWorldCollisionMap,
   canStepBetweenTiles,
   getSurfaceElevationAt,
