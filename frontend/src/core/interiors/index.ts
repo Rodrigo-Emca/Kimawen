@@ -1,0 +1,46 @@
+export {
+  findNearbyInteriorPortal,
+  findPortalAtSceneClick,
+  findTriggeredInteriorPortal,
+  findWalkableRegionAt,
+  isOnLadderInInterior,
+  isPointInPolygon,
+  isPointWalkableInInterior,
+  resolveInteriorMovement,
+} from './interior-navigation';
+export {
+  countAvailablePlacementCells,
+  getPlacementCellCorners,
+  isCellBlockedInZone,
+  isCellInPlacementZone,
+  placementCellToScenePoint,
+  scenePointToPlacementCell,
+  validateInteriorObjectPlacement,
+  type PlacementValidationResult,
+} from './placement-zones';
+export {
+  CANOPY_BRIDGE_GEOM,
+  CANOPY_HOUSE_PORCH,
+  CANOPY_LADDER_GEOM,
+  CANOPY_LOWER_PLATFORM,
+  CANOPY_UPPER_PLATFORM,
+  getInteriorMapById,
+  INTERIOR_MAPS_BY_ID,
+  TREE_HOUSE_INTERIOR_MAP,
+  TREE_REFUGE_CANOPY_MAP,
+  type CanopyPlatformGeom,
+} from './tree-refuge-maps';
+export type {
+  InteriorMapDefinition,
+  InteriorMapId,
+  InteriorPortal,
+  InteriorSpawnPoint,
+  InteriorSpriteLayer,
+  PlacementCellCoord,
+  PlacementZone,
+  ScenePoint2D,
+  TreeRefugeVisualState,
+  WalkableRegion,
+  WalkableRegionKind,
+  WorldSceneLocationId,
+} from './types';

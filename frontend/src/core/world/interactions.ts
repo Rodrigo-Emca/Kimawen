@@ -29,6 +29,7 @@ import type { PlacedObject } from '../map-editor';
 
 export type ObjectActionKind =
   | 'walk-here'
+  | 'enter-interior'
   | 'harvest'
   | 'open-storage'
   | 'open-submenu'
@@ -460,21 +461,21 @@ export function buildObjectInteractionMenu(
       actions: [
         walkAction,
         {
+          id: 'enter-tree-refuge',
+          label: 'Entrar al árbol',
+          icon: '🚪',
+          kind: 'enter-interior',
+          payload: 'arbol-refugio-copas',
+          primary: true,
+        },
+        {
           id: 'inspect-tree-refuge',
           label: 'Examinar la hendidura',
           icon: '👁',
           kind: 'inspect',
-          primary: true,
           placeholderMessage: repaired
-            ? 'La cálida luz del hogar brilla entre las ramas del Árbol-Refugio. Pronto podrás entrar al interior.'
-            : 'Una antigua abertura orgánica entre las raíces lleva hacia plataformas y una casa abandonada en la copa. Pronto podrás explorarlo y restaurarlo.',
-        },
-        {
-          id: 'rest-tree-refuge',
-          label: 'Descansar',
-          icon: '🕯',
-          kind: 'placeholder',
-          placeholderMessage: 'Pronto podrás descansar y organizar tu taller dentro del Árbol-Refugio.',
+            ? 'La cálida luz del hogar brilla entre las ramas del Árbol-Refugio. Podés subir por el tronco para recorrer las plataformas y entrar a la casa.'
+            : 'Una abertura orgánica entre las raíces lleva hacia las plataformas antiguas, el puente colgante y la casa en la copa del árbol.',
         },
       ],
     };

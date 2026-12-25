@@ -87,6 +87,10 @@ export interface WorldViewportOptions {
   onDismissInteraction?: () => void;
   onCancelPendingAction?: () => void;
   onNavigationBlocked?: (message: string) => void;
+  /** Se dispara cuando el jugador entra o sale del área cercana al hueco de entrada del Gran Árbol-Refugio. */
+  onTreeRefugeProximityChange?: (near: boolean, treeObject: PlacedObject | null) => void;
+  /** Se dispara cuando el jugador se acerca justo al umbral del hueco base del Gran Árbol-Refugio para preguntar si desea entrar. */
+  onTreeRefugeHollowEnter?: (treeObject: PlacedObject) => void;
   /**
    * Reloj unificado de entidades con estado temporal (cultivos, rebrotes de árboles, etc.):
    * se invoca desde el bucle de render cada ~250 ms reales sin quedar bloqueado por pausa.
@@ -133,8 +137,16 @@ export class WorldViewport {
   private readonly onDismissInteraction?: () => void;
   private readonly onCancelPendingAction?: () => void;
   private readonly onNavigationBlocked?: (message: string) => void;
+  private readonly onTreeRefugeProximityChange?: (
+    near: boolean,
+    treeObject: PlacedObject | null
+  ) => void;
+  private readonly onTreeRefugeHollowEnter?: (treeObject: PlacedObject) => void;
   private readonly onWorldClockTick?: (nowMs: number) => void;
   private lastWorldClockTickMs = 0;
+  private nearTreeRefugeUid: string | null = null;
+  private suppressedHollowUid: string | null = null;
+  private hollowPushSec = 0;
 
   private map: MapDocument;
   private objectByUid = new Map<string, PlacedObject>();
@@ -197,6 +209,8 @@ export class WorldViewport {
     this.onDismissInteraction = options.onDismissInteraction;
     this.onCancelPendingAction = options.onCancelPendingAction;
     this.onNavigationBlocked = options.onNavigationBlocked;
+    this.onTreeRefugeProximityChange = options.onTreeRefugeProximityChange;
+    this.onTreeRefugeHollowEnter = options.onTreeRefugeHollowEnter;
     this.onWorldClockTick = options.onWorldClockTick;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -366,6 +380,61 @@ export class WorldViewport {
 
   public isPaused(): boolean {
     return this.paused;
+  }
+
+  public setCanvasVisible(visible: boolean): void {
+    this.renderer.domElement.style.display = visible ? 'block' : 'none';
+  }
+
+  /**
+   * Coloca al personaje justo fuera del hueco base del Gran Árbol-Refugio al regresar al valle.
+   */
+  public placePlayerAtTreeRefugeExit(treeObject: PlacedObject | null): void {
+    const targetTree =
+      treeObject ??
+      this.map.objects.find(
+        (o) =>
+          o.assetId === 'struct-tree-refuge-abandoned' ||
+          o.assetId === 'struct-tree-refuge-repaired'
+      ) ??
+      null;
+    if (!targetTree) return;
+
+    const span = getRotatedFootprint(targetTree.footprint, targetTree.rotation);
+    const exitX = targetTree.x + span.width * 0.5 + 0.85;
+    const exitZ = targetTree.y + span.height * 0.5 + 0.85;
+    this.suppressedHollowUid = targetTree.uid;
+    this.hollowPushSec = 0;
+    if (isTileWalkable(this.collisionMap, Math.floor(exitX), Math.floor(exitZ))) {
+      this.cancelAutoWalk();
+      this.playerState = {
+        ...this.playerState,
+        x: exitX,
+        z: exitZ,
+        y: getSurfaceElevationAt(this.collisionMap, exitX, exitZ),
+        facingRad: Math.PI * 0.25,
+        isMoving: false,
+      };
+      this.followCamera.snapTo(exitX, exitZ);
+      this.playerMesh.syncFromState(
+        this.playerState,
+        0,
+        this.followCamera.getYawRad(),
+        this.jumpState,
+        this.idleEmoteState
+      );
+    }
+  }
+
+  public dismissTreeRefugeHollowPrompt(treeUid?: string): void {
+    if (treeUid) {
+      this.suppressedHollowUid = treeUid;
+    }
+    this.hollowPushSec = 0;
+    this.cancelAutoWalk();
+    this.keysPressed.clear();
+    this.joystickVector = { x: 0, y: 0 };
+    this.leftPointerDown = null;
   }
 
   public setJoystickVector(vector: Vector2): void {
@@ -1231,6 +1300,85 @@ export class WorldViewport {
     this.sunLight.target.updateMatrixWorld();
   }
 
+  private checkTreeRefugeEntranceProximity(
+    wishDirX: number,
+    wishDirZ: number,
+    dtSec: number
+  ): void {
+    if (!this.onTreeRefugeProximityChange && !this.onTreeRefugeHollowEnter) return;
+    let matched: PlacedObject | null = null;
+    let matchedDist = Infinity;
+    let matchedTrunkX = 0;
+    let matchedTrunkZ = 0;
+    let suppressedDist = Infinity;
+
+    for (const obj of this.map.objects) {
+      if (
+        obj.assetId !== 'struct-tree-refuge-abandoned' &&
+        obj.assetId !== 'struct-tree-refuge-repaired'
+      ) {
+        continue;
+      }
+      const span = getRotatedFootprint(obj.footprint, obj.rotation);
+      const baseX = obj.x + span.width * 0.5;
+      const baseZ = obj.y + span.height * 0.5;
+      // Posición exacta justo frente al hueco oscuro de la base del árbol
+      const hollowX = baseX + 0.65;
+      const hollowZ = baseZ + 0.65;
+      const dist = Math.hypot(this.playerState.x - hollowX, this.playerState.z - hollowZ);
+      if (obj.uid === this.suppressedHollowUid) {
+        suppressedDist = dist;
+      }
+      if (dist <= 1.15 && dist < matchedDist) {
+        matched = obj;
+        matchedDist = dist;
+        matchedTrunkX = baseX - 0.55;
+        matchedTrunkZ = baseZ - 0.55;
+      }
+    }
+
+    if (this.suppressedHollowUid && suppressedDist > 1.05) {
+      this.suppressedHollowUid = null;
+    }
+
+    const nextUid = matched?.uid ?? null;
+    if (nextUid !== this.nearTreeRefugeUid) {
+      this.nearTreeRefugeUid = nextUid;
+      this.onTreeRefugeProximityChange?.(matched !== null, matched);
+    }
+
+    // Solo dispara el modal si el jugador está justo frente al agujero (`<= 0.62` tiles)
+    // e intenta avanzar activamente hacia adentro (con W/teclas o arrastrando con el mouse).
+    const wishLen = Math.hypot(wishDirX, wishDirZ);
+    if (
+      matched &&
+      matchedDist <= 0.62 &&
+      wishLen > 0.05 &&
+      this.onTreeRefugeHollowEnter &&
+      matched.uid !== this.suppressedHollowUid &&
+      !this.pendingArrivalAction
+    ) {
+      const toX = matchedTrunkX - this.playerState.x;
+      const toZ = matchedTrunkZ - this.playerState.z;
+      const toLen = Math.hypot(toX, toZ) || 1;
+      const pushDot = (wishDirX / wishLen) * (toX / toLen) + (wishDirZ / wishLen) * (toZ / toLen);
+      if (pushDot > 0.35) {
+        this.hollowPushSec += dtSec;
+        if (this.hollowPushSec >= 0.12) {
+          this.hollowPushSec = 0;
+          this.suppressedHollowUid = matched.uid;
+          this.cancelAutoWalk();
+          this.keysPressed.clear();
+          this.leftPointerDown = null;
+          this.onTreeRefugeHollowEnter(matched);
+        }
+        return;
+      }
+    }
+
+    this.hollowPushSec = 0;
+  }
+
   private resize(): void {
     if (this.disposed) return;
     const width = Math.max(1, this.container.clientWidth);
@@ -1297,12 +1445,16 @@ export class WorldViewport {
           this.collisionMap
         );
 
+        // Dirección deseada en coordenadas de mundo (teclado, joystick o mouse)
+        const moveBasis = getCameraPanBasis(moveYaw);
+        const wishDirX =
+          moveBasis.forward.x * activeInput.forward + moveBasis.right.x * activeInput.right;
+        const wishDirZ =
+          moveBasis.forward.z * activeInput.forward + moveBasis.right.z * activeInput.right;
+
         // Si el jugador empuja activamente contra el límite del valle, mostrar un aviso inmersivo
         const isManualOrHold = hasManualMove || Boolean(this.leftPointerDown?.isHoldMoving);
         if (isManualOrHold && (activeInput.forward !== 0 || activeInput.right !== 0)) {
-          const basis = getCameraPanBasis(moveYaw);
-          const dirX = basis.forward.x * activeInput.forward + basis.right.x * activeInput.right;
-          const dirZ = basis.forward.z * activeInput.forward + basis.right.z * activeInput.right;
           const speed = activeInput.sprint ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
           const expectedDist = speed * Math.min(dtSec, 0.1);
           if (
@@ -1310,8 +1462,8 @@ export class WorldViewport {
               this.map,
               prevX,
               prevZ,
-              dirX,
-              dirZ,
+              wishDirX,
+              wishDirZ,
               this.playerState.x,
               this.playerState.z,
               expectedDist
@@ -1401,6 +1553,7 @@ export class WorldViewport {
           this.followCamera.clearPeekOffset();
         }
         this.followCamera.setFollowTarget(this.playerState.x, this.playerState.z);
+        this.checkTreeRefugeEntranceProximity(wishDirX, wishDirZ, dtSec);
       }
 
       if (this.destinationGroup.visible) {

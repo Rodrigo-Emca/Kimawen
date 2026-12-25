@@ -44,6 +44,13 @@ import {
   type ObjectRuntimeHealth,
   type RegrowingObjectRuntimeState,
 } from '../../core/gameplay';
+import {
+  getInteriorMapById,
+  type InteriorMapId,
+  type InteriorPortal,
+  type TreeRefugeVisualState,
+  type WorldSceneLocationId,
+} from '../../core/interiors';
 import { createStarterValleyMap, type PlacedObject } from '../../core/map-editor';
 import {
   CONNECTION_HEALTH_PING_INTERVAL_MS,
@@ -72,6 +79,7 @@ import {
 } from '../../core/world';
 import { getAudioEngine } from '../../platform/audio';
 import { TouchJoystickController } from '../../platform/touch-joystick';
+import { InteriorSceneViewport } from '../../scenes/interiors';
 import { WorldViewport, type WorldObjectInteractEvent } from '../../scenes/world';
 import { AuthRequiredToSaveModal } from './auth-required-save-modal';
 import { ChestStorageModal } from './chest-storage-modal';
@@ -149,6 +157,25 @@ export class WorldView {
   private readonly toastEl: HTMLElement;
   private readonly radialMenu: RadialContextMenu;
   private readonly floatingFeedbackLayerEl: HTMLElement;
+  private readonly interiorHostEl: HTMLElement;
+  private readonly sceneFadeEl: HTMLElement;
+  private readonly portalPromptEl: HTMLButtonElement;
+  private readonly portalModalEl: HTMLElement;
+  private readonly portalModalIconEl: HTMLElement;
+  private readonly portalModalTitleEl: HTMLElement;
+  private readonly portalModalMessageEl: HTMLElement;
+  private readonly portalModalAcceptBtn: HTMLButtonElement;
+  private readonly portalModalRejectBtn: HTMLButtonElement;
+
+  private activeLocation: WorldSceneLocationId = 'valley';
+  private interiorViewport: InteriorSceneViewport | null = null;
+  private nearTreeRefugeObj: PlacedObject | null = null;
+  private lastEnteredTreeObj: PlacedObject | null = null;
+  private isTransitioningLocation = false;
+  private pendingPortalConfirm: {
+    onAccept: () => void;
+    onReject: () => void;
+  } | null = null;
 
   private equipmentState: PlayerEquipmentState = createStarterEquipmentState();
   private chestStorages = new Map<string, ChestStorageState>();
@@ -271,6 +298,32 @@ export class WorldView {
     const radialHostEl = this.requireElement<HTMLElement>('[data-world-radial-menu]');
     this.radialMenu = new RadialContextMenu(radialHostEl, this.root);
     this.floatingFeedbackLayerEl = this.requireElement<HTMLElement>('[data-world-floating-layer]');
+    this.interiorHostEl = this.requireElement<HTMLElement>('[data-world-interior-host]');
+    this.sceneFadeEl = this.requireElement<HTMLElement>('[data-world-scene-fade]');
+    this.portalPromptEl = this.requireElement<HTMLButtonElement>('[data-world-portal-prompt]');
+    this.portalModalEl = this.requireElement<HTMLElement>('[data-world-portal-modal]');
+    this.portalModalIconEl = this.requireElement<HTMLElement>('[data-world-portal-modal-icon]');
+    this.portalModalTitleEl = this.requireElement<HTMLElement>('[data-world-portal-modal-title]');
+    this.portalModalMessageEl = this.requireElement<HTMLElement>('[data-world-portal-modal-message]');
+    this.portalModalAcceptBtn = this.requireElement<HTMLButtonElement>('[data-world-portal-modal-accept]');
+    this.portalModalRejectBtn = this.requireElement<HTMLButtonElement>('[data-world-portal-modal-reject]');
+
+    this.portalPromptEl.addEventListener('click', () => {
+      if (this.activeLocation === 'valley' && this.nearTreeRefugeObj) {
+        this.promptEnterTreeRefuge(this.nearTreeRefugeObj);
+      }
+    });
+    this.portalModalAcceptBtn.addEventListener('click', () => {
+      this.acceptPortalConfirmModal();
+    });
+    this.portalModalRejectBtn.addEventListener('click', () => {
+      this.rejectPortalConfirmModal();
+    });
+    this.portalModalEl.addEventListener('click', (event) => {
+      if (event.target === this.portalModalEl) {
+        this.rejectPortalConfirmModal();
+      }
+    });
 
     const profileHostEl = this.requireElement<HTMLElement>('[data-world-profile-host]');
     this.profileDrawer = new PlayerProfileDrawer({
@@ -315,7 +368,7 @@ export class WorldView {
           !this.authRequiredModal.isOpen() &&
           !this.connectionHealthModal.isOpen()
         ) {
-          this.viewport.setPaused(false);
+          this.setActiveScenePaused(false);
           this.stepLiveWorldEntities();
         }
       },
@@ -396,11 +449,11 @@ export class WorldView {
           this.profileDrawer.close();
           this.connectionHealthModal.close();
           this.joystickController.reset();
-          this.viewport.setPaused(true);
+          this.setActiveScenePaused(true);
           getAudioEngine().setBgm('bgm_libro_viajero', 0.65);
           void this.triggerEventAutoSave();
         } else {
-          this.viewport.setPaused(false);
+          this.setActiveScenePaused(false);
           if (!this.disposed && !this.isExiting) {
             getAudioEngine().setBgm('bgm_valle_dia', 0.75);
           }
@@ -455,6 +508,15 @@ export class WorldView {
       onDismissInteraction: () => this.hideInteractionMenu(),
       onCancelPendingAction: () => this.stopActiveHarvestLoop(),
       onNavigationBlocked: (message) => this.showToast(message, 'warning'),
+      onTreeRefugeProximityChange: (near, treeObj) => {
+        this.nearTreeRefugeObj = near ? treeObj : null;
+        this.syncValleyPortalPrompt();
+      },
+      onTreeRefugeHollowEnter: (treeObj) => {
+        if (this.activeLocation === 'valley' && !this.gameMenu.isOpen() && !this.isTransitioningLocation) {
+          this.promptEnterTreeRefuge(treeObj);
+        }
+      },
       onWorldClockTick: (nowMs) => this.stepLiveWorldEntities(nowMs),
     });
 
@@ -472,8 +534,14 @@ export class WorldView {
         dockedJoystickEl,
         dockedKnobEl,
       },
-      (vector) => this.viewport.setJoystickVector(vector),
-      () => !this.disposed && !this.viewport.isPaused()
+      (vector) => {
+        if (this.activeLocation === 'valley') {
+          this.viewport.setJoystickVector(vector);
+        } else {
+          this.interiorViewport?.setJoystickVector(vector);
+        }
+      },
+      () => !this.disposed && !this.isActiveScenePaused()
     );
 
     this.bindHudEvents();
@@ -541,6 +609,8 @@ export class WorldView {
     this.joystickController.destroy();
     this.gameMenu.dispose();
     this.profileDrawer.dispose();
+    this.interiorViewport?.dispose();
+    this.interiorViewport = null;
     this.viewport.dispose();
     this.root.innerHTML = '';
   }
@@ -612,6 +682,46 @@ export class WorldView {
         </header>
 
         <div class="world-toast" data-world-toast role="status" aria-live="polite"></div>
+
+        <button
+          type="button"
+          class="world-portal-prompt hidden"
+          data-world-portal-prompt
+        >🚪 Entrar al Árbol-Refugio [E]</button>
+
+        <div class="world-interior-host hidden" data-world-interior-host></div>
+
+        <div
+          class="world-portal-modal-backdrop hidden"
+          data-world-portal-modal
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="world-portal-modal-title"
+        >
+          <div class="world-portal-modal-card">
+            <div class="world-portal-modal-header">
+              <span class="world-portal-modal-icon" data-world-portal-modal-icon aria-hidden="true">🚪</span>
+              <h3 class="world-portal-modal-title" id="world-portal-modal-title" data-world-portal-modal-title>
+                Confirmar paso
+              </h3>
+            </div>
+            <p class="world-portal-modal-message" data-world-portal-modal-message></p>
+            <div class="world-portal-modal-actions">
+              <button
+                type="button"
+                class="world-portal-modal-btn is-secondary"
+                data-world-portal-modal-reject
+              >Rechazar</button>
+              <button
+                type="button"
+                class="world-portal-modal-btn is-primary"
+                data-world-portal-modal-accept
+              >Aceptar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="world-scene-fade" data-world-scene-fade aria-hidden="true"></div>
 
         <div class="world-floating-layer" data-world-floating-layer aria-hidden="true"></div>
 
@@ -1151,6 +1261,14 @@ export class WorldView {
     if (action.kind === 'walk-here') {
       this.stopActiveHarvestLoop();
       this.viewport.walkToObject(menu.object);
+      return;
+    }
+
+    if (action.kind === 'enter-interior') {
+      this.stopActiveHarvestLoop();
+      this.viewport.walkToObjectAndRun(menu.object, () => {
+        void this.enterTreeRefugeFromValley(menu.object);
+      });
       return;
     }
 
@@ -1706,6 +1824,13 @@ export class WorldView {
   private handleBookOrOverlayToggle(source: 'escape' | 'tab'): void {
     if (this.disposed || this.hasExternalModalOpen()) return;
 
+    if (this.pendingPortalConfirm) {
+      if (source === 'escape') {
+        this.rejectPortalConfirmModal();
+      }
+      return;
+    }
+
     if (this.authRequiredModal.isOpen()) {
       if (source === 'escape') {
         this.authRequiredModal.close();
@@ -1738,6 +1863,187 @@ export class WorldView {
     this.gameMenu.open('hub');
   }
 
+  private setActiveScenePaused(paused: boolean): void {
+    if (this.activeLocation === 'valley') {
+      this.viewport.setPaused(paused);
+    } else {
+      this.viewport.setPaused(true);
+      this.interiorViewport?.setPaused(paused);
+    }
+  }
+
+  private isActiveScenePaused(): boolean {
+    if (this.pendingPortalConfirm !== null) return true;
+    if (this.activeLocation === 'valley') {
+      return this.viewport.isPaused();
+    }
+    return this.gameMenu.isOpen() || this.isTransitioningLocation;
+  }
+
+  private syncValleyPortalPrompt(): void {
+    const show =
+      this.activeLocation === 'valley' &&
+      this.nearTreeRefugeObj !== null &&
+      !this.isTransitioningLocation &&
+      !this.gameMenu.isOpen() &&
+      this.pendingPortalConfirm === null;
+    this.portalPromptEl.classList.toggle('hidden', !show);
+  }
+
+  private openPortalConfirmModal(config: {
+    icon: string;
+    title: string;
+    message: string;
+    onAccept: () => void;
+    onReject: () => void;
+  }): void {
+    if (this.pendingPortalConfirm || this.isTransitioningLocation || this.disposed) return;
+    this.hideInteractionMenu();
+    this.stopActiveHarvestLoop();
+    this.joystickController.reset();
+    this.setActiveScenePaused(true);
+
+    this.pendingPortalConfirm = {
+      onAccept: config.onAccept,
+      onReject: config.onReject,
+    };
+    this.portalModalIconEl.textContent = config.icon;
+    this.portalModalTitleEl.textContent = config.title;
+    this.portalModalMessageEl.textContent = config.message;
+    this.portalModalEl.classList.remove('hidden');
+    this.syncValleyPortalPrompt();
+    getAudioEngine().playSfx('sfx_ui_click');
+    this.portalModalAcceptBtn.focus();
+  }
+
+  private acceptPortalConfirmModal(): void {
+    const pending = this.pendingPortalConfirm;
+    if (!pending) return;
+    this.pendingPortalConfirm = null;
+    this.portalModalEl.classList.add('hidden');
+    getAudioEngine().playSfx('sfx_ui_click');
+    pending.onAccept();
+  }
+
+  private rejectPortalConfirmModal(): void {
+    const pending = this.pendingPortalConfirm;
+    if (!pending) return;
+    this.pendingPortalConfirm = null;
+    this.portalModalEl.classList.add('hidden');
+    getAudioEngine().playSfx('sfx_ui_click');
+    pending.onReject();
+    if (!this.disposed && !this.gameMenu.isOpen() && !this.isTransitioningLocation) {
+      this.setActiveScenePaused(false);
+    }
+    this.syncValleyPortalPrompt();
+  }
+
+  private promptEnterTreeRefuge(treeObj: PlacedObject): void {
+    this.openPortalConfirmModal({
+      icon: '🌳',
+      title: 'Gran Árbol-Refugio',
+      message: '¿Quieres entrar al interior del Gran Árbol-Refugio?',
+      onAccept: () => {
+        void this.enterTreeRefugeFromValley(treeObj);
+      },
+      onReject: () => {
+        this.viewport.dismissTreeRefugeHollowPrompt(treeObj.uid);
+      },
+    });
+  }
+
+  private promptInteriorPortal(portal: InteriorPortal): void {
+    this.openPortalConfirmModal({
+      icon: portal.icon,
+      title: portal.confirmTitle,
+      message: portal.confirmMessage,
+      onAccept: () => {
+        void this.transitionToLocation(portal.targetLocation, portal.targetSpawnKey);
+      },
+      onReject: () => {
+        this.interiorViewport?.dismissPortalPrompt(portal.id);
+      },
+    });
+  }
+
+  private resolveTreeRefugeVisualState(): TreeRefugeVisualState {
+    if (this.lastEnteredTreeObj?.assetId === 'struct-tree-refuge-repaired') {
+      return 'repaired';
+    }
+    return 'abandoned';
+  }
+
+  private async enterTreeRefugeFromValley(treeObj: PlacedObject): Promise<void> {
+    this.lastEnteredTreeObj = treeObj;
+    await this.transitionToLocation('arbol-refugio-copas', 'from-valley');
+  }
+
+  private async transitionToLocation(
+    target: WorldSceneLocationId,
+    spawnKey = 'default'
+  ): Promise<void> {
+    if (this.isTransitioningLocation || this.disposed) return;
+    this.isTransitioningLocation = true;
+    this.hideInteractionMenu();
+    this.stopActiveHarvestLoop();
+    this.portalPromptEl.classList.add('hidden');
+    this.setActiveScenePaused(true);
+
+    getAudioEngine().playSfx('sfx_paso_madera_01');
+    this.sceneFadeEl.classList.add('is-opaque');
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 270));
+    if (this.disposed) return;
+
+    if (target === 'valley') {
+      this.interiorViewport?.dispose();
+      this.interiorViewport = null;
+      this.interiorHostEl.classList.add('hidden');
+      this.activeLocation = 'valley';
+      this.viewport.setCanvasVisible(true);
+      this.viewport.placePlayerAtTreeRefugeExit(this.lastEnteredTreeObj);
+      this.updateMapHeader(this.activeMapName);
+      this.viewport.setPaused(false);
+    } else {
+      const interiorMap = getInteriorMapById(target as InteriorMapId);
+      const visualState = this.resolveTreeRefugeVisualState();
+      this.viewport.setPaused(true);
+      this.viewport.setCanvasVisible(false);
+      this.interiorHostEl.classList.remove('hidden');
+      this.activeLocation = target;
+
+      if (this.interiorViewport) {
+        this.interiorViewport.setMap(interiorMap, spawnKey, visualState);
+        this.interiorViewport.setPaused(false);
+      } else {
+        this.interiorViewport = new InteriorSceneViewport({
+          container: this.interiorHostEl,
+          map: interiorMap,
+          spawnKey,
+          visualState,
+          characterSpriteSheetUrl: this.characterProfile.spriteSheetUrl,
+          playerName: this.characterProfile.name,
+          showNameplate: this.worldUiSettingsStore.getSettings().showPlayerNameplate,
+          onPortalActivate: (portal: InteriorPortal) => {
+            this.promptInteriorPortal(portal);
+          },
+          onPauseToggle: () => {
+            this.handleBookOrOverlayToggle('escape');
+          },
+          onNotify: (msg) => this.showToast(msg),
+        });
+      }
+      this.updateMapHeader(interiorMap.name);
+      this.showToast(`✦ ${interiorMap.name}`);
+    }
+
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 75));
+    if (this.disposed) return;
+    this.sceneFadeEl.classList.remove('is-opaque');
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 300));
+    this.isTransitioningLocation = false;
+    this.syncValleyPortalPrompt();
+  }
+
   private readonly handleGlobalKeyDown = (event: KeyboardEvent): void => {
     if (this.disposed || this.hasExternalModalOpen()) return;
     const target = event.target as HTMLElement | null;
@@ -1748,6 +2054,19 @@ export class WorldView {
         target.tagName === 'TEXTAREA' ||
         target.tagName === 'SELECT')
     ) {
+      return;
+    }
+
+    if (this.pendingPortalConfirm) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.acceptPortalConfirmModal();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.rejectPortalConfirmModal();
+      }
       return;
     }
 
@@ -1772,6 +2091,17 @@ export class WorldView {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     const key = event.key.toLowerCase();
+    if (
+      key === 'e' &&
+      this.activeLocation === 'valley' &&
+      this.nearTreeRefugeObj &&
+      !this.gameMenu.isOpen() &&
+      !this.isTransitioningLocation
+    ) {
+      event.preventDefault();
+      this.promptEnterTreeRefuge(this.nearTreeRefugeObj);
+      return;
+    }
     if (key === 'm') {
       event.preventDefault();
       this.gameMenu.toggleSection('mapa');
