@@ -1,6 +1,6 @@
 {
   "formatVersion": "kimawen-maps-index-v1",
-  "updatedAt": "2026-12-25T17:44:41.633Z",
+  "updatedAt": "2026-12-25T19:21:14.717Z",
   "maps": [
     {
       "id": "kimawen-parcela-inicial",
@@ -9,7 +9,7 @@
       "height": 80,
       "objectCount": 416,
       "createdAt": "2026-12-24T23:16:47.226Z",
-      "updatedAt": "2026-12-25T17:44:41.626Z",
+      "updatedAt": "2026-12-25T19:21:14.705Z",
       "filename": "el-claro-del-arbol-refugio.json"
     }
   ]

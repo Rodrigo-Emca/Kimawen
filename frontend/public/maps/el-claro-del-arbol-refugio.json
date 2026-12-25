@@ -16404,17 +16404,6 @@
       }
     },
     {
-      "uid": "obj-my26l639-ofodzz",
-      "assetId": "res-log-mossy",
-      "x": 36,
-      "y": 18,
-      "rotation": 0,
-      "footprint": {
-        "width": 2,
-        "height": 1
-      }
-    },
-    {
       "uid": "obj-my26l63a-jg70e6",
       "assetId": "res-rock-mossy",
       "x": 68,
@@ -16466,17 +16455,6 @@
       "rotation": 0,
       "footprint": {
         "width": 1,
-        "height": 1
-      }
-    },
-    {
-      "uid": "obj-my26l63a-gwnvs5",
-      "assetId": "res-log-mossy",
-      "x": 38,
-      "y": 20,
-      "rotation": 0,
-      "footprint": {
-        "width": 2,
         "height": 1
       }
     },
@@ -17207,17 +17185,6 @@
       }
     },
     {
-      "uid": "obj-my26l63d-d0em94",
-      "assetId": "res-log-mossy",
-      "x": 33,
-      "y": 51,
-      "rotation": 0,
-      "footprint": {
-        "width": 2,
-        "height": 1
-      }
-    },
-    {
       "uid": "obj-my26l63d-tr3pvj",
       "assetId": "plant-wildflowers",
       "x": 13,
@@ -17777,8 +17744,41 @@
         "width": 1,
         "height": 1
       }
+    },
+    {
+      "uid": "obj-my26l63d-d0em94",
+      "assetId": "res-log-mossy",
+      "x": 33,
+      "y": 49,
+      "rotation": 90,
+      "footprint": {
+        "width": 2,
+        "height": 1
+      }
+    },
+    {
+      "uid": "obj-my26l63a-gwnvs5",
+      "assetId": "res-log-mossy",
+      "x": 37,
+      "y": 21,
+      "rotation": 0,
+      "footprint": {
+        "width": 2,
+        "height": 1
+      }
+    },
+    {
+      "uid": "obj-my26l639-ofodzz",
+      "assetId": "res-log-mossy",
+      "x": 41,
+      "y": 20,
+      "rotation": 90,
+      "footprint": {
+        "width": 2,
+        "height": 1
+      }
     }
   ],
   "createdAt": "2026-12-24T23:16:47.226Z",
-  "updatedAt": "2026-12-25T17:44:41.626Z"
+  "updatedAt": "2026-12-25T19:21:14.705Z"
 }

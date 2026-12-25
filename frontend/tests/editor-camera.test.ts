@@ -219,17 +219,16 @@ describe('Mapa inicial hexagonal 80×80 (El Claro del Árbol-Refugio · #025)', 
     expect(getAssetById('struct-cabin-ruined')?.renderStyle).toBe('billboard');
     expect(getAssetById('plant-bush-lush')?.renderStyle).toBe('billboard');
 
-    // El Árbol-Refugio 5×4 conserva colisión completa de footprint
+    // El Árbol-Refugio 5×4 bloquea el tronco circular central y deja transitable el claro frontal
     const map = createStarterValleyMap();
     const collision = buildWorldCollisionMap(map);
     const tree = map.objects.find((o) => o.assetId === 'struct-tree-refuge-abandoned');
     expect(tree).toBeDefined();
     if (tree) {
-      for (let dy = 0; dy < tree.footprint.height; dy += 1) {
-        for (let dx = 0; dx < tree.footprint.width; dx += 1) {
-          expect(isTileWalkable(collision, tree.x + dx, tree.y + dy)).toBe(false);
-        }
-      }
+      expect(collision.subTileCircles.length).toBeGreaterThanOrEqual(1);
+      expect(isTileWalkable(collision, tree.x + 1, tree.y + 1)).toBe(false);
+      expect(isTileWalkable(collision, tree.x + 2, tree.y + 1)).toBe(false);
+      expect(isTileWalkable(collision, tree.x + tree.footprint.width - 1, tree.y + tree.footprint.height - 1)).toBe(true);
     }
 
     expect(isWaterTerrainId('terrain-water-pond')).toBe(true);

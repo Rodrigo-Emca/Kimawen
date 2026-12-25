@@ -515,3 +515,37 @@ describe('Animaciones de inactividad a los 15-20 s (T-024) y etiqueta de nombre 
     expect(reloaded.getSettings().showPlayerNameplate).toBe(false);
   });
 });
+
+describe('Colisión circular del Gran Árbol-Refugio (#026)', () => {
+  it('bloquea el tronco y raíces laterales y deja transitable el claro frontal entre las raíces y la fogata', () => {
+    const map = makeTestMap('Test Árbol-Refugio', 24, 24);
+    addProp(map, 'struct-tree-refuge-abandoned', 8, 8, 0);
+    addProp(map, 'prop-campfire', 12, 12, 0);
+
+    const collision = buildWorldCollisionMap(map);
+    expect(collision.subTileCircles.length).toBe(3);
+
+    // Núcleo del tronco y raíces laterales izquierda/derecha bloqueados
+    expect(isTileWalkable(collision, 9, 9)).toBe(false);
+    expect(isTileWalkable(collision, 10, 9)).toBe(false);
+    expect(isTileWalkable(collision, 8, 10)).toBe(false);
+    expect(isTileWalkable(collision, 11, 8)).toBe(false);
+
+    // Claro frontal dentro del antiguo rectángulo 5×4 (8..12, 8..11) ahora es caminable
+    expect(isTileWalkable(collision, 12, 11)).toBe(true);
+    expect(isTileWalkable(collision, 11, 11)).toBe(true);
+    expect(isTileWalkable(collision, 10, 11)).toBe(true);
+    expect(isTileWalkable(collision, 11, 10)).toBe(true);
+
+    // A* encuentra ruta desde la derecha de la fogata hacia el claro frente a la entrada del árbol
+    const path = findWorldPath(map, collision, 14.5, 12.5, 10.5, 11.5);
+    expect(path.ok).toBe(true);
+
+    // Movimiento manual circular desliza suavemente sin atravesar el tronco ni las raíces
+    const moved = resolveCircleMovement(collision, 12.5, 11.5, 9.9, 9.4, 0.32);
+    for (const circle of collision.subTileCircles) {
+      const distToRoot = Math.hypot(moved.x - circle.cx, moved.z - circle.cz);
+      expect(distToRoot).toBeGreaterThanOrEqual(circle.radius + 0.32 - 1e-3);
+    }
+  });
+});

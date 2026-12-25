@@ -55,16 +55,37 @@ interface OccluderEntry {
   opacity: number;
 }
 
+interface ContactShadowSpec {
+  scaleX: number;
+  scaleZ: number;
+  backOffset: number;
+  opacity: number;
+}
+
+interface ElongatedDepthEntry {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 interface FixedIsoSpriteSpec {
   width: number;
   height: number;
   forwardBias: number;
+  yOffset?: number;
   flipX: boolean;
   canOcclude: boolean;
   sitsOnWater: boolean;
   showGroundShadow: boolean;
   shadowScaleX: number;
   shadowScaleZ: number;
+  contactShadow?: ContactShadowSpec;
+  elongatedDepthSort?: boolean;
 }
 
 function isOrientedFenceAsset(assetId: string): boolean {
@@ -175,10 +196,13 @@ export class PropsRenderLayer {
   private readonly depthMaterialByAsset = new Map<string, THREE.MeshDepthMaterial>();
   private readonly facingMeshes: THREE.Mesh[] = [];
   private readonly occluders: OccluderEntry[] = [];
+  private readonly elongatedDepthProps: ElongatedDepthEntry[] = [];
   private readonly animatedCampfires: AnimatedCampfireEntry[] = [];
   private readonly lanternLights: LanternLightEntry[] = [];
   private readonly ambientLightsGroup = new THREE.Group();
   private readonly warmHaloTexture: THREE.CanvasTexture;
+  private readonly contactRectShadowTexture: THREE.CanvasTexture;
+  private readonly contactRectShadowMaterials = new Map<number, THREE.MeshBasicMaterial>();
   private readonly tmpProjVec = new THREE.Vector3();
   private readonly tmpProjTop = new THREE.Vector3();
   private readonly tmpProjRight = new THREE.Vector3();
@@ -390,6 +414,7 @@ export class PropsRenderLayer {
     this.group.add(this.carriedGroupRoot);
 
     this.warmHaloTexture = this.createWarmGroundHaloTexture();
+    this.contactRectShadowTexture = this.createContactRectShadowTexture();
   }
 
   public getRenderedObjectNode(uid: string): THREE.Object3D | null {
@@ -405,6 +430,7 @@ export class PropsRenderLayer {
     this.clearStructures();
     this.objectsGroup.clear();
     this.facingMeshes.length = 0;
+    this.elongatedDepthProps.length = 0;
 
     const sinYaw = Math.sin(this.currentCameraYaw);
     const cosYaw = Math.cos(this.currentCameraYaw);
@@ -518,6 +544,16 @@ export class PropsRenderLayer {
         shadowMesh.position.set(center.x, baseY + 0.012, center.z);
         shadowMesh.scale.set(spec.shadowScaleX, 1, spec.shadowScaleZ);
         this.objectsGroup.add(shadowMesh);
+      } else if (spec.contactShadow && !spec.sitsOnWater) {
+        const contactMat = this.getOrCreateContactShadowMaterial(spec.contactShadow.opacity);
+        const contactMesh = new THREE.Mesh(this.flatGeometry, contactMat);
+        contactMesh.position.set(
+          center.x - sinYaw * spec.contactShadow.backOffset,
+          baseY + 0.012,
+          center.z - cosYaw * spec.contactShadow.backOffset
+        );
+        contactMesh.scale.set(spec.contactShadow.scaleX, 1, spec.contactShadow.scaleZ);
+        this.objectsGroup.add(contactMesh);
       }
 
       const spriteX = center.x + sinYaw * spec.forwardBias;
@@ -593,8 +629,9 @@ export class PropsRenderLayer {
         continue;
       }
 
+      const spriteY = baseY + 0.014 + (spec.yOffset ?? 0);
       const spriteMesh = new THREE.Mesh(this.uprightGeometry, material);
-      spriteMesh.position.set(spriteX, baseY + 0.014, spriteZ);
+      spriteMesh.position.set(spriteX, spriteY, spriteZ);
       spriteMesh.scale.set(spec.flipX ? -spec.width : spec.width, spec.height, 1);
       spriteMesh.rotation.y = this.currentCameraYaw;
       spriteMesh.castShadow = !spec.sitsOnWater;
@@ -615,6 +652,19 @@ export class PropsRenderLayer {
         isFlat: false,
         isOrientedPlane: false,
       });
+
+      if (spec.elongatedDepthSort) {
+        this.elongatedDepthProps.push({
+          mesh: spriteMesh,
+          baseX: spriteX,
+          baseY: spriteY,
+          baseZ: spriteZ,
+          minX: placed.x,
+          maxX: placed.x + span.width,
+          minZ: placed.y,
+          maxZ: placed.y + span.height,
+        });
+      }
 
       if (asset.id === 'prop-lantern-post' || asset.id === 'struct-tree-refuge-repaired') {
         const isTree = asset.id === 'struct-tree-refuge-repaired';
@@ -647,7 +697,7 @@ export class PropsRenderLayer {
           baseMaterial: material,
           fadeMaterial: null,
           worldX: spriteX,
-          worldY: baseY + 0.014,
+          worldY: spriteY,
           worldZ: spriteZ,
           width: spec.width,
           height: spec.height,
@@ -724,6 +774,66 @@ export class PropsRenderLayer {
       lan.light.intensity = 1.65 + wave;
       lan.haloMat.opacity = 0.16 + wave * 0.12;
     }
+  }
+
+  /**
+   * Resuelve profundidad entre el personaje y props alargados (2×1 / 1×2 como cofres y troncos)
+   * usando desplazamiento paralelo a lo largo del rayo ortográfico `(+t, +t, +t)`:
+   * - Cero desplazamiento visual en pantalla (0 px).
+   * - Cero cortes verticales porque ambos planos permanecen paralelos a la cámara (45°).
+   * Devuelve el desplazamiento `t >= 0` a aplicar sobre `PlayerCharacterMesh.setOrthoDepthNudge(t)`.
+   */
+  public resolveElongatedPropDepthBias(
+    playerX: number,
+    playerY: number,
+    playerZ: number
+  ): number {
+    let playerNudge = 0;
+    const playerDepth = playerX + playerY + playerZ;
+
+    for (let i = 0; i < this.elongatedDepthProps.length; i += 1) {
+      const entry = this.elongatedDepthProps[i];
+      const cx = (entry.minX + entry.maxX) * 0.5;
+      const cz = (entry.minZ + entry.maxZ) * 0.5;
+
+      if (Math.abs(playerX - cx) > 3.2 || Math.abs(playerZ - cz) > 3.2) {
+        if (entry.mesh.position.x !== entry.baseX) {
+          entry.mesh.position.set(entry.baseX, entry.baseY, entry.baseZ);
+        }
+        continue;
+      }
+
+      const propDepth = entry.baseX + entry.baseY + entry.baseZ;
+      const isPlayerInFront =
+        (playerX >= entry.maxX - 0.08 && playerZ >= entry.minZ - 0.55) ||
+        (playerZ >= entry.maxZ - 0.08 && playerX >= entry.minX - 0.55);
+      const isPlayerBehind =
+        !isPlayerInFront &&
+        ((playerX <= entry.minX + 0.08 && playerZ <= entry.maxZ + 0.55) ||
+          (playerZ <= entry.minZ + 0.08 && playerX <= entry.maxX + 0.55));
+
+      let propNudge = 0;
+      if (isPlayerInFront) {
+        if (propDepth >= playerDepth - 0.1) {
+          const needed = Math.min(0.45, (propDepth - playerDepth + 0.16) / 3);
+          if (needed > playerNudge) {
+            playerNudge = needed;
+          }
+        }
+      } else if (isPlayerBehind) {
+        if (playerDepth >= propDepth - 0.1) {
+          propNudge = Math.min(0.45, (playerDepth - propDepth + 0.16) / 3);
+        }
+      }
+
+      entry.mesh.position.set(
+        entry.baseX + propNudge,
+        entry.baseY + propNudge,
+        entry.baseZ + propNudge
+      );
+    }
+
+    return playerNudge;
   }
 
   /**
@@ -940,7 +1050,9 @@ export class PropsRenderLayer {
         polygonOffsetUnits: -2,
       });
 
-      const outlineMesh = new THREE.Mesh(this.uprightGeometry, outlineMat);
+      const outlineGeo =
+        record.node instanceof THREE.Mesh ? record.node.geometry : this.uprightGeometry;
+      const outlineMesh = new THREE.Mesh(outlineGeo, outlineMat);
       outlineMesh.position.copy(record.node.position);
       outlineMesh.scale.copy(record.node.scale);
       outlineMesh.rotation.y = record.isOrientedPlane ? record.node.rotation.y : this.currentCameraYaw;
@@ -1410,6 +1522,11 @@ export class PropsRenderLayer {
     this.clearOccluders();
     this.clearAmbientProps();
     this.warmHaloTexture.dispose();
+    this.contactRectShadowTexture.dispose();
+    for (const mat of this.contactRectShadowMaterials.values()) {
+      mat.dispose();
+    }
+    this.contactRectShadowMaterials.clear();
     this.renderedByUid.clear();
     this.disposeGhostNode();
     this.clearCarriedMeshes();
@@ -1434,6 +1551,7 @@ export class PropsRenderLayer {
     this.clearStructures();
     this.objectsGroup.clear();
     this.facingMeshes.length = 0;
+    this.elongatedDepthProps.length = 0;
 
     for (const mat of this.materialByAsset.values()) {
       mat.dispose();
@@ -1444,6 +1562,7 @@ export class PropsRenderLayer {
       depthMat.dispose();
     }
     this.depthMaterialByAsset.clear();
+    this.elongatedDepthProps.length = 0;
 
     for (const node of Object.values(this.triCursorMeshes)) {
       node.traverse((child) => {
@@ -1537,6 +1656,66 @@ export class PropsRenderLayer {
     return tex;
   }
 
+  /**
+   * Genera una textura de sombra de contacto (oclusión ambiental) con forma rectangular
+   * suavizada en los bordes para asentar objetos isométricos rectos (cofres, cajones)
+   * sobre el terreno sin usar óvalos artificiales.
+   */
+  private createContactRectShadowTexture(): THREE.CanvasTexture {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const half = size * 0.5;
+      const coreHalf = size * 0.34;
+      const cornerRadius = size * 0.09;
+      const feather = size * 0.14;
+
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const dx = Math.max(0, Math.abs(x + 0.5 - half) - (coreHalf - cornerRadius));
+          const dy = Math.max(0, Math.abs(y + 0.5 - half) - (coreHalf - cornerRadius));
+          const dist = Math.hypot(dx, dy) - cornerRadius;
+          const t = Math.max(0, Math.min(1, 1 - dist / feather));
+          // Curva suave (smoothstep) para fundirse con el pasto/tierra sin borde duro
+          const alpha = t * t * (3 - 2 * t);
+          const idx = (y * size + x) * 4;
+          data[idx] = 27;
+          data[idx + 1] = 16;
+          data[idx + 2] = 12;
+          data[idx + 3] = Math.round(alpha * 255);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  private getOrCreateContactShadowMaterial(opacity: number): THREE.MeshBasicMaterial {
+    const key = Math.round(opacity * 100);
+    const existing = this.contactRectShadowMaterials.get(key);
+    if (existing) return existing;
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.contactRectShadowTexture,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    this.contactRectShadowMaterials.set(key, mat);
+    return mat;
+  }
+
   private clearAmbientProps(): void {
     for (const cf of this.animatedCampfires) {
       cf.texture.dispose();
@@ -1586,7 +1765,7 @@ export class PropsRenderLayer {
   private computeFixedIsoSpriteSpec(
     asset: AssetDefinition,
     span: TileFootprint,
-    rotation: ObjectRotation
+    _rotation: ObjectRotation
   ): FixedIsoSpriteSpec {
     switch (asset.id) {
       case 'struct-tree-refuge-abandoned':
@@ -1594,7 +1773,7 @@ export class PropsRenderLayer {
         return {
           width: 10.6,
           height: 13.2,
-          forwardBias: 0.72,
+          forwardBias: 0.4,
           flipX: false,
           canOcclude: true,
           sitsOnWater: false,
@@ -1663,41 +1842,68 @@ export class PropsRenderLayer {
           shadowScaleX: span.width * 0.92,
           shadowScaleZ: span.height * 0.88,
         };
-      case 'struct-chest-wood-mossy':
+      case 'struct-chest-wood-mossy': {
+        const alongX = span.width >= span.height;
         return {
-          width: 2.08,
-          height: 2.08,
+          width: 1.92,
+          height: 1.92 * FORESHORTEN_COMPENSATION,
           forwardBias: 0.22,
-          flipX: rotation === 0 || rotation === 90,
+          yOffset: -0.09,
+          flipX: alongX,
           canOcclude: false,
           sitsOnWater: false,
           showGroundShadow: false,
           shadowScaleX: span.width * 0.8,
           shadowScaleZ: span.height * 0.72,
+          contactShadow: {
+            scaleX: span.width * 0.96,
+            scaleZ: span.height * 0.9,
+            backOffset: 0.68,
+            opacity: 0.42,
+          },
+          elongatedDepthSort: true,
         };
-      case 'res-log-mossy':
+      }
+      case 'res-log-mossy': {
+        const alongX = span.width >= span.height;
         return {
-          width: 2.05,
-          height: 2.05,
+          width: 2.02,
+          height: 2.02 * FORESHORTEN_COMPENSATION,
           forwardBias: 0.18,
-          flipX: rotation === 90 || rotation === 270,
+          yOffset: -0.04,
+          flipX: alongX,
           canOcclude: false,
           sitsOnWater: false,
           showGroundShadow: false,
           shadowScaleX: span.width * 0.8,
           shadowScaleZ: span.height * 0.68,
+          contactShadow: {
+            scaleX: span.width * 0.9,
+            scaleZ: span.height * 0.78,
+            backOffset: 0.56,
+            opacity: 0.34,
+          },
+          elongatedDepthSort: true,
         };
+      }
       case 'res-crate-wood':
         return {
-          width: 1.24,
-          height: 1.24,
+          width: 1.2,
+          height: 1.2 * FORESHORTEN_COMPENSATION,
           forwardBias: 0.14,
+          yOffset: -0.04,
           flipX: false,
           canOcclude: false,
           sitsOnWater: false,
           showGroundShadow: false,
           shadowScaleX: 0.82,
           shadowScaleZ: 0.76,
+          contactShadow: {
+            scaleX: span.width * 0.88,
+            scaleZ: span.height * 0.88,
+            backOffset: 0.34,
+            opacity: 0.36,
+          },
         };
       case 'res-rock-mossy':
         return {

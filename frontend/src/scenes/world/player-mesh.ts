@@ -191,6 +191,15 @@ export class PlayerCharacterMesh {
     this.nameplate.setHovered(hovered);
   }
 
+  /**
+   * Desplaza el billboard del personaje a lo largo del rayo ortográfico `(+t, +t, +t)` sin mover
+   * ningún píxel en pantalla, resolviendo limpiamente la profundidad frente a props alargados 2×1 / 1×2.
+   */
+  public setOrthoDepthNudge(t: number): void {
+    const safe = Math.max(0, Math.min(0.6, t));
+    this.billboardPivot.position.set(safe, safe, safe);
+  }
+
   public getHoverTargetMeshes(): THREE.Object3D[] {
     return [this.hitColliderMesh];
   }

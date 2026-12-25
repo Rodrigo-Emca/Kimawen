@@ -5,6 +5,7 @@ export {
   isTileWalkable,
   resolveCircleMovement,
   type SolidBox,
+  type SolidCircle,
   type WorldCollisionMap,
 } from './collision';
 export {

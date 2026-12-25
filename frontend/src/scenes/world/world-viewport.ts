@@ -1345,6 +1345,12 @@ export class WorldViewport {
 
       this.followCamera.update(dtSec);
       this.propsLayer.updateAmbientProps(this.elapsedSec, dtSec);
+      const playerDepthNudge = this.propsLayer.resolveElongatedPropDepthBias(
+        this.playerState.x,
+        this.playerState.y,
+        this.playerState.z
+      );
+      this.playerMesh.setOrthoDepthNudge(playerDepthNudge);
       this.propsLayer.updatePlayerOcclusion(
         this.playerState.x,
         this.playerState.y,
