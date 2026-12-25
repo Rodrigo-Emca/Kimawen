@@ -35,3 +35,7 @@
 * [23 - Sistema Híbrido de Audio, Música (BGM), Ambiente y SFX.md](./23%20-%20Sistema%20H%C3%ADbrido%20de%20Audio%2C%20M%C3%BAsica%20(BGM)%2C%20Ambiente%20y%20SFX.md)
 * [24 - Migración a Cámara Isométrica Diagonal Fija y Sprites 2D Pixel Art.md](./24%20-%20Migraci%C3%B3n%20a%20C%C3%A1mara%20Isom%C3%A9trica%20Diagonal%20Fija%20y%20Sprites%202D%20Pixel%20Art.md)
 * [25 - Mapa Hexagonal, Terreno Orgánico, Relieve 3D y El Claro del Árbol-Refugio.md](./25%20-%20Mapa%20Hexagonal%2C%20Terreno%20Org%C3%A1nico%2C%20Relieve%203D%20y%20El%20Claro%20del%20%C3%81rbol-Refugio.md)
+* [26 - Bugfix Colision Raices Arbol-Refugio, Sombra Cofre y Props Alargados.md](./26%20-%20Bugfix%20Colision%20Raices%20Arbol-Refugio%2C%20Sombra%20Cofre%20y%20Props%20Alargados.md)
+* [27 - Bordes Sellados del Mapa Hexagonal y Sombras Dinamicas por Silueta y Fogata.md](./27%20-%20Bordes%20Sellados%20del%20Mapa%20Hexagonal%20y%20Sombras%20Dinamicas%20por%20Silueta%20y%20Fogata.md)
+* [28 - Horizonte Natural Continuo y Limite Narrativo del Valle.md](./28%20-%20Horizonte%20Natural%20Continuo%20y%20Limite%20Narrativo%20del%20Valle.md)
+* [29 - Acceso Interior al Gran Arbol-Refugio y Casa en el Arbol.md](./29%20-%20Acceso%20Interior%20al%20Gran%20Arbol-Refugio%20y%20Casa%20en%20el%20Arbol.md)

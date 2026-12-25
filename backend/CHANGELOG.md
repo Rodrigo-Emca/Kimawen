@@ -6,6 +6,13 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada en espejo con `Kimawen-Frontend v0.7.0` (compatible con `public.saves` JSONB sin migraciones SQL adicionales).
+
+### Cambiado
+- Sincronización de versión `0.7.0` con los hitos `#026`–`#029` de `Kimawen-Frontend` (colisiones y sombras por silueta/fogata, bordes sellados, horizonte natural continuo y acceso interior al Gran Árbol-Refugio y Casa en el Árbol).
+
 ## [0.6.0] - 2026-12-24
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada en espejo con `Kimawen-Frontend v0.6.0` (compatible con `public.saves` JSONB sin migraciones SQL adicionales).

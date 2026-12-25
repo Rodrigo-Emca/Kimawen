@@ -62,12 +62,19 @@ src/
 │   ├── world/                       # Núcleo puro del mundo jugable (0 DOM / 0 Three.js)
 │   │   ├── map-loader.ts            # Cargador de mapas reales desde public/maps/ con fallback
 │   │   ├── collision.ts             # Transitabilidad, puentes sobre agua, costas diagonales y deslizamiento
+│   │   ├── valley-boundary.ts       # Detección de empuje en borde del valle y mensajes narrativos
 │   │   ├── player-controller.ts     # Spawn seguro, movimiento 360° relativo a cámara y sprint
 │   │   ├── player-jump.ts           # Física vertical cosmética de salto corto (Space) sin alterar colisiones
 │   │   ├── player-idle-emote.ts     # Máquina de estados de inactividad 15–20 s (sleep, whistle, play)
 │   │   ├── player-sprite-direction.ts # Ángulo relativo cámara–jugador, histéresis y ciclo de frames HD-2D
 │   │   ├── pathfinding.ts           # A* 8 direcciones, suavizado y diagnóstico de obstáculos
 │   │   ├── interactions.ts          # Catálogo de menú contextual estilo Los Sims por objeto
+│   │   └── index.ts
+│   ├── interiors/                   # Núcleo puro de interiores del Árbol-Refugio y Casa (0 DOM)
+│   │   ├── types.ts                 # InteriorMapDefinition, WalkableRegion, PlacementZone, InteriorPortal
+│   │   ├── tree-refuge-maps.ts      # Geometría compartida de Copas del Árbol-Refugio y Casa Interior
+│   │   ├── interior-navigation.ts   # Polígonos caminables, deslizamiento isométrico, escalera y portales
+│   │   ├── placement-zones.ts       # Grillas colocables isométricas/rectangulares y reserva de accesos
 │   │   └── index.ts
 │   ├── world-atlas/                 # Núcleo puro del Atlas del Mundo (continentes, regiones, pueblos, rutas y descubrimiento · 0 DOM)
 │   │   ├── types.ts                 # WorldAtlasDocument, WorldRegion, WorldSettlement, WorldRoute, TravelQuote, Discovery

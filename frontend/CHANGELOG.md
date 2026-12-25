@@ -6,6 +6,28 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo s
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+> **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.7.0`.
+
+### Agregado
+- **Acceso interior al Gran Árbol-Refugio y Casa en el Árbol (`#029`, `docs/29 - Acceso Interior al Gran Arbol-Refugio y Casa en el Arbol.md`):**
+  - Nuevo núcleo puro `src/core/interiors/` (`tree-refuge-maps.ts`, `interior-navigation.ts`, `placement-zones.ts`) y visor dedicado `src/scenes/interiors/` (`InteriorSceneViewport` + `TreeCanopyRenderer`) con transición difuminada desde el Valle.
+  - **Mapa 1 — Copas del Árbol-Refugio (`arbol-refugio-copas`):** zoom fijo al máximo (`lockZoom: true`), fondo estático del valle visto desde las alturas, plataformas superior (despejada sin telescopio fijo) e inferior ampliada (`5×7` colocable), escalera colgante angulada (`~27.5°`) con balanceo vivo sincronizado con Kaelo, puente colgante conectado al píxel en ambos extremos y porche completo de la casa en capas reales (sin barandas fantasma) con ménsulas apoyadas en la rama.
+  - **Mapa 2 — Interior de la Casa en el Árbol (`arbol-refugio-casa-interior`):** planta de madera rústica (`1344×756`), zona colocable `10×5` con umbral de puerta reservado y soporte para variantes *abandonada* y *reparada*.
+  - **Modales de confirmación «Madera y Pergamino»** (`Aceptar` / `Rechazar`, `Enter` / `Esc`) en todos los portales interiores y al avanzar hacia el hueco de la base del árbol en el valle jugable.
+- **Horizonte natural continuo y límite narrativo del valle (`#028`, `docs/28 - Horizonte Natural Continuo y Limite Narrativo del Valle.md`):**
+  - Nueva capa `WorldHorizonLayer` extendiendo pradera, arboledas y terreno continuo 40 tiles alrededor de los bordes jugables (cero vacío negro o violeta).
+  - Avisos narrativos inmersivos (`valley-boundary.ts`) cuando el jugador intenta avanzar o hacer clic fuera del límite explorable.
+- **Sombras dinámicas por silueta, luz solar SE y sombras de fogatas (`#027`, `docs/27 - Bordes Sellados del Mapa Hexagonal y Sombras Dinamicas por Silueta y Fogata.md`):**
+  - Sol lateral SE (`SUN_OFFSET = (27, 26, 5)`), silueta animada proyectada por Kaelo (`MeshDepthMaterial` + `MeshDistanceMaterial`) con vitalidad restaurada (`emissiveMap: 0.46`) y sombras radiales dinámicas en las 2 fuentes de fuego/faroles más cercanos (`1024×1024`).
+
+### Corregido
+- **Colisión orgánica del Gran Árbol-Refugio, sombra del cofre y profundidad en props alargados (`#026`, `docs/26 - Bugfix Colision Raices Arbol-Refugio, Sombra Cofre y Props Alargados.md`):**
+  - Contorno de colisión de 3 círculos en las raíces del Gran Árbol-Refugio dejando transitable el claro entre el árbol y la fogata.
+  - Sombra de contacto y acortamiento visual del cofre contra el suelo, y orden de profundidad ortográfico para props alargados `2×1`/`1×2` (`struct-chest-wood-mossy`, `res-log-mossy`).
+- **Sellado de bordes del mapa hexagonal y corte de ríos (`#027`):** cierre limpio de caras laterales y anillo exterior de 1 tile sin grietas visuales.
+
 ## [0.6.0] - 2026-12-24
 
 > **Tipo de versión:** Actualización (`MINOR`) · Sincronizada con `Kimawen-Backend v0.6.0`.
